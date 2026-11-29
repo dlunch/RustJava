@@ -30,7 +30,7 @@ use crate::{
     invoke_arg::InvokeArg,
     method::Method,
     monitor::{Monitor, MonitorWait, MonitorWaitTimeout},
-    resolution_cache::{Lookup, MemberKey, ResolutionCache, ResolvedField, ResolvedMethod},
+    resolution_cache::{Lookup, MemberKey, ResolutionCache, ResolvedMethod},
     runtime::{JavaLangClass, JavaLangClassLoader, JavaLangString},
     thread::{JvmThread, ThreadInterruptWaiter},
     value::JavaValue,
@@ -53,6 +53,16 @@ struct JvmInner {
     external_roots: Option<Box<dyn ExternalRoots>>,
     bootstrapping: AtomicBool,
 }
+
+/// A field one VM resolved, with its declaring class. The VM's resolution cache keeps it for the VM's lifetime; static field
+/// accesses go through it, as they need the class.
+pub struct ResolvedField {
+    class: Class,
+    field: Arc<dyn Field>,
+}
+
+/// An instance field one VM resolved. It holds only the field, which refers to no class.
+pub struct ResolvedInstanceField(Arc<dyn Field>);
 
 #[derive(Clone)]
 pub struct Jvm {
@@ -227,114 +237,163 @@ impl Jvm {
     where
         T: From<JavaValue>,
     {
-        tracing::trace!("Get static field {class_name}.{name}:{descriptor}");
+        let field = self.resolve_static_field_ref(class_name, name, descriptor).await?;
 
-        if let Some(resolved) = self.resolve_field_ref(class_name, name, descriptor, true).await? {
-            let (declaring_class, field) = &*resolved;
-            if !field.access_flags().contains(FieldAccessFlags::STATIC) {
-                return Err(self
-                    .exception("java/lang/IncompatibleClassChangeError", &format!("{class_name}.{name}:{descriptor}"))
-                    .await);
-            }
-
-            self.ensure_initialized(declaring_class).await?;
-
-            let value = declaring_class.definition.get_static_field(&**field)?;
-            if let JavaValue::Object(Some(instance)) = &value {
-                let thread_id = (self.inner.get_current_thread_id)();
-                self.inner
-                    .threads
-                    .write()
-                    .get_mut(&thread_id)
-                    .unwrap()
-                    .top_frame_mut()
-                    .local_variables_mut()
-                    .push(instance.clone());
-            }
-            Ok(value.into())
-        } else {
-            Err(self
-                .exception("java/lang/NoSuchFieldError", &format!("{class_name}.{name}:{descriptor}"))
-                .await)
-        }
+        Ok(self.get_resolved_static_field(&field).await?.into())
     }
 
     pub async fn put_static_field<T>(&self, class_name: &str, name: &str, descriptor: &str, value: T) -> Result<()>
     where
         T: Into<JavaValue> + Debug,
     {
-        tracing::trace!("Put static field {class_name}.{name}:{descriptor} = {value:?}");
+        let field = self.resolve_static_field_ref(class_name, name, descriptor).await?;
 
-        if let Some(resolved) = self.resolve_field_ref(class_name, name, descriptor, true).await? {
-            let (declaring_class, field) = &*resolved;
-            if !field.access_flags().contains(FieldAccessFlags::STATIC) {
-                return Err(self
-                    .exception("java/lang/IncompatibleClassChangeError", &format!("{class_name}.{name}:{descriptor}"))
-                    .await);
-            }
-
-            self.ensure_initialized(declaring_class).await?;
-
-            declaring_class.definition.clone().put_static_field(&**field, value.into())
-        } else {
-            Err(self
-                .exception("java/lang/NoSuchFieldError", &format!("{class_name}.{name}:{descriptor}"))
-                .await)
-        }
+        self.put_resolved_static_field(&field, value.into()).await
     }
 
     pub async fn get_field<T>(&self, instance: &(impl AsClassInstance + Sync + ?Sized), class_name: &str, name: &str, descriptor: &str) -> Result<T>
     where
         T: From<JavaValue>,
     {
-        tracing::trace!("Get field {class_name}.{name}:{descriptor}");
+        let field = self.resolve_field_ref(class_name, name, descriptor).await?;
 
-        if let Some(resolved) = self.resolve_field_ref(class_name, name, descriptor, false).await? {
-            let (_, field) = &*resolved;
-            if field.access_flags().contains(FieldAccessFlags::STATIC) {
-                return Err(self
-                    .exception("java/lang/IncompatibleClassChangeError", &format!("{class_name}.{name}:{descriptor}"))
-                    .await);
-            }
-            let value = instance.as_class_instance().get_field(&**field)?;
-            if let JavaValue::Object(Some(instance)) = &value {
-                let thread_id = (self.inner.get_current_thread_id)();
-                self.inner
-                    .threads
-                    .write()
-                    .get_mut(&thread_id)
-                    .unwrap()
-                    .top_frame_mut()
-                    .local_variables_mut()
-                    .push(instance.clone());
-            }
-            Ok(value.into())
-        } else {
-            Err(self
-                .exception("java/lang/NoSuchFieldError", &format!("{class_name}.{name}:{descriptor}"))
-                .await)
-        }
+        Ok(self.get_resolved_field(instance.as_class_instance(), &field)?.into())
     }
 
     pub async fn put_field<T>(&self, instance: &mut Box<dyn ClassInstance>, class_name: &str, name: &str, descriptor: &str, value: T) -> Result<()>
     where
         T: Into<JavaValue> + Debug,
     {
-        tracing::trace!("Put field {class_name}.{name}:{descriptor} = {value:?}");
+        let field = self.resolve_field_ref(class_name, name, descriptor).await?;
 
-        if let Some(resolved) = self.resolve_field_ref(class_name, name, descriptor, false).await? {
-            let (_, field) = &*resolved;
-            if field.access_flags().contains(FieldAccessFlags::STATIC) {
-                return Err(self
-                    .exception("java/lang/IncompatibleClassChangeError", &format!("{class_name}.{name}:{descriptor}"))
-                    .await);
+        self.put_resolved_field(instance, &field, value.into())
+    }
+
+    /// Resolves a field reference for getfield and putfield, raising its linkage errors (JVMS 6.5 getfield).
+    /// Callers may keep the result and access the field through it; only a successful resolution is reusable (JVMS 5.4.3).
+    pub fn resolve_field_ref(&self, class_name: &str, name: &str, descriptor: &str) -> impl Future<Output = Result<ResolvedInstanceField>> {
+        self.resolve_field_entry(class_name, name, descriptor, false, |resolved| {
+            ResolvedInstanceField(resolved.field.clone())
+        })
+    }
+
+    /// Resolves a field reference for getstatic and putstatic, raising its linkage errors (JVMS 6.5 getstatic).
+    /// Callers may keep the result and access the field through it; only a successful resolution is reusable (JVMS 5.4.3).
+    pub fn resolve_static_field_ref(&self, class_name: &str, name: &str, descriptor: &str) -> impl Future<Output = Result<Arc<ResolvedField>>> {
+        self.resolve_field_entry(class_name, name, descriptor, true, |resolved| resolved)
+    }
+
+    // `handle` wraps the entry in the public handle type, so the public resolvers need no async layer of their own
+    async fn resolve_field_entry<T>(
+        &self,
+        class_name: &str,
+        name: &str,
+        descriptor: &str,
+        is_static: bool,
+        handle: fn(Arc<ResolvedField>) -> T,
+    ) -> Result<T> {
+        let key = MemberKey {
+            lookup: if is_static { Lookup::Static } else { Lookup::Instance },
+            receiver: "".into(),
+            class: class_name.into(),
+            name: name.into(),
+            descriptor: descriptor.into(),
+        };
+        let resolved = match self.inner.resolution_cache.field(&key) {
+            Some(resolved) => resolved,
+            None => {
+                let class = self.resolve_class(class_name).await?;
+                let Some((class, field)) = self.resolve_field(&class, name, descriptor, is_static) else {
+                    return Err(self
+                        .exception("java/lang/NoSuchFieldError", &format!("{class_name}.{name}:{descriptor}"))
+                        .await);
+                };
+                self.inner
+                    .resolution_cache
+                    .insert_field(key, Arc::new(ResolvedField { class, field: field.into() }))
             }
-            instance.put_field(&**field, value.into())
-        } else {
-            Err(self
-                .exception("java/lang/NoSuchFieldError", &format!("{class_name}.{name}:{descriptor}"))
-                .await)
+        };
+        if resolved.field.access_flags().contains(FieldAccessFlags::STATIC) != is_static {
+            return Err(self
+                .exception("java/lang/IncompatibleClassChangeError", &format!("{class_name}.{name}:{descriptor}"))
+                .await);
         }
+
+        Ok(handle(resolved))
+    }
+
+    pub async fn get_resolved_static_field(&self, field: &ResolvedField) -> Result<JavaValue> {
+        let ResolvedField {
+            class: declaring_class,
+            field,
+        } = field;
+        tracing::trace!(
+            "Get static field {}.{}:{}",
+            declaring_class.definition.name(),
+            field.name(),
+            field.descriptor()
+        );
+
+        self.ensure_initialized(declaring_class).await?;
+
+        let value = declaring_class.definition.get_static_field(&**field)?;
+        if let JavaValue::Object(Some(instance)) = &value {
+            let thread_id = (self.inner.get_current_thread_id)();
+            self.inner
+                .threads
+                .write()
+                .get_mut(&thread_id)
+                .unwrap()
+                .top_frame_mut()
+                .local_variables_mut()
+                .push(instance.clone());
+        }
+
+        Ok(value)
+    }
+
+    pub async fn put_resolved_static_field(&self, field: &ResolvedField, value: JavaValue) -> Result<()> {
+        let ResolvedField {
+            class: declaring_class,
+            field,
+        } = field;
+        tracing::trace!(
+            "Put static field {}.{}:{} = {value:?}",
+            declaring_class.definition.name(),
+            field.name(),
+            field.descriptor()
+        );
+
+        self.ensure_initialized(declaring_class).await?;
+
+        declaring_class.definition.clone().put_static_field(&**field, value)
+    }
+
+    pub fn get_resolved_field(&self, instance: &dyn ClassInstance, field: &ResolvedInstanceField) -> Result<JavaValue> {
+        let field = &field.0;
+        tracing::trace!("Get field {}:{}", field.name(), field.descriptor());
+
+        let value = instance.get_field(&**field)?;
+        if let JavaValue::Object(Some(instance)) = &value {
+            let thread_id = (self.inner.get_current_thread_id)();
+            self.inner
+                .threads
+                .write()
+                .get_mut(&thread_id)
+                .unwrap()
+                .top_frame_mut()
+                .local_variables_mut()
+                .push(instance.clone());
+        }
+
+        Ok(value)
+    }
+
+    pub fn put_resolved_field(&self, instance: &mut Box<dyn ClassInstance>, field: &ResolvedInstanceField, value: JavaValue) -> Result<()> {
+        let field = &field.0;
+        tracing::trace!("Put field {}:{} = {value:?}", field.name(), field.descriptor());
+
+        instance.put_field(&**field, value)
     }
 
     pub async fn invoke_static<T, U>(&self, class_name: &str, name: &str, descriptor: &str, args: T) -> Result<U>
@@ -1321,28 +1380,6 @@ impl Jvm {
 
         let mut monitors = self.inner.monitors.write();
         monitors.entry(key).or_insert_with(|| Arc::new(Monitor::new())).clone()
-    }
-
-    async fn resolve_field_ref(&self, class_name: &str, name: &str, descriptor: &str, expected_static: bool) -> Result<Option<ResolvedField>> {
-        let key = MemberKey {
-            lookup: if expected_static { Lookup::Static } else { Lookup::Instance },
-            receiver: "".into(),
-            class: class_name.into(),
-            name: name.into(),
-            descriptor: descriptor.into(),
-        };
-        if let Some(resolved) = self.inner.resolution_cache.field(&key) {
-            return Ok(Some(resolved));
-        }
-
-        let class = self.resolve_class(class_name).await?;
-        let Some(resolved) = self.resolve_field(&class, name, descriptor, expected_static) else {
-            return Ok(None);
-        };
-        let resolved = Arc::new(resolved);
-        self.inner.resolution_cache.insert_field(key, resolved.clone());
-
-        Ok(Some(resolved))
     }
 
     // JVMS 5.4.3.2 field resolution: search the class, then its superinterfaces, then its superclass.

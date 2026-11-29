@@ -9,6 +9,7 @@ mod error;
 mod field;
 mod interpreter;
 mod method;
+mod resolved_references;
 mod stack_frame;
 mod verifier;
 

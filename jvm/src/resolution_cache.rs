@@ -3,15 +3,13 @@ use alloc::{borrow::Cow, boxed::Box, sync::Arc};
 use hashbrown::HashMap;
 use parking_lot::RwLock;
 
-use crate::{class_loader::Class, field::Field, method::Method};
+use crate::{class_loader::Class, jvm::ResolvedField, method::Method};
 
 // a resolved method shared by the cache and every frame executing it, so a call clones no class
 pub struct ResolvedMethod {
     pub class: Class,
     pub method: Box<dyn Method>,
 }
-
-pub type ResolvedField = Arc<(Class, Box<dyn Field>)>;
 
 #[derive(Clone, Copy, Hash, PartialEq, Eq)]
 pub enum Lookup {
@@ -49,17 +47,19 @@ impl MemberKey<'_> {
 // and definitions are immutable.
 #[derive(Default)]
 pub struct ResolutionCache {
-    fields: RwLock<HashMap<MemberKey<'static>, ResolvedField>>,
+    fields: RwLock<HashMap<MemberKey<'static>, Arc<ResolvedField>>>,
     methods: RwLock<HashMap<MemberKey<'static>, Arc<ResolvedMethod>>>,
 }
 
 impl ResolutionCache {
-    pub fn field(&self, key: &MemberKey) -> Option<ResolvedField> {
+    pub fn field(&self, key: &MemberKey) -> Option<Arc<ResolvedField>> {
         self.fields.read().get(key).cloned()
     }
 
-    pub fn insert_field(&self, key: MemberKey, resolved: ResolvedField) {
-        self.fields.write().insert(key.into_owned(), resolved);
+    // Keeps the first entry for a key and returns the entry kept, so every handed-out entry is the one the cache owns;
+    // instruction slots hold entries weakly.
+    pub fn insert_field(&self, key: MemberKey, resolved: Arc<ResolvedField>) -> Arc<ResolvedField> {
+        self.fields.write().entry(key.into_owned()).or_insert(resolved).clone()
     }
 
     pub fn method(&self, key: &MemberKey) -> Option<Arc<ResolvedMethod>> {

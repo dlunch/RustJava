@@ -15,7 +15,7 @@ use jvm::{JavaError, JavaValue, Jvm, JvmCallback, Method, Result};
 use jvm_class_proto::JavaMethodProto;
 use jvm_types::{JavaType, MethodAccessFlags};
 
-use crate::interpreter::Interpreter;
+use crate::{interpreter::Interpreter, resolved_references::ResolvedReferences};
 
 pub enum MethodBody {
     ByteCode(AttributeInfoCode),
@@ -43,6 +43,7 @@ struct MethodInner {
     descriptor: String,
     return_type: JavaType,
     body: Option<MethodBody>,
+    resolved_references: ResolvedReferences,
     access_flags: MethodAccessFlags,
 }
 
@@ -58,6 +59,7 @@ impl MethodImpl {
                 name: name.to_string(),
                 descriptor: descriptor.to_string(),
                 return_type: JavaType::parse(descriptor).as_method().1.clone(),
+                resolved_references: Self::resolved_references(Some(&body)),
                 body: Some(body),
                 access_flags,
             }),
@@ -100,14 +102,24 @@ impl MethodImpl {
     }
 
     pub fn from_method_info(method_info: MethodInfo) -> Self {
+        let body = Self::extract_body(method_info.attributes).map(MethodBody::ByteCode);
+
         Self {
             inner: Arc::new(MethodInner {
                 name: method_info.name.to_string(),
                 descriptor: method_info.descriptor.to_string(),
                 return_type: JavaType::parse(&method_info.descriptor).as_method().1.clone(),
-                body: Self::extract_body(method_info.attributes).map(MethodBody::ByteCode),
+                resolved_references: Self::resolved_references(body.as_ref()),
+                body,
                 access_flags: method_info.access_flags,
             }),
+        }
+    }
+
+    fn resolved_references(body: Option<&MethodBody>) -> ResolvedReferences {
+        match body {
+            Some(MethodBody::ByteCode(code)) => ResolvedReferences::new(code),
+            _ => ResolvedReferences::default(),
         }
     }
 
@@ -145,7 +157,7 @@ impl Method for MethodImpl {
         };
 
         Ok(match body {
-            MethodBody::ByteCode(x) => Interpreter::run(jvm, x, args, &self.inner.return_type).await?,
+            MethodBody::ByteCode(x) => Interpreter::run(jvm, x, &self.inner.resolved_references, args, &self.inner.return_type).await?,
             MethodBody::Rust(x) => x.call(jvm, args).await?,
         })
     }

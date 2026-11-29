@@ -410,6 +410,7 @@ dependencies = [
  "jvm",
  "jvm-class-proto",
  "jvm-types",
+ "once_cell",
  "parking_lot",
  "tracing",
 ]
