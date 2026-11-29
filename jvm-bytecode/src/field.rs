@@ -9,24 +9,31 @@ use jvm::Field;
 use jvm_class_proto::JavaFieldProto;
 use jvm_types::FieldAccessFlags;
 
-#[derive(Debug, Eq, PartialEq, Ord, PartialOrd)]
+#[derive(Debug)]
 struct FieldInner {
-    declaring_class: String,
     name: String,
     descriptor: String,
     access_flags: FieldAccessFlags,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
+#[derive(Clone, Debug)]
 pub struct FieldImpl {
     inner: Arc<FieldInner>,
 }
 
+// A field is one declaration; slot lookups compare identity instead of names.
+impl PartialEq for FieldImpl {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.inner, &other.inner)
+    }
+}
+
+impl Eq for FieldImpl {}
+
 impl FieldImpl {
-    pub fn new(declaring_class: &str, name: &str, descriptor: &str, access_flags: FieldAccessFlags) -> Self {
+    pub fn new(name: &str, descriptor: &str, access_flags: FieldAccessFlags) -> Self {
         Self {
             inner: Arc::new(FieldInner {
-                declaring_class: declaring_class.to_string(),
                 name: name.to_string(),
                 descriptor: descriptor.to_string(),
                 access_flags,
@@ -34,12 +41,12 @@ impl FieldImpl {
         }
     }
 
-    pub fn from_field_proto(declaring_class: &str, proto: JavaFieldProto) -> Self {
-        Self::new(declaring_class, &proto.name, &proto.descriptor, proto.access_flags)
+    pub fn from_field_proto(proto: JavaFieldProto) -> Self {
+        Self::new(&proto.name, &proto.descriptor, proto.access_flags)
     }
 
-    pub fn from_field_info(declaring_class: &str, field_info: FieldInfo) -> Self {
-        Self::new(declaring_class, &field_info.name, &field_info.descriptor, field_info.access_flags)
+    pub fn from_field_info(field_info: FieldInfo) -> Self {
+        Self::new(&field_info.name, &field_info.descriptor, field_info.access_flags)
     }
 }
 

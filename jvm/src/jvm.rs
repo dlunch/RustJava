@@ -13,7 +13,7 @@ use event_listener::Event;
 use hashbrown::HashSet;
 use parking_lot::RwLock;
 
-use jvm_types::{ClassAccessFlags, FieldAccessFlags, JavaType, MethodAccessFlags};
+use jvm_types::{ClassAccessFlags, JavaType, MethodAccessFlags};
 
 use crate::{
     ExternalRoots, Result,
@@ -28,13 +28,17 @@ use crate::{
     garbage_collector::determine_garbage,
     global_ref::{GlobalRef, GlobalReferences},
     invoke_arg::InvokeArg,
-    method::Method,
     monitor::{Monitor, MonitorWait, MonitorWaitTimeout},
-    resolution_cache::{Lookup, MemberKey, ResolutionCache, ResolvedField, ResolvedMethod},
     runtime::{JavaLangClass, JavaLangClassLoader, JavaLangString},
     thread::{JvmThread, ThreadInterruptWaiter},
     value::JavaValue,
 };
+
+use self::resolution::ResolutionCache;
+
+pub use self::resolution::{ResolvedField, ResolvedInstanceField, ResolvedMethod, ResolvedVirtualMethod};
+
+mod resolution;
 
 // Fixed frame budget per thread instead of probing the native stack like real JVMs do;
 // 512 keeps release builds within tokio's default 2MB worker thread stack.
@@ -227,114 +231,106 @@ impl Jvm {
     where
         T: From<JavaValue>,
     {
-        tracing::trace!("Get static field {class_name}.{name}:{descriptor}");
+        let field = self.resolve_static_field_ref(class_name, name, descriptor).await?;
 
-        if let Some(resolved) = self.resolve_field_ref(class_name, name, descriptor, true).await? {
-            let (declaring_class, field) = &*resolved;
-            if !field.access_flags().contains(FieldAccessFlags::STATIC) {
-                return Err(self
-                    .exception("java/lang/IncompatibleClassChangeError", &format!("{class_name}.{name}:{descriptor}"))
-                    .await);
-            }
-
-            self.ensure_initialized(declaring_class).await?;
-
-            let value = declaring_class.definition.get_static_field(&**field)?;
-            if let JavaValue::Object(Some(instance)) = &value {
-                let thread_id = (self.inner.get_current_thread_id)();
-                self.inner
-                    .threads
-                    .write()
-                    .get_mut(&thread_id)
-                    .unwrap()
-                    .top_frame_mut()
-                    .local_variables_mut()
-                    .push(instance.clone());
-            }
-            Ok(value.into())
-        } else {
-            Err(self
-                .exception("java/lang/NoSuchFieldError", &format!("{class_name}.{name}:{descriptor}"))
-                .await)
-        }
+        Ok(self.get_resolved_static_field(&field).await?.into())
     }
 
     pub async fn put_static_field<T>(&self, class_name: &str, name: &str, descriptor: &str, value: T) -> Result<()>
     where
         T: Into<JavaValue> + Debug,
     {
-        tracing::trace!("Put static field {class_name}.{name}:{descriptor} = {value:?}");
+        let field = self.resolve_static_field_ref(class_name, name, descriptor).await?;
 
-        if let Some(resolved) = self.resolve_field_ref(class_name, name, descriptor, true).await? {
-            let (declaring_class, field) = &*resolved;
-            if !field.access_flags().contains(FieldAccessFlags::STATIC) {
-                return Err(self
-                    .exception("java/lang/IncompatibleClassChangeError", &format!("{class_name}.{name}:{descriptor}"))
-                    .await);
-            }
-
-            self.ensure_initialized(declaring_class).await?;
-
-            declaring_class.definition.clone().put_static_field(&**field, value.into())
-        } else {
-            Err(self
-                .exception("java/lang/NoSuchFieldError", &format!("{class_name}.{name}:{descriptor}"))
-                .await)
-        }
+        self.put_resolved_static_field(&field, value.into()).await
     }
 
     pub async fn get_field<T>(&self, instance: &(impl AsClassInstance + Sync + ?Sized), class_name: &str, name: &str, descriptor: &str) -> Result<T>
     where
         T: From<JavaValue>,
     {
-        tracing::trace!("Get field {class_name}.{name}:{descriptor}");
+        let field = self.resolve_field_ref(class_name, name, descriptor).await?;
 
-        if let Some(resolved) = self.resolve_field_ref(class_name, name, descriptor, false).await? {
-            let (_, field) = &*resolved;
-            if field.access_flags().contains(FieldAccessFlags::STATIC) {
-                return Err(self
-                    .exception("java/lang/IncompatibleClassChangeError", &format!("{class_name}.{name}:{descriptor}"))
-                    .await);
-            }
-            let value = instance.as_class_instance().get_field(&**field)?;
-            if let JavaValue::Object(Some(instance)) = &value {
-                let thread_id = (self.inner.get_current_thread_id)();
-                self.inner
-                    .threads
-                    .write()
-                    .get_mut(&thread_id)
-                    .unwrap()
-                    .top_frame_mut()
-                    .local_variables_mut()
-                    .push(instance.clone());
-            }
-            Ok(value.into())
-        } else {
-            Err(self
-                .exception("java/lang/NoSuchFieldError", &format!("{class_name}.{name}:{descriptor}"))
-                .await)
-        }
+        Ok(self.get_resolved_field(instance.as_class_instance(), &field)?.into())
     }
 
     pub async fn put_field<T>(&self, instance: &mut Box<dyn ClassInstance>, class_name: &str, name: &str, descriptor: &str, value: T) -> Result<()>
     where
         T: Into<JavaValue> + Debug,
     {
-        tracing::trace!("Put field {class_name}.{name}:{descriptor} = {value:?}");
+        let field = self.resolve_field_ref(class_name, name, descriptor).await?;
 
-        if let Some(resolved) = self.resolve_field_ref(class_name, name, descriptor, false).await? {
-            let (_, field) = &*resolved;
-            if field.access_flags().contains(FieldAccessFlags::STATIC) {
-                return Err(self
-                    .exception("java/lang/IncompatibleClassChangeError", &format!("{class_name}.{name}:{descriptor}"))
-                    .await);
-            }
-            instance.put_field(&**field, value.into())
-        } else {
-            Err(self
-                .exception("java/lang/NoSuchFieldError", &format!("{class_name}.{name}:{descriptor}"))
-                .await)
+        self.put_resolved_field(instance, &field, value.into())
+    }
+
+    pub async fn get_resolved_static_field(&self, field: &ResolvedField) -> Result<JavaValue> {
+        let declaring_class = field.class();
+        let field = field.field();
+        tracing::trace!(
+            "Get static field {}.{}:{}",
+            declaring_class.definition.name(),
+            field.name(),
+            field.descriptor()
+        );
+
+        self.ensure_initialized(declaring_class).await?;
+
+        let value = declaring_class.definition.get_static_field(field)?;
+        if let JavaValue::Object(Some(instance)) = &value {
+            let thread_id = (self.inner.get_current_thread_id)();
+            self.inner
+                .threads
+                .write()
+                .get_mut(&thread_id)
+                .unwrap()
+                .top_frame_mut()
+                .local_variables_mut()
+                .push(instance.clone());
         }
+
+        Ok(value)
+    }
+
+    pub async fn put_resolved_static_field(&self, field: &ResolvedField, value: JavaValue) -> Result<()> {
+        let declaring_class = field.class();
+        let field = field.field();
+        tracing::trace!(
+            "Put static field {}.{}:{} = {value:?}",
+            declaring_class.definition.name(),
+            field.name(),
+            field.descriptor()
+        );
+
+        self.ensure_initialized(declaring_class).await?;
+
+        declaring_class.definition.clone().put_static_field(field, value)
+    }
+
+    pub fn get_resolved_field(&self, instance: &dyn ClassInstance, field: &ResolvedInstanceField) -> Result<JavaValue> {
+        let field = field.field();
+        tracing::trace!("Get field {}:{}", field.name(), field.descriptor());
+
+        let value = instance.get_field(field)?;
+        if let JavaValue::Object(Some(instance)) = &value {
+            let thread_id = (self.inner.get_current_thread_id)();
+            self.inner
+                .threads
+                .write()
+                .get_mut(&thread_id)
+                .unwrap()
+                .top_frame_mut()
+                .local_variables_mut()
+                .push(instance.clone());
+        }
+
+        Ok(value)
+    }
+
+    pub fn put_resolved_field(&self, instance: &mut Box<dyn ClassInstance>, field: &ResolvedInstanceField, value: JavaValue) -> Result<()> {
+        let field = field.field();
+        tracing::trace!("Put field {}:{} = {value:?}", field.name(), field.descriptor());
+
+        instance.put_field(field, value)
     }
 
     pub async fn invoke_static<T, U>(&self, class_name: &str, name: &str, descriptor: &str, args: T) -> Result<U>
@@ -346,23 +342,9 @@ impl Jvm {
 
         tracing::trace!("Invoke static {class_name}.{name}:{descriptor}({args:?})");
 
-        if let Some(resolved) = self.resolve_method_ref(class_name, name, descriptor, Lookup::Static).await? {
-            if !resolved.method.access_flags().contains(MethodAccessFlags::STATIC) {
-                return Err(self
-                    .exception("java/lang/IncompatibleClassChangeError", &format!("{class_name}.{name}:{descriptor}"))
-                    .await);
-            }
+        let method = self.resolve_static_method(class_name, name, descriptor).await?;
 
-            self.ensure_initialized(&resolved.class).await?;
-
-            Ok(self.execute_method(&resolved, args).await?.into())
-        } else {
-            tracing::error!("No such method: {class_name}.{name}:{descriptor}");
-
-            Err(self
-                .exception("java/lang/NoSuchMethodError", &format!("{class_name}.{name}:{descriptor}"))
-                .await)
-        }
+        Ok(self.invoke_resolved(&method, args).await?.into())
     }
 
     pub async fn invoke_virtual<T, U>(
@@ -380,68 +362,24 @@ impl Jvm {
         let args = args.into_arg();
         tracing::trace!("Invoke virtual {class_name}.{name}:{descriptor}({args:?})");
         let instance = instance.as_class_instance();
+
+        // a cached selection for this receiver class and reference skips resolution, as a resolution never changes
+        let receiver_definition = instance.class_definition();
+        let selected = match self
+            .inner
+            .resolution_cache
+            .selected_method(&receiver_definition.name(), class_name, name, descriptor)
+        {
+            Some(selected) => selected,
+            None => {
+                let method = self.resolve_virtual_method(class_name, name, descriptor).await?;
+                self.select_virtual_method(instance, &method).await?
+            }
+        };
+
         let args = iter::once(JavaValue::Object(Some(clone_box(instance))))
             .chain(args.into_vec())
             .collect::<Box<[_]>>();
-
-        // the method selected for a receiver class (JVMS 5.4.6) is cached per receiver class
-        let receiver_definition = instance.class_definition();
-        let key = MemberKey {
-            lookup: Lookup::Instance,
-            receiver: receiver_definition.name(),
-            class: class_name.into(),
-            name: name.into(),
-            descriptor: descriptor.into(),
-        };
-        if let Some(selected) = self.inner.resolution_cache.method(&key) {
-            return Ok(self.execute_method(&selected, args).await?.into());
-        }
-
-        let Some(resolved) = self.resolve_method_ref(class_name, name, descriptor, Lookup::Instance).await? else {
-            tracing::error!("No such method: {class_name}.{name}:{descriptor}");
-            return Err(self
-                .exception("java/lang/NoSuchMethodError", &format!("{class_name}.{name}:{descriptor}"))
-                .await);
-        };
-
-        if resolved.method.access_flags().contains(MethodAccessFlags::STATIC) {
-            return Err(self
-                .exception("java/lang/IncompatibleClassChangeError", &format!("{class_name}.{name}:{descriptor}"))
-                .await);
-        }
-
-        let mut class = self.get_class(&key.receiver);
-        let mut selected = None;
-        while let Some(candidate_class) = class {
-            if let Some(candidate_method) = candidate_class.definition.method(name, descriptor, false)
-                && self.method_overrides(&candidate_class, &*candidate_method, &resolved.class, &*resolved.method)
-            {
-                selected = Some(ResolvedMethod {
-                    class: candidate_class,
-                    method: candidate_method,
-                });
-                break;
-            }
-
-            class = candidate_class
-                .definition
-                .super_class_name()
-                .and_then(|super_class| self.get_class(&super_class));
-        }
-
-        let Some(selected) = selected else {
-            return Err(self
-                .exception("java/lang/AbstractMethodError", &format!("{class_name}.{name}:{descriptor}"))
-                .await);
-        };
-        if selected.method.access_flags().contains(MethodAccessFlags::ABSTRACT) {
-            return Err(self
-                .exception("java/lang/AbstractMethodError", &format!("{class_name}.{name}:{descriptor}"))
-                .await);
-        }
-
-        let selected = Arc::new(selected);
-        self.inner.resolution_cache.insert_method(key, selected.clone());
 
         Ok(self.execute_method(&selected, args).await?.into())
     }
@@ -467,26 +405,19 @@ impl Jvm {
             .chain(args.into_vec())
             .collect::<Box<[_]>>();
 
-        let lookup = if name == "<init>" { Lookup::Constructor } else { Lookup::Instance };
-        if let Some(resolved) = self.resolve_method_ref(class_name, name, descriptor, lookup).await? {
-            if resolved.method.access_flags().contains(MethodAccessFlags::STATIC) {
-                return Err(self
-                    .exception("java/lang/IncompatibleClassChangeError", &format!("{class_name}.{name}:{descriptor}"))
-                    .await);
-            }
+        let method = self.resolve_special_method(class_name, name, descriptor).await?;
 
-            if resolved.method.access_flags().contains(MethodAccessFlags::ABSTRACT) {
-                return Err(self
-                    .exception("java/lang/AbstractMethodError", &format!("{class_name}.{name}:{descriptor}"))
-                    .await);
-            }
+        Ok(self.invoke_resolved(&method, args).await?.into())
+    }
 
-            Ok(self.execute_method(&resolved, args).await?.into())
-        } else {
-            Err(self
-                .exception("java/lang/NoSuchMethodError", &format!("{class_name}.{name}:{descriptor}"))
-                .await)
+    /// Invokes a resolved or selected method; `args` start with the receiver for an instance method.
+    /// A static method initializes its class first (JVMS 5.5).
+    pub async fn invoke_resolved(&self, method: &Arc<ResolvedMethod>, args: Box<[JavaValue]>) -> Result<JavaValue> {
+        if method.method().access_flags().contains(MethodAccessFlags::STATIC) {
+            self.ensure_initialized(method.class()).await?;
         }
+
+        self.execute_method(method, args).await
     }
 
     #[async_recursion::async_recursion]
@@ -912,8 +843,8 @@ impl Jvm {
 
         thread.top_java_frame().map(|x| {
             // an instance method roots its receiver first among the frame's references
-            let this = (!x.method.method.access_flags().contains(MethodAccessFlags::STATIC)).then(|| x.local_variables[0].clone());
-            (x.method.class.clone(), this)
+            let this = (!x.method.method().access_flags().contains(MethodAccessFlags::STATIC)).then(|| x.local_variables[0].clone());
+            (x.method.class().clone(), this)
         })
     }
 
@@ -1043,15 +974,15 @@ impl Jvm {
             .rev()
             .filter_map(|x| {
                 // skip exception classes
-                let class = &x.method.class;
+                let class = x.method.class();
                 if self.is_inherited_from(&*class.definition, "java/lang/Throwable") {
                     None
                 } else {
                     Some(format!(
                         "{}.{}{}",
                         class.definition.name(),
-                        x.method.method.name(),
-                        x.method.method.descriptor()
+                        x.method.method().name(),
+                        x.method.method().descriptor()
                     ))
                 }
             })
@@ -1120,7 +1051,7 @@ impl Jvm {
     }
 
     pub async fn ensure_initialized(&self, class: &Class) -> Result<()> {
-        if class.definition.name().starts_with('[') || class.is_initialized() {
+        if class.is_initialized() || class.definition.name().starts_with('[') {
             return Ok(());
         }
 
@@ -1168,13 +1099,9 @@ impl Jvm {
             }
         }
 
-        if let Some(clinit) = class.definition.method("<clinit>", "()V", true) {
+        if let Some(clinit) = self.inner.resolution_cache.initializer(class) {
             tracing::debug!("Calling <clinit> for {}", class.definition.name());
 
-            let clinit = Arc::new(ResolvedMethod {
-                class: class.clone(),
-                method: clinit,
-            });
             if let Err(err) = self.execute_method(&clinit, Box::new([])).await {
                 class.finish_initialization(InitState::Erroneous);
 
@@ -1323,138 +1250,6 @@ impl Jvm {
         monitors.entry(key).or_insert_with(|| Arc::new(Monitor::new())).clone()
     }
 
-    async fn resolve_field_ref(&self, class_name: &str, name: &str, descriptor: &str, expected_static: bool) -> Result<Option<ResolvedField>> {
-        let key = MemberKey {
-            lookup: if expected_static { Lookup::Static } else { Lookup::Instance },
-            receiver: "".into(),
-            class: class_name.into(),
-            name: name.into(),
-            descriptor: descriptor.into(),
-        };
-        if let Some(resolved) = self.inner.resolution_cache.field(&key) {
-            return Ok(Some(resolved));
-        }
-
-        let class = self.resolve_class(class_name).await?;
-        let Some(resolved) = self.resolve_field(&class, name, descriptor, expected_static) else {
-            return Ok(None);
-        };
-        let resolved = Arc::new(resolved);
-        self.inner.resolution_cache.insert_field(key, resolved.clone());
-
-        Ok(Some(resolved))
-    }
-
-    // JVMS 5.4.3.2 field resolution: search the class, then its superinterfaces, then its superclass.
-    // Matching is by name and descriptor only; the caller checks static-ness afterwards.
-    fn resolve_field(&self, class: &Class, name: &str, descriptor: &str, expected_static: bool) -> Option<(Class, Box<dyn Field>)> {
-        if let Some(field) = class
-            .definition
-            .field(name, descriptor, expected_static)
-            .or_else(|| class.definition.field(name, descriptor, !expected_static))
-        {
-            return Some((class.clone(), field));
-        }
-
-        for interface in class.definition.interface_names() {
-            if let Some(interface_class) = self.get_class(&interface)
-                && let Some(found) = self.resolve_field(&interface_class, name, descriptor, expected_static)
-            {
-                return Some(found);
-            }
-        }
-
-        let super_class = self.get_class(&class.definition.super_class_name()?)?;
-        self.resolve_field(&super_class, name, descriptor, expected_static)
-    }
-
-    // Resolves a method symbolic reference once; later invocations reuse the result like a resolved constant pool entry (JVMS 5.4.3).
-    async fn resolve_method_ref(&self, class_name: &str, name: &str, descriptor: &str, lookup: Lookup) -> Result<Option<Arc<ResolvedMethod>>> {
-        let key = MemberKey {
-            lookup,
-            receiver: "".into(),
-            class: class_name.into(),
-            name: name.into(),
-            descriptor: descriptor.into(),
-        };
-        if let Some(resolved) = self.inner.resolution_cache.method(&key) {
-            return Ok(Some(resolved));
-        }
-
-        let class = self.resolve_class(class_name).await?;
-        let resolved = match lookup {
-            Lookup::Constructor => class.definition.method(name, descriptor, false).map(|method| (class, method)),
-            Lookup::Static | Lookup::Instance => self.resolve_method(&class, name, descriptor, lookup == Lookup::Static),
-        };
-        let Some((class, method)) = resolved else {
-            return Ok(None);
-        };
-
-        let resolved = Arc::new(ResolvedMethod { class, method });
-        self.inner.resolution_cache.insert_method(key, resolved.clone());
-
-        Ok(Some(resolved))
-    }
-
-    // JVMS 5.4.3.3 method resolution searches the class hierarchy before inherited interface methods.
-    fn resolve_method(&self, class: &Class, name: &str, descriptor: &str, expected_static: bool) -> Option<(Class, Box<dyn Method>)> {
-        let mut candidate = Some(class.clone());
-        while let Some(current) = candidate {
-            if let Some(method) = current
-                .definition
-                .method(name, descriptor, expected_static)
-                .or_else(|| current.definition.method(name, descriptor, !expected_static))
-            {
-                return Some((current, method));
-            }
-
-            candidate = current.definition.super_class_name().and_then(|super_class| self.get_class(&super_class));
-        }
-
-        // superinterfaces are gathered only once the class chain misses, so inherited class methods do not clone interface names
-        let mut interfaces = Vec::new();
-        let mut candidate = Some(class.clone());
-        while let Some(current) = candidate {
-            interfaces.extend(current.definition.interface_names());
-            candidate = current.definition.super_class_name().and_then(|super_class| self.get_class(&super_class));
-        }
-
-        let mut visited = HashSet::new();
-        let mut candidates: Vec<(Class, Box<dyn Method>)> = Vec::new();
-        while let Some(interface_name) = interfaces.pop() {
-            if !visited.insert(interface_name.clone()) {
-                continue;
-            }
-            let interface = self.get_class(&interface_name)?;
-            interfaces.extend(interface.definition.interface_names());
-            if let Some(method) = interface.definition.method(name, descriptor, false)
-                && !method.access_flags().contains(MethodAccessFlags::PRIVATE)
-            {
-                if candidates
-                    .iter()
-                    .any(|(candidate, _)| self.is_inherited_from(&*candidate.definition, &interface_name))
-                {
-                    continue;
-                }
-                // Keep only declarations not overridden by a more specific interface.
-                candidates.retain(|(candidate, _)| !self.is_inherited_from(&*interface.definition, &candidate.definition.name()));
-                candidates.push((interface, method));
-            }
-        }
-
-        let mut concrete = candidates
-            .iter()
-            .enumerate()
-            .filter(|(_, (_, method))| !method.access_flags().contains(MethodAccessFlags::ABSTRACT));
-        if let Some((index, _)) = concrete.next()
-            && concrete.next().is_none()
-        {
-            return Some(candidates.swap_remove(index));
-        }
-
-        candidates.into_iter().next()
-    }
-
     pub(crate) fn find_field(&self, class: &dyn ClassDefinition, name: &str, descriptor: &str) -> Result<Option<Box<dyn Field>>> {
         let field = class.field(name, descriptor, false);
 
@@ -1468,65 +1263,16 @@ impl Jvm {
         }
     }
 
-    fn method_overrides(&self, candidate_class: &Class, candidate_method: &dyn Method, resolved_class: &Class, resolved_method: &dyn Method) -> bool {
-        if candidate_class.definition.name() == resolved_class.definition.name() {
-            return true;
-        }
-        if !self.is_inherited_from(&*candidate_class.definition, &resolved_class.definition.name())
-            || candidate_method
-                .access_flags()
-                .intersects(MethodAccessFlags::PRIVATE | MethodAccessFlags::STATIC)
-        {
-            return false;
-        }
-
-        let resolved_access = resolved_method.access_flags();
-        if resolved_access.intersects(MethodAccessFlags::PUBLIC | MethodAccessFlags::PROTECTED) {
-            return true;
-        }
-        if resolved_access.contains(MethodAccessFlags::PRIVATE) {
-            return false;
-        }
-        if candidate_class.is_same_runtime_package(resolved_class) {
-            return true;
-        }
-
-        // JVMS 5.4.5 also permits an override inherited through an intermediate method that overrides the package-private declaration.
-        let mut super_class = candidate_class
-            .definition
-            .super_class_name()
-            .and_then(|class_name| self.get_class(&class_name));
-        while let Some(intermediate_class) = super_class {
-            if intermediate_class.definition.name() == resolved_class.definition.name() {
-                break;
-            }
-            if let Some(intermediate_method) = intermediate_class
-                .definition
-                .method(&resolved_method.name(), &resolved_method.descriptor(), false)
-                && self.method_overrides(candidate_class, candidate_method, &intermediate_class, &*intermediate_method)
-                && self.method_overrides(&intermediate_class, &*intermediate_method, resolved_class, resolved_method)
-            {
-                return true;
-            }
-            super_class = intermediate_class
-                .definition
-                .super_class_name()
-                .and_then(|class_name| self.get_class(&class_name));
-        }
-
-        false
-    }
-
     async fn execute_method(&self, resolved: &Arc<ResolvedMethod>, args: Box<[JavaValue]>) -> Result<JavaValue> {
         let thread_id = (self.inner.get_current_thread_id)();
-        let method = &resolved.method;
+        let method = resolved.method();
 
         let synchronized_object = method
             .access_flags()
             .contains(MethodAccessFlags::SYNCHRONIZED)
             .then(|| match args.first() {
                 Some(JavaValue::Object(Some(this))) if !method.access_flags().contains(MethodAccessFlags::STATIC) => this.clone(),
-                _ => resolved.class.java_class(),
+                _ => resolved.class().java_class(),
             });
         let depth = {
             let mut threads = self.inner.threads.write();

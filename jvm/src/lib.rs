@@ -16,7 +16,6 @@ mod invoke_arg;
 mod jvm;
 mod method;
 mod monitor;
-mod resolution_cache;
 mod thread;
 mod value;
 
@@ -42,7 +41,7 @@ pub use self::{
     external_roots::ExternalRoots,
     field::Field,
     global_ref::GlobalRef,
-    jvm::{Jvm, NativeFrame},
+    jvm::{Jvm, NativeFrame, ResolvedField, ResolvedInstanceField, ResolvedMethod, ResolvedVirtualMethod},
     method::Method,
     monitor::{MonitorWait, MonitorWaitTimeout},
     value::{JavaChar, JavaValue},

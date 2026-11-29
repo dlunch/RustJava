@@ -1,15 +1,22 @@
 use alloc::{boxed::Box, format, vec::Vec};
+use core::iter;
 
 use classfile::{AttributeInfoCode, ConstantPoolReference, Opcode};
 use jvm::{ClassInstance, JavaChar, JavaError, JavaValue, Jvm, Result};
 use jvm_types::JavaType;
 
-use crate::stack_frame::StackFrame;
+use crate::{resolved_references::ResolvedReferences, stack_frame::StackFrame};
 
 pub struct Interpreter;
 
 impl Interpreter {
-    pub async fn run(jvm: &Jvm, code_attribute: &AttributeInfoCode, args: Box<[JavaValue]>, return_type: &JavaType) -> Result<JavaValue> {
+    pub async fn run(
+        jvm: &Jvm,
+        code_attribute: &AttributeInfoCode,
+        resolved_references: &ResolvedReferences,
+        args: Box<[JavaValue]>,
+        return_type: &JavaType,
+    ) -> Result<JavaValue> {
         let mut stack_frame = StackFrame::new(code_attribute.max_locals as usize, code_attribute.max_stack as usize);
         let mut local_index = 0;
         for value in args {
@@ -26,7 +33,7 @@ impl Interpreter {
 
         let mut next_index = 0;
         loop {
-            let result = Self::execute(jvm, code_attribute, &mut next_index, &mut stack_frame, return_type).await;
+            let result = Self::execute(jvm, code_attribute, resolved_references, &mut next_index, &mut stack_frame, return_type).await;
             match result {
                 Ok(value) => return Ok(value),
                 Err(JavaError::JavaException(e)) => {
@@ -49,6 +56,7 @@ impl Interpreter {
     async fn execute(
         jvm: &Jvm,
         code_attribute: &AttributeInfoCode,
+        resolved_references: &ResolvedReferences,
         next_index: &mut usize,
         stack_frame: &mut StackFrame,
         return_type: &JavaType,
@@ -430,20 +438,36 @@ impl Interpreter {
                     stack_frame.operand_stack.push(JavaValue::Float(value1 - value2));
                 }
                 Opcode::Getfield(x) => {
-                    let x = x.as_field_ref();
                     let instance: Option<Box<dyn ClassInstance>> = stack_frame.operand_stack.pop().unwrap().into();
 
                     if instance.is_none() {
                         return Err(jvm.exception("java/lang/NullPointerException", "null").await);
                     }
 
-                    let value = jvm.get_field(&instance.unwrap(), &x.class, &x.name, &x.descriptor).await?;
+                    let x = x.as_field_ref();
+                    let field = match resolved_references.field(*next_index - 1) {
+                        Some(field) => field,
+                        None => {
+                            resolved_references
+                                .resolve_field(*next_index - 1, jvm.resolve_field_ref(&x.class, &x.name, &x.descriptor))
+                                .await?
+                        }
+                    };
+                    let value = jvm.get_resolved_field(&*instance.unwrap(), field)?;
 
                     stack_frame.operand_stack.push(Self::to_stack_frame_type(value));
                 }
                 Opcode::Getstatic(x) => {
                     let x = x.as_field_ref();
-                    let value = jvm.get_static_field(&x.class, &x.name, &x.descriptor).await?;
+                    let field = match resolved_references.static_field(*next_index - 1) {
+                        Some(field) => field,
+                        None => {
+                            resolved_references
+                                .resolve_static_field(*next_index - 1, jvm.resolve_static_field_ref(&x.class, &x.name, &x.descriptor))
+                                .await?
+                        }
+                    };
+                    let value = jvm.get_resolved_static_field(&field).await?;
 
                     stack_frame.operand_stack.push(Self::to_stack_frame_type(value));
                 }
@@ -652,14 +676,31 @@ impl Interpreter {
                             .await);
                     }
 
-                    let result = jvm.invoke_special(&instance.unwrap(), &x.class, &x.name, &x.descriptor, params).await?;
+                    let method = match resolved_references.method(*next_index - 1) {
+                        Some(method) => method,
+                        None => {
+                            resolved_references
+                                .resolve_method(*next_index - 1, jvm.resolve_special_method(&x.class, &x.name, &x.descriptor))
+                                .await?
+                        }
+                    };
+                    let args = iter::once(JavaValue::Object(instance)).chain(params).collect();
+                    let result = jvm.invoke_resolved(&method, args).await?;
                     Self::push_invoke_result(stack_frame, result);
                 }
                 Opcode::Invokestatic(x) => {
                     let x = x.as_method_ref();
                     let params = Self::extract_invoke_params(stack_frame, &x.r#type);
 
-                    let result = jvm.invoke_static(&x.class, &x.name, &x.descriptor, params).await?;
+                    let method = match resolved_references.method(*next_index - 1) {
+                        Some(method) => method,
+                        None => {
+                            resolved_references
+                                .resolve_method(*next_index - 1, jvm.resolve_static_method(&x.class, &x.name, &x.descriptor))
+                                .await?
+                        }
+                    };
+                    let result = jvm.invoke_resolved(&method, params.into_boxed_slice()).await?;
                     Self::push_invoke_result(stack_frame, result);
                 }
                 Opcode::Invokevirtual(x) => {
@@ -676,7 +717,18 @@ impl Interpreter {
                             .await);
                     }
 
-                    let result = jvm.invoke_virtual(&instance.unwrap(), &x.class, &x.name, &x.descriptor, params).await?;
+                    let method = match resolved_references.virtual_method(*next_index - 1) {
+                        Some(method) => method,
+                        None => {
+                            resolved_references
+                                .resolve_virtual_method(*next_index - 1, jvm.resolve_virtual_method(&x.class, &x.name, &x.descriptor))
+                                .await?
+                        }
+                    };
+                    let instance = instance.unwrap();
+                    let selected = jvm.select_virtual_method(&*instance, &method).await?;
+                    let args = iter::once(JavaValue::Object(Some(instance))).chain(params).collect();
+                    let result = jvm.invoke_resolved(&selected, args).await?;
                     Self::push_invoke_result(stack_frame, result);
                 }
                 Opcode::Ior => {
@@ -931,13 +983,29 @@ impl Interpreter {
 
                     let value = Self::to_field_type(&x.r#type, value);
 
-                    jvm.put_field(instance.as_mut().unwrap(), &x.class, &x.name, &x.descriptor, value).await?;
+                    let field = match resolved_references.field(*next_index - 1) {
+                        Some(field) => field,
+                        None => {
+                            resolved_references
+                                .resolve_field(*next_index - 1, jvm.resolve_field_ref(&x.class, &x.name, &x.descriptor))
+                                .await?
+                        }
+                    };
+                    jvm.put_resolved_field(instance.as_mut().unwrap(), field, value)?;
                 }
                 Opcode::Putstatic(x) => {
                     let x = x.as_field_ref();
                     let value = Self::to_field_type(&x.r#type, stack_frame.operand_stack.pop().unwrap());
 
-                    jvm.put_static_field(&x.class, &x.name, &x.descriptor, value).await?
+                    let field = match resolved_references.static_field(*next_index - 1) {
+                        Some(field) => field,
+                        None => {
+                            resolved_references
+                                .resolve_static_field(*next_index - 1, jvm.resolve_static_field_ref(&x.class, &x.name, &x.descriptor))
+                                .await?
+                        }
+                    };
+                    jvm.put_resolved_static_field(&field, value).await?
                 }
                 Opcode::Ret(x) => {
                     let value = stack_frame.local_variables[*x as usize].clone();
