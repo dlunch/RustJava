@@ -2,7 +2,7 @@ use alloc::{boxed::Box, sync::Arc, vec::Vec};
 
 use event_listener::Event;
 
-use crate::{ClassInstance, JavaValue, monitor::MonitorWaitTimeout, resolution_cache::ResolvedMethod};
+use crate::{ClassInstance, JavaValue, jvm::ResolvedMethod, monitor::MonitorWaitTimeout};
 
 #[derive(Clone)]
 pub(crate) enum ThreadInterruptWaiter {

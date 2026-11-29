@@ -30,7 +30,7 @@ use crate::{
     invoke_arg::InvokeArg,
     method::Method,
     monitor::{Monitor, MonitorWait, MonitorWaitTimeout},
-    resolution_cache::{Lookup, MemberKey, ResolutionCache, ResolvedMethod},
+    resolution_cache::{Lookup, MemberKey, ResolutionCache},
     runtime::{JavaLangClass, JavaLangClassLoader, JavaLangString},
     thread::{JvmThread, ThreadInterruptWaiter},
     value::JavaValue,
@@ -63,6 +63,22 @@ pub struct ResolvedField {
 
 /// An instance field one VM resolved. It holds only the field, which refers to no class.
 pub struct ResolvedInstanceField(Arc<dyn Field>);
+
+/// A method one VM resolved for invokestatic or invokespecial, or selected for a receiver. The VM keeps it for its lifetime,
+/// and every frame executing it shares it.
+pub struct ResolvedMethod {
+    class: Class,
+    method: Box<dyn Method>,
+}
+
+/// A method reference one VM resolved for invokevirtual; it becomes invocable only through `select_virtual_method`.
+pub struct ResolvedVirtualMethod {
+    resolved: Arc<ResolvedMethod>,
+    // the symbolic reference keys selections as `invoke_virtual` does and names their errors
+    class: String,
+    name: String,
+    descriptor: String,
+}
 
 #[derive(Clone)]
 pub struct Jvm {
@@ -405,23 +421,9 @@ impl Jvm {
 
         tracing::trace!("Invoke static {class_name}.{name}:{descriptor}({args:?})");
 
-        if let Some(resolved) = self.resolve_method_ref(class_name, name, descriptor, Lookup::Static).await? {
-            if !resolved.method.access_flags().contains(MethodAccessFlags::STATIC) {
-                return Err(self
-                    .exception("java/lang/IncompatibleClassChangeError", &format!("{class_name}.{name}:{descriptor}"))
-                    .await);
-            }
+        let method = self.resolve_static_method(class_name, name, descriptor).await?;
 
-            self.ensure_initialized(&resolved.class).await?;
-
-            Ok(self.execute_method(&resolved, args).await?.into())
-        } else {
-            tracing::error!("No such method: {class_name}.{name}:{descriptor}");
-
-            Err(self
-                .exception("java/lang/NoSuchMethodError", &format!("{class_name}.{name}:{descriptor}"))
-                .await)
-        }
+        Ok(self.invoke_resolved(&method, args).await?.into())
     }
 
     pub async fn invoke_virtual<T, U>(
@@ -439,11 +441,8 @@ impl Jvm {
         let args = args.into_arg();
         tracing::trace!("Invoke virtual {class_name}.{name}:{descriptor}({args:?})");
         let instance = instance.as_class_instance();
-        let args = iter::once(JavaValue::Object(Some(clone_box(instance))))
-            .chain(args.into_vec())
-            .collect::<Box<[_]>>();
 
-        // the method selected for a receiver class (JVMS 5.4.6) is cached per receiver class
+        // a cached selection for this receiver class and reference skips resolution, as a resolution never changes
         let receiver_definition = instance.class_definition();
         let key = MemberKey {
             lookup: Lookup::Instance,
@@ -452,55 +451,17 @@ impl Jvm {
             name: name.into(),
             descriptor: descriptor.into(),
         };
-        if let Some(selected) = self.inner.resolution_cache.method(&key) {
-            return Ok(self.execute_method(&selected, args).await?.into());
-        }
-
-        let Some(resolved) = self.resolve_method_ref(class_name, name, descriptor, Lookup::Instance).await? else {
-            tracing::error!("No such method: {class_name}.{name}:{descriptor}");
-            return Err(self
-                .exception("java/lang/NoSuchMethodError", &format!("{class_name}.{name}:{descriptor}"))
-                .await);
-        };
-
-        if resolved.method.access_flags().contains(MethodAccessFlags::STATIC) {
-            return Err(self
-                .exception("java/lang/IncompatibleClassChangeError", &format!("{class_name}.{name}:{descriptor}"))
-                .await);
-        }
-
-        let mut class = self.get_class(&key.receiver);
-        let mut selected = None;
-        while let Some(candidate_class) = class {
-            if let Some(candidate_method) = candidate_class.definition.method(name, descriptor, false)
-                && self.method_overrides(&candidate_class, &*candidate_method, &resolved.class, &*resolved.method)
-            {
-                selected = Some(ResolvedMethod {
-                    class: candidate_class,
-                    method: candidate_method,
-                });
-                break;
+        let selected = match self.inner.resolution_cache.method(&key) {
+            Some(selected) => selected,
+            None => {
+                let method = self.resolve_virtual_method(class_name, name, descriptor).await?;
+                self.select_virtual_method(instance, &method).await?
             }
-
-            class = candidate_class
-                .definition
-                .super_class_name()
-                .and_then(|super_class| self.get_class(&super_class));
-        }
-
-        let Some(selected) = selected else {
-            return Err(self
-                .exception("java/lang/AbstractMethodError", &format!("{class_name}.{name}:{descriptor}"))
-                .await);
         };
-        if selected.method.access_flags().contains(MethodAccessFlags::ABSTRACT) {
-            return Err(self
-                .exception("java/lang/AbstractMethodError", &format!("{class_name}.{name}:{descriptor}"))
-                .await);
-        }
 
-        let selected = Arc::new(selected);
-        self.inner.resolution_cache.insert_method(key, selected.clone());
+        let args = iter::once(JavaValue::Object(Some(clone_box(instance))))
+            .chain(args.into_vec())
+            .collect::<Box<[_]>>();
 
         Ok(self.execute_method(&selected, args).await?.into())
     }
@@ -526,26 +487,144 @@ impl Jvm {
             .chain(args.into_vec())
             .collect::<Box<[_]>>();
 
-        let lookup = if name == "<init>" { Lookup::Constructor } else { Lookup::Instance };
-        if let Some(resolved) = self.resolve_method_ref(class_name, name, descriptor, lookup).await? {
-            if resolved.method.access_flags().contains(MethodAccessFlags::STATIC) {
-                return Err(self
-                    .exception("java/lang/IncompatibleClassChangeError", &format!("{class_name}.{name}:{descriptor}"))
-                    .await);
-            }
+        let method = self.resolve_special_method(class_name, name, descriptor).await?;
 
-            if resolved.method.access_flags().contains(MethodAccessFlags::ABSTRACT) {
-                return Err(self
-                    .exception("java/lang/AbstractMethodError", &format!("{class_name}.{name}:{descriptor}"))
-                    .await);
-            }
+        Ok(self.invoke_resolved(&method, args).await?.into())
+    }
 
-            Ok(self.execute_method(&resolved, args).await?.into())
-        } else {
-            Err(self
+    /// Resolves a method reference for invokestatic, raising its linkage errors (JVMS 6.5 invokestatic).
+    /// Callers may keep the result and invoke it through `invoke_resolved`; only a successful resolution is reusable (JVMS 5.4.3).
+    pub async fn resolve_static_method(&self, class_name: &str, name: &str, descriptor: &str) -> Result<Arc<ResolvedMethod>> {
+        let Some(resolved) = self.resolve_method_ref(class_name, name, descriptor, Lookup::Static).await? else {
+            tracing::error!("No such method: {class_name}.{name}:{descriptor}");
+            return Err(self
                 .exception("java/lang/NoSuchMethodError", &format!("{class_name}.{name}:{descriptor}"))
-                .await)
+                .await);
+        };
+        if !resolved.method.access_flags().contains(MethodAccessFlags::STATIC) {
+            return Err(self
+                .exception("java/lang/IncompatibleClassChangeError", &format!("{class_name}.{name}:{descriptor}"))
+                .await);
         }
+
+        Ok(resolved)
+    }
+
+    /// Resolves a method reference for invokespecial, raising its linkage errors (JVMS 6.5 invokespecial).
+    /// Callers may keep the result and invoke it through `invoke_resolved`.
+    pub async fn resolve_special_method(&self, class_name: &str, name: &str, descriptor: &str) -> Result<Arc<ResolvedMethod>> {
+        let lookup = if name == "<init>" { Lookup::Constructor } else { Lookup::Instance };
+        let Some(resolved) = self.resolve_method_ref(class_name, name, descriptor, lookup).await? else {
+            return Err(self
+                .exception("java/lang/NoSuchMethodError", &format!("{class_name}.{name}:{descriptor}"))
+                .await);
+        };
+        if resolved.method.access_flags().contains(MethodAccessFlags::STATIC) {
+            return Err(self
+                .exception("java/lang/IncompatibleClassChangeError", &format!("{class_name}.{name}:{descriptor}"))
+                .await);
+        }
+        if resolved.method.access_flags().contains(MethodAccessFlags::ABSTRACT) {
+            return Err(self
+                .exception("java/lang/AbstractMethodError", &format!("{class_name}.{name}:{descriptor}"))
+                .await);
+        }
+
+        Ok(resolved)
+    }
+
+    /// Resolves a method reference for invokevirtual, raising its linkage errors (JVMS 6.5 invokevirtual).
+    /// Callers may keep the result; `select_virtual_method` turns it into the method to invoke on a receiver.
+    pub async fn resolve_virtual_method(&self, class_name: &str, name: &str, descriptor: &str) -> Result<Arc<ResolvedVirtualMethod>> {
+        let key = MemberKey {
+            lookup: Lookup::Instance,
+            receiver: "".into(),
+            class: class_name.into(),
+            name: name.into(),
+            descriptor: descriptor.into(),
+        };
+        if let Some(resolved) = self.inner.resolution_cache.virtual_method(&key) {
+            return Ok(resolved);
+        }
+
+        let Some(resolved) = self.resolve_method_ref(class_name, name, descriptor, Lookup::Instance).await? else {
+            tracing::error!("No such method: {class_name}.{name}:{descriptor}");
+            return Err(self
+                .exception("java/lang/NoSuchMethodError", &format!("{class_name}.{name}:{descriptor}"))
+                .await);
+        };
+        if resolved.method.access_flags().contains(MethodAccessFlags::STATIC) {
+            return Err(self
+                .exception("java/lang/IncompatibleClassChangeError", &format!("{class_name}.{name}:{descriptor}"))
+                .await);
+        }
+
+        let resolved = ResolvedVirtualMethod {
+            resolved,
+            class: class_name.into(),
+            name: name.into(),
+            descriptor: descriptor.into(),
+        };
+        Ok(self.inner.resolution_cache.insert_virtual_method(key, Arc::new(resolved)))
+    }
+
+    /// Selects the method a resolved virtual method invokes on the receiver (JVMS 5.4.6).
+    pub async fn select_virtual_method(&self, receiver: &dyn ClassInstance, method: &ResolvedVirtualMethod) -> Result<Arc<ResolvedMethod>> {
+        let ResolvedVirtualMethod {
+            resolved,
+            class: class_name,
+            name,
+            descriptor,
+        } = method;
+        // the selection for a receiver class is cached per receiver class
+        let receiver_definition = receiver.class_definition();
+        let key = MemberKey {
+            lookup: Lookup::Instance,
+            receiver: receiver_definition.name(),
+            class: class_name.into(),
+            name: name.into(),
+            descriptor: descriptor.into(),
+        };
+        if let Some(selected) = self.inner.resolution_cache.method(&key) {
+            return Ok(selected);
+        }
+
+        let mut class = self.get_class(&key.receiver);
+        let mut selected = None;
+        while let Some(candidate_class) = class {
+            if let Some(candidate_method) = candidate_class.definition.method(name, descriptor, false)
+                && self.method_overrides(&candidate_class, &*candidate_method, &resolved.class, &*resolved.method)
+            {
+                selected = Some(ResolvedMethod {
+                    class: candidate_class,
+                    method: candidate_method,
+                });
+                break;
+            }
+
+            class = candidate_class
+                .definition
+                .super_class_name()
+                .and_then(|super_class| self.get_class(&super_class));
+        }
+
+        let Some(selected) = selected.filter(|selected| !selected.method.access_flags().contains(MethodAccessFlags::ABSTRACT)) else {
+            return Err(self
+                .exception("java/lang/AbstractMethodError", &format!("{class_name}.{name}:{descriptor}"))
+                .await);
+        };
+
+        Ok(self.inner.resolution_cache.insert_method(key, Arc::new(selected)))
+    }
+
+    /// Invokes a resolved or selected method; `args` start with the receiver for an instance method.
+    /// A static method initializes its class first (JVMS 5.5).
+    pub async fn invoke_resolved(&self, method: &Arc<ResolvedMethod>, args: Box<[JavaValue]>) -> Result<JavaValue> {
+        if method.method.access_flags().contains(MethodAccessFlags::STATIC) {
+            self.ensure_initialized(&method.class).await?;
+        }
+
+        self.execute_method(method, args).await
     }
 
     #[async_recursion::async_recursion]
@@ -1427,10 +1506,9 @@ impl Jvm {
             return Ok(None);
         };
 
-        let resolved = Arc::new(ResolvedMethod { class, method });
-        self.inner.resolution_cache.insert_method(key, resolved.clone());
-
-        Ok(Some(resolved))
+        Ok(Some(
+            self.inner.resolution_cache.insert_method(key, Arc::new(ResolvedMethod { class, method })),
+        ))
     }
 
     // JVMS 5.4.3.3 method resolution searches the class hierarchy before inherited interface methods.

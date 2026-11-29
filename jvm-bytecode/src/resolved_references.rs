@@ -6,7 +6,7 @@ use alloc::{
 use once_cell::race::OnceBox;
 
 use classfile::AttributeInfoCode;
-use jvm::{ResolvedField, ResolvedInstanceField, Result};
+use jvm::{ResolvedField, ResolvedInstanceField, ResolvedMethod, ResolvedVirtualMethod, Result};
 
 // What the instructions of one bytecode body resolved, one slot per instruction, filled after the first successful resolution
 // (JVMS 5.4.3). Entries that hold a class are weak: the VM's resolution cache owns them, and the class owns this method. An
@@ -17,6 +17,8 @@ pub struct ResolvedReferences(Box<[OnceBox<ResolvedReference>]>);
 enum ResolvedReference {
     Field(ResolvedInstanceField),
     StaticField(Weak<ResolvedField>),
+    Method(Weak<ResolvedMethod>),
+    VirtualMethod(Weak<ResolvedVirtualMethod>),
 }
 
 impl ResolvedReferences {
@@ -40,6 +42,20 @@ impl ResolvedReferences {
         }
     }
 
+    pub fn method(&self, index: usize) -> Option<Arc<ResolvedMethod>> {
+        match self.0[index].get() {
+            Some(ResolvedReference::Method(method)) => method.upgrade(),
+            _ => None,
+        }
+    }
+
+    pub fn virtual_method(&self, index: usize) -> Option<Arc<ResolvedVirtualMethod>> {
+        match self.0[index].get() {
+            Some(ResolvedReference::VirtualMethod(method)) => method.upgrade(),
+            _ => None,
+        }
+    }
+
     // Called when the instruction's slot is empty; a concurrent resolution of the same instruction may publish first.
     pub async fn resolve_field(&self, index: usize, resolve: impl Future<Output = Result<ResolvedInstanceField>>) -> Result<&ResolvedInstanceField> {
         let field = resolve.await?;
@@ -56,5 +72,23 @@ impl ResolvedReferences {
         self.0[index].get_or_init(|| Box::new(ResolvedReference::StaticField(Arc::downgrade(&field))));
 
         Ok(field)
+    }
+
+    pub async fn resolve_method(&self, index: usize, resolve: impl Future<Output = Result<Arc<ResolvedMethod>>>) -> Result<Arc<ResolvedMethod>> {
+        let method = resolve.await?;
+        self.0[index].get_or_init(|| Box::new(ResolvedReference::Method(Arc::downgrade(&method))));
+
+        Ok(method)
+    }
+
+    pub async fn resolve_virtual_method(
+        &self,
+        index: usize,
+        resolve: impl Future<Output = Result<Arc<ResolvedVirtualMethod>>>,
+    ) -> Result<Arc<ResolvedVirtualMethod>> {
+        let method = resolve.await?;
+        self.0[index].get_or_init(|| Box::new(ResolvedReference::VirtualMethod(Arc::downgrade(&method))));
+
+        Ok(method)
     }
 }

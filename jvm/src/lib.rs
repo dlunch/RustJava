@@ -42,7 +42,7 @@ pub use self::{
     external_roots::ExternalRoots,
     field::Field,
     global_ref::GlobalRef,
-    jvm::{Jvm, NativeFrame, ResolvedField, ResolvedInstanceField},
+    jvm::{Jvm, NativeFrame, ResolvedField, ResolvedInstanceField, ResolvedMethod, ResolvedVirtualMethod},
     method::Method,
     monitor::{MonitorWait, MonitorWaitTimeout},
     value::{JavaChar, JavaValue},

@@ -1,15 +1,9 @@
-use alloc::{borrow::Cow, boxed::Box, sync::Arc};
+use alloc::{borrow::Cow, sync::Arc};
 
 use hashbrown::HashMap;
 use parking_lot::RwLock;
 
-use crate::{class_loader::Class, jvm::ResolvedField, method::Method};
-
-// a resolved method shared by the cache and every frame executing it, so a call clones no class
-pub struct ResolvedMethod {
-    pub class: Class,
-    pub method: Box<dyn Method>,
-}
+use crate::jvm::{ResolvedField, ResolvedMethod, ResolvedVirtualMethod};
 
 #[derive(Clone, Copy, Hash, PartialEq, Eq)]
 pub enum Lookup {
@@ -49,6 +43,7 @@ impl MemberKey<'_> {
 pub struct ResolutionCache {
     fields: RwLock<HashMap<MemberKey<'static>, Arc<ResolvedField>>>,
     methods: RwLock<HashMap<MemberKey<'static>, Arc<ResolvedMethod>>>,
+    virtual_methods: RwLock<HashMap<MemberKey<'static>, Arc<ResolvedVirtualMethod>>>,
 }
 
 impl ResolutionCache {
@@ -56,8 +51,8 @@ impl ResolutionCache {
         self.fields.read().get(key).cloned()
     }
 
-    // Keeps the first entry for a key and returns the entry kept, so every handed-out entry is the one the cache owns;
-    // instruction slots hold entries weakly.
+    // Each insert keeps the first entry for a key and returns the entry kept, so every handed-out entry is the one the cache
+    // owns; instruction slots hold entries weakly.
     pub fn insert_field(&self, key: MemberKey, resolved: Arc<ResolvedField>) -> Arc<ResolvedField> {
         self.fields.write().entry(key.into_owned()).or_insert(resolved).clone()
     }
@@ -66,7 +61,15 @@ impl ResolutionCache {
         self.methods.read().get(key).cloned()
     }
 
-    pub fn insert_method(&self, key: MemberKey, resolved: Arc<ResolvedMethod>) {
-        self.methods.write().insert(key.into_owned(), resolved);
+    pub fn insert_method(&self, key: MemberKey, resolved: Arc<ResolvedMethod>) -> Arc<ResolvedMethod> {
+        self.methods.write().entry(key.into_owned()).or_insert(resolved).clone()
+    }
+
+    pub fn virtual_method(&self, key: &MemberKey) -> Option<Arc<ResolvedVirtualMethod>> {
+        self.virtual_methods.read().get(key).cloned()
+    }
+
+    pub fn insert_virtual_method(&self, key: MemberKey, resolved: Arc<ResolvedVirtualMethod>) -> Arc<ResolvedVirtualMethod> {
+        self.virtual_methods.write().entry(key.into_owned()).or_insert(resolved).clone()
     }
 }

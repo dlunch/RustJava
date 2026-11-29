@@ -1,4 +1,5 @@
 use alloc::{boxed::Box, format, vec::Vec};
+use core::iter;
 
 use classfile::{AttributeInfoCode, ConstantPoolReference, Opcode};
 use jvm::{ClassInstance, JavaChar, JavaError, JavaValue, Jvm, Result};
@@ -675,14 +676,31 @@ impl Interpreter {
                             .await);
                     }
 
-                    let result = jvm.invoke_special(&instance.unwrap(), &x.class, &x.name, &x.descriptor, params).await?;
+                    let method = match resolved_references.method(*next_index - 1) {
+                        Some(method) => method,
+                        None => {
+                            resolved_references
+                                .resolve_method(*next_index - 1, jvm.resolve_special_method(&x.class, &x.name, &x.descriptor))
+                                .await?
+                        }
+                    };
+                    let args = iter::once(JavaValue::Object(instance)).chain(params).collect();
+                    let result = jvm.invoke_resolved(&method, args).await?;
                     Self::push_invoke_result(stack_frame, result);
                 }
                 Opcode::Invokestatic(x) => {
                     let x = x.as_method_ref();
                     let params = Self::extract_invoke_params(stack_frame, &x.r#type);
 
-                    let result = jvm.invoke_static(&x.class, &x.name, &x.descriptor, params).await?;
+                    let method = match resolved_references.method(*next_index - 1) {
+                        Some(method) => method,
+                        None => {
+                            resolved_references
+                                .resolve_method(*next_index - 1, jvm.resolve_static_method(&x.class, &x.name, &x.descriptor))
+                                .await?
+                        }
+                    };
+                    let result = jvm.invoke_resolved(&method, params.into_boxed_slice()).await?;
                     Self::push_invoke_result(stack_frame, result);
                 }
                 Opcode::Invokevirtual(x) => {
@@ -699,7 +717,18 @@ impl Interpreter {
                             .await);
                     }
 
-                    let result = jvm.invoke_virtual(&instance.unwrap(), &x.class, &x.name, &x.descriptor, params).await?;
+                    let method = match resolved_references.virtual_method(*next_index - 1) {
+                        Some(method) => method,
+                        None => {
+                            resolved_references
+                                .resolve_virtual_method(*next_index - 1, jvm.resolve_virtual_method(&x.class, &x.name, &x.descriptor))
+                                .await?
+                        }
+                    };
+                    let instance = instance.unwrap();
+                    let selected = jvm.select_virtual_method(&*instance, &method).await?;
+                    let args = iter::once(JavaValue::Object(Some(instance))).chain(params).collect();
+                    let result = jvm.invoke_resolved(&selected, args).await?;
                     Self::push_invoke_result(stack_frame, result);
                 }
                 Opcode::Ior => {
