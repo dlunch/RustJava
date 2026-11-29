@@ -1,4 +1,5 @@
 use alloc::{boxed::Box, sync::Arc};
+use core::sync::atomic::{AtomicBool, Ordering};
 
 use event_listener::{Event, EventListener};
 use parking_lot::{Mutex, RwLock};
@@ -31,6 +32,8 @@ struct ClassInitializationState {
 
 struct ClassInitialization {
     state: Mutex<ClassInitializationState>,
+    // set with the Initialized status so the check on every getstatic, putstatic, invokestatic and new takes no lock
+    initialized: AtomicBool,
     completed: Event,
 }
 
@@ -57,6 +60,7 @@ impl Class {
                     status: InitState::NotInitialized,
                     owner: None,
                 }),
+                initialized: AtomicBool::new(false),
                 completed: Event::new(),
             }),
         }
@@ -80,7 +84,7 @@ impl Class {
     }
 
     pub(crate) fn is_initialized(&self) -> bool {
-        self.initialization.state.lock().status == InitState::Initialized
+        self.initialization.initialized.load(Ordering::Acquire)
     }
 
     pub(crate) fn finish_initialization(&self, status: InitState) {
@@ -88,6 +92,7 @@ impl Class {
             let mut state = self.initialization.state.lock();
             state.status = status;
             state.owner = None;
+            self.initialization.initialized.store(status == InitState::Initialized, Ordering::Release);
         }
         self.initialization.completed.notify(usize::MAX);
     }

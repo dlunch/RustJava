@@ -1120,7 +1120,7 @@ impl Jvm {
     }
 
     pub async fn ensure_initialized(&self, class: &Class) -> Result<()> {
-        if class.definition.name().starts_with('[') || class.is_initialized() {
+        if class.is_initialized() || class.definition.name().starts_with('[') {
             return Ok(());
         }
 
