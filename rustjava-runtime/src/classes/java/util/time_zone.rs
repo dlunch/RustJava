@@ -9,6 +9,8 @@ use crate::{
     },
 };
 
+const ZONES: &[(&str, i32)] = &[("GMT", 0), ("UTC", 0), ("JST", 9 * 3_600_000), ("KST", 9 * 3_600_000)];
+
 // abstract class java.util.TimeZone
 #[java_class(name = "java/util/TimeZone", implements("java/io/Serializable", "java/lang/Cloneable"), public, abstract)]
 pub struct TimeZone {
@@ -38,12 +40,11 @@ impl TimeZone {
         }
 
         let requested_id = JavaLangString::to_rust_string(jvm, &id).await?;
-        let id = if requested_id == "GMT" || requested_id == "UTC" {
-            id
-        } else {
-            JavaLangString::from_rust_string(jvm, "GMT").await?.into()
+        let (id, offset) = match ZONES.iter().find(|(name, _)| *name == requested_id) {
+            Some((_, offset)) => (id, *offset),
+            None => (JavaLangString::from_rust_string(jvm, "GMT").await?.into(), 0),
         };
-        let result = jvm.new_class("java/util/SimpleTimeZone", "(ILjava/lang/String;)V", (0i32, id)).await?;
+        let result = jvm.new_class("java/util/SimpleTimeZone", "(ILjava/lang/String;)V", (offset, id)).await?;
         Ok(result.into())
     }
 
@@ -55,11 +56,19 @@ impl TimeZone {
             .get_static_field("java/util/TimeZone", "defaultTimeZone", "Ljava/util/TimeZone;")
             .await?;
         if default.is_null() {
-            let id = JavaLangString::from_rust_string(jvm, "GMT").await?;
+            let key = JavaLangString::from_rust_string(jvm, "user.timezone").await?;
+            let gmt = JavaLangString::from_rust_string(jvm, "GMT").await?;
+            let id: ClassInstanceRef<String> = jvm
+                .invoke_static(
+                    "java/lang/System",
+                    "getProperty",
+                    "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+                    (key, gmt),
+                )
+                .await?;
             default = jvm
-                .new_class("java/util/SimpleTimeZone", "(ILjava/lang/String;)V", (0i32, id))
-                .await?
-                .into();
+                .invoke_static("java/util/TimeZone", "getTimeZone", "(Ljava/lang/String;)Ljava/util/TimeZone;", (id,))
+                .await?;
             jvm.put_static_field("java/util/TimeZone", "defaultTimeZone", "Ljava/util/TimeZone;", default.clone())
                 .await?;
         }
@@ -75,10 +84,7 @@ impl TimeZone {
         tracing::debug!("java.util.TimeZone::setDefault({timezone:?})");
 
         let stored: ClassInstanceRef<Self> = if timezone.is_null() {
-            let id = JavaLangString::from_rust_string(jvm, "GMT").await?;
-            jvm.new_class("java/util/SimpleTimeZone", "(ILjava/lang/String;)V", (0i32, id))
-                .await?
-                .into()
+            timezone
         } else {
             let cloned: ClassInstanceRef<Object> = jvm
                 .invoke_virtual(&timezone, "java/lang/Object", "clone", "()Ljava/lang/Object;", ())
@@ -91,10 +97,11 @@ impl TimeZone {
 
     #[method(name = "getAvailableIDs", public, static)]
     async fn get_available_ids(jvm: &Jvm, _: &mut RuntimeContext) -> Result<ClassInstanceRef<Array<String>>> {
-        let mut ids: ClassInstanceRef<Array<String>> = jvm.instantiate_array("Ljava/lang/String;", 2).await?.into();
-        let gmt = JavaLangString::from_rust_string(jvm, "GMT").await?;
-        let utc = JavaLangString::from_rust_string(jvm, "UTC").await?;
-        jvm.store_array(&mut ids, 0, [gmt, utc]).await?;
+        let mut ids: ClassInstanceRef<Array<String>> = jvm.instantiate_array("Ljava/lang/String;", ZONES.len()).await?.into();
+        for (index, (name, _)) in ZONES.iter().enumerate() {
+            let id = JavaLangString::from_rust_string(jvm, name).await?;
+            jvm.store_array(&mut ids, index, [id]).await?;
+        }
         Ok(ids)
     }
 
