@@ -968,6 +968,22 @@ async fn test_init_byte_array_charset() -> Result<()> {
     let string = jvm.new_class("java/lang/String", "([BLjava/lang/String;)V", (array, charset)).await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &string).await?, "Hi!");
 
+    // KSC5601 and KSC5601-1987 name EUC-KR, as on the Korean handsets that report it as their encoding
+    for name in ["KSC5601", "ksc5601-1987"] {
+        let mut array = jvm.instantiate_array("B", 2).await?;
+        jvm.store_array(&mut array, 0, vec![0xc7u8 as i8, 0xd1u8 as i8]).await?;
+        let charset = JavaLangString::from_rust_string(&jvm, name).await?;
+        let string = jvm
+            .new_class("java/lang/String", "([BLjava/lang/String;)V", (array, charset.clone()))
+            .await?;
+        assert_eq!(JavaLangString::to_rust_string(&jvm, &string).await?, "한", "{name}");
+
+        let bytes: Box<dyn ClassInstance> = jvm
+            .invoke_virtual(&string, "java/lang/String", "getBytes", "(Ljava/lang/String;)[B", (charset,))
+            .await?;
+        assert_eq!(jvm.load_array::<i8>(&bytes, 0, 2).await?, [0xc7u8 as i8, 0xd1u8 as i8], "{name}");
+    }
+
     Ok(())
 }
 

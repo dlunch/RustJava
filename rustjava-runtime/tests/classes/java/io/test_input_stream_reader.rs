@@ -109,12 +109,16 @@ async fn test_input_stream_reader_drains_available_input() -> Result<()> {
     let value = "123456789한글\r\n가나다".repeat(20);
     let expected: Vec<JavaChar> = value.encode_utf16().collect();
 
-    for encoding in [encoding_rs::UTF_8, encoding_rs::EUC_KR] {
+    for (encoding, name) in [
+        (encoding_rs::UTF_8, "UTF-8"),
+        (encoding_rs::EUC_KR, "EUC-KR"),
+        (encoding_rs::EUC_KR, "KSC5601"),
+    ] {
         let (encoded, _, _) = encoding.encode(&value);
         let mut bytes = jvm.instantiate_array("B", encoded.len()).await?;
         jvm.store_array(&mut bytes, 0, encoded.iter().map(|byte| *byte as i8)).await?;
         let input = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (bytes,)).await?;
-        let charset = JavaLangString::from_rust_string(&jvm, encoding.name()).await?;
+        let charset = JavaLangString::from_rust_string(&jvm, name).await?;
         let reader = jvm
             .new_class(
                 "java/io/InputStreamReader",
@@ -134,7 +138,7 @@ async fn test_input_stream_reader_drains_available_input() -> Result<()> {
                 (chars.clone(), 2, (expected.len() + 2) as i32),
             )
             .await?;
-        assert_eq!(read as usize, expected.len(), "{}", encoding.name());
+        assert_eq!(read as usize, expected.len(), "{name}");
         assert_eq!(jvm.load_array::<JavaChar>(&chars, 2, expected.len()).await?, expected);
         assert_eq!(jvm.load_array::<JavaChar>(&chars, 0, 2).await?, ['!' as JavaChar; 2]);
         assert_eq!(jvm.load_array::<JavaChar>(&chars, expected.len() + 2, 2).await?, ['!' as JavaChar; 2]);

@@ -35,6 +35,36 @@ async fn test_output_stream_writer_utf8() -> Result<()> {
 }
 
 #[tokio::test]
+async fn test_output_stream_writer_ksc5601() -> Result<()> {
+    let jvm = test_jvm().await?;
+
+    let output = jvm.new_class("java/io/ByteArrayOutputStream", "()V", ()).await?;
+    let encoding = JavaLangString::from_rust_string(&jvm, "KSC5601").await?;
+    let writer = jvm
+        .new_class(
+            "java/io/OutputStreamWriter",
+            "(Ljava/io/OutputStream;Ljava/lang/String;)V",
+            (output.clone(), encoding),
+        )
+        .await?;
+
+    let value = JavaLangString::from_rust_string(&jvm, "A한").await?;
+    let _: () = jvm
+        .invoke_virtual(&writer, &writer.class_definition().name(), "write", "(Ljava/lang/String;)V", (value,))
+        .await?;
+    let _: () = jvm.invoke_virtual(&writer, &writer.class_definition().name(), "flush", "()V", ()).await?;
+
+    let bytes: ClassInstanceRef<Array<i8>> = jvm
+        .invoke_virtual(&output, &output.class_definition().name(), "toByteArray", "()[B", ())
+        .await?;
+    let length = jvm.array_length(&bytes).await?;
+    let actual: Vec<i8> = jvm.load_array(&bytes, 0, length).await?;
+    assert_eq!(actual, [b'A' as i8, 0xc7u8 as i8, 0xd1u8 as i8]);
+
+    Ok(())
+}
+
+#[tokio::test]
 async fn test_output_stream_writer_preserves_surrogate_across_writes() -> Result<()> {
     let jvm = test_jvm().await?;
     let output = jvm.new_class("java/io/ByteArrayOutputStream", "()V", ()).await?;
