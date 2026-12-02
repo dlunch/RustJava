@@ -1,8 +1,8 @@
 use jvm::{Array, ClassInstanceRef, JavaError, Result, runtime::JavaLangString};
 use jvm_types::{ClassAccessFlags, FieldAccessFlags, MethodAccessFlags};
 use rustjava_runtime::classes::java::{
-    lang::String,
-    util::{SimpleTimeZone, TimeZone},
+    lang::{Object, String},
+    util::{Properties, SimpleTimeZone, TimeZone},
 };
 
 use test_utils::test_jvm;
@@ -10,27 +10,6 @@ use test_utils::test_jvm;
 #[tokio::test]
 async fn test_timezone() -> Result<()> {
     let jvm = test_jvm().await?;
-
-    let id = JavaLangString::from_rust_string(&jvm, "UTC").await?;
-    let timezone: ClassInstanceRef<TimeZone> = jvm
-        .invoke_static("java/util/TimeZone", "getTimeZone", "(Ljava/lang/String;)Ljava/util/TimeZone;", (id,))
-        .await?;
-
-    assert!(!timezone.is_null());
-
-    let id: ClassInstanceRef<rustjava_runtime::classes::java::lang::String> = jvm
-        .invoke_virtual(&timezone, "java/util/TimeZone", "getID", "()Ljava/lang/String;", ())
-        .await?;
-    assert_eq!(JavaLangString::to_rust_string(&jvm, &id).await?, "UTC");
-    assert_eq!(
-        jvm.invoke_virtual::<_, i32>(&timezone, "java/util/TimeZone", "getRawOffset", "()I", ())
-            .await?,
-        0
-    );
-    assert!(
-        !jvm.invoke_virtual::<_, bool>(&timezone, "java/util/TimeZone", "useDaylightTime", "()Z", ())
-            .await?
-    );
 
     let default: ClassInstanceRef<TimeZone> = jvm
         .invoke_static("java/util/TimeZone", "getDefault", "()Ljava/util/TimeZone;", ())
@@ -50,7 +29,26 @@ async fn test_timezone() -> Result<()> {
     for id in ids {
         rust_ids.push(JavaLangString::to_rust_string(&jvm, &id).await?);
     }
-    assert!(rust_ids.iter().any(|id| id == "GMT"));
+    for (name, offset) in [("GMT", 0), ("UTC", 0), ("JST", 32_400_000), ("KST", 32_400_000)] {
+        assert!(rust_ids.iter().any(|id| id == name));
+        let id = JavaLangString::from_rust_string(&jvm, name).await?;
+        let zone: ClassInstanceRef<TimeZone> = jvm
+            .invoke_static("java/util/TimeZone", "getTimeZone", "(Ljava/lang/String;)Ljava/util/TimeZone;", (id,))
+            .await?;
+        let id: ClassInstanceRef<String> = jvm
+            .invoke_virtual(&zone, "java/util/TimeZone", "getID", "()Ljava/lang/String;", ())
+            .await?;
+        assert_eq!(JavaLangString::to_rust_string(&jvm, &id).await?, name);
+        assert_eq!(
+            jvm.invoke_virtual::<_, i32>(&zone, "java/util/TimeZone", "getRawOffset", "()I", ())
+                .await?,
+            offset
+        );
+        assert!(
+            !jvm.invoke_virtual::<_, bool>(&zone, "java/util/TimeZone", "useDaylightTime", "()Z", ())
+                .await?
+        );
+    }
 
     let unknown = JavaLangString::from_rust_string(&jvm, "Unknown/Zone").await?;
     let fallback: ClassInstanceRef<TimeZone> = jvm
@@ -142,7 +140,7 @@ async fn test_simple_timezone_constructors_and_offset_validation() -> Result<()>
 }
 
 #[tokio::test]
-async fn tz_01_default_is_cloned_on_set_and_get_and_null_resets_gmt() -> Result<()> {
+async fn default_is_cloned_on_set_and_get_and_null_reloads_host_zone() -> Result<()> {
     let proto = TimeZone::as_proto();
     assert!(proto.access_flags.contains(ClassAccessFlags::PUBLIC | ClassAccessFlags::ABSTRACT));
     let default = proto
@@ -206,6 +204,20 @@ async fn tz_01_default_is_cloned_on_set_and_get_and_null_resets_gmt() -> Result<
         3_600_000
     );
 
+    let key = JavaLangString::from_rust_string(&jvm, "user.timezone").await?;
+    let kst = JavaLangString::from_rust_string(&jvm, "KST").await?;
+    let properties: ClassInstanceRef<Properties> = jvm
+        .invoke_static("java/lang/System", "getProperties", "()Ljava/util/Properties;", ())
+        .await?;
+    let _: ClassInstanceRef<Object> = jvm
+        .invoke_virtual(
+            &properties,
+            "java/util/Properties",
+            "setProperty",
+            "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;",
+            (key, kst),
+        )
+        .await?;
     let null: ClassInstanceRef<TimeZone> = None.into();
     let _: () = jvm
         .invoke_static("java/util/TimeZone", "setDefault", "(Ljava/util/TimeZone;)V", (null,))
@@ -216,11 +228,11 @@ async fn tz_01_default_is_cloned_on_set_and_get_and_null_resets_gmt() -> Result<
     let id: ClassInstanceRef<String> = jvm
         .invoke_virtual(&reset, "java/util/TimeZone", "getID", "()Ljava/lang/String;", ())
         .await?;
-    assert_eq!(JavaLangString::to_rust_string(&jvm, &id).await?, "GMT");
+    assert_eq!(JavaLangString::to_rust_string(&jvm, &id).await?, "KST");
     assert_eq!(
         jvm.invoke_virtual::<_, i32>(&reset, "java/util/TimeZone", "getRawOffset", "()I", ())
             .await?,
-        0
+        32_400_000
     );
 
     Ok(())
