@@ -1,11 +1,13 @@
 use alloc::{boxed::Box, format, vec::Vec};
-use core::iter;
+use core::{future::poll_fn, iter, task::Poll};
 
 use classfile::{AttributeInfoCode, ConstantPoolReference, Opcode};
 use jvm::{ClassInstance, JavaChar, JavaError, JavaValue, Jvm, Result};
 use jvm_types::JavaType;
 
 use crate::{resolved_references::ResolvedReferences, stack_frame::StackFrame};
+
+const INSTRUCTIONS_PER_YIELD: u32 = 10_000;
 
 pub struct Interpreter;
 
@@ -32,8 +34,18 @@ impl Interpreter {
         }
 
         let mut next_index = 0;
+        let mut instructions_remaining = INSTRUCTIONS_PER_YIELD;
         loop {
-            let result = Self::execute(jvm, code_attribute, resolved_references, &mut next_index, &mut stack_frame, return_type).await;
+            let result = Self::execute(
+                jvm,
+                code_attribute,
+                resolved_references,
+                &mut next_index,
+                &mut stack_frame,
+                return_type,
+                &mut instructions_remaining,
+            )
+            .await;
             match result {
                 Ok(value) => return Ok(value),
                 Err(JavaError::JavaException(e)) => {
@@ -60,9 +72,15 @@ impl Interpreter {
         next_index: &mut usize,
         stack_frame: &mut StackFrame,
         return_type: &JavaType,
+        instructions_remaining: &mut u32,
     ) -> Result<JavaValue> {
         // Keep dispatch in one future; only restart it when a Java exception is caught.
         while let Some((_, opcode)) = code_attribute.code.get(*next_index) {
+            if *instructions_remaining == 0 {
+                Self::yield_now().await;
+                *instructions_remaining = INSTRUCTIONS_PER_YIELD;
+            }
+            *instructions_remaining -= 1;
             *next_index += 1;
             tracing::trace!("Opcode {opcode:?}");
             match opcode {
@@ -1025,6 +1043,19 @@ impl Interpreter {
             }
         }
         panic!("Should not reach here")
+    }
+
+    async fn yield_now() {
+        let mut yielded = false;
+        poll_fn(|cx| {
+            if yielded {
+                return Poll::Ready(());
+            }
+            yielded = true;
+            cx.waker().wake_by_ref();
+            Poll::Pending
+        })
+        .await;
     }
 
     async fn find_exception_handler(jvm: &Jvm, exception: &dyn ClassInstance, code_attribute: &AttributeInfoCode, pc: u32) -> Option<u32> {
