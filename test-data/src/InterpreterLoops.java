@@ -1,4 +1,7 @@
 public class InterpreterLoops {
+    private int total;
+    private final int[] values = new int[16];
+
     public static int pure(int count) {
         int sum = 0;
         for (int i = 0; i < count; i++) {
@@ -81,6 +84,17 @@ public class InterpreterLoops {
         return left > right ? left : right;
     }
 
+    public static int objects(int count) {
+        InterpreterLoops loops = new InterpreterLoops();
+        for (int i = 0; i < count; i++) {
+            int[] values = loops.values;
+            int slot = i & (values.length - 1);
+            values[slot] += i;
+            loops.total += values[slot] & 1023;
+        }
+        return loops.total;
+    }
+
     public static void main(String[] args) {
         for (int count : new int[] {0, 1, 1000}) {
             System.out.println(pure(count));
@@ -88,6 +102,7 @@ public class InterpreterLoops {
             System.out.println(runtimeCalls(count));
             System.out.println(specialCalls(count));
             System.out.println(virtualCalls(count));
+            System.out.println(objects(count));
         }
     }
 }
