@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, collections::btree_map::BTreeMap, vec};
+use alloc::{boxed::Box, collections::btree_map::BTreeMap, sync::Arc, vec};
 
 use jvm::{Array, ClassInstanceRef, Jvm, Result, runtime::JavaLangString};
 use jvm_bytecode::ClassDefinitionImpl;
@@ -73,21 +73,15 @@ impl FailingOutputStream {
 }
 
 async fn logging_jvm() -> Result<Jvm> {
-    let runtime = TestRuntime::new(BTreeMap::new());
+    let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime.clone()).await?;
     jvm.register_class(
-        Box::new(ClassDefinitionImpl::from_class_proto(
-            ConfigurableFilter::as_proto(),
-            Box::new(runtime.clone()) as Box<_>,
-        )),
+        Box::new(ClassDefinitionImpl::from_class_proto(ConfigurableFilter::as_proto(), runtime.clone())),
         None,
     )
     .await?;
     jvm.register_class(
-        Box::new(ClassDefinitionImpl::from_class_proto(
-            FailingOutputStream::as_proto(),
-            Box::new(runtime) as Box<_>,
-        )),
+        Box::new(ClassDefinitionImpl::from_class_proto(FailingOutputStream::as_proto(), runtime)),
         None,
     )
     .await?;

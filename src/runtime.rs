@@ -60,8 +60,8 @@ where
     T: Sync + Send + Write + 'static,
 {
     stdout: WriteWrapper<T>,
-    file_table: Arc<Mutex<BTreeMap<u32, Box<dyn File>>>>,
-    next_fd: Arc<AtomicU32>,
+    file_table: Mutex<BTreeMap<u32, Box<dyn File>>>,
+    next_fd: AtomicU32,
 }
 
 impl<T> RuntimeImpl<T>
@@ -73,8 +73,8 @@ where
             stdout: WriteWrapper {
                 write: Arc::new(Mutex::new(stdout)),
             },
-            file_table: Arc::new(Mutex::new(BTreeMap::new())),
-            next_fd: Arc::new(AtomicU32::new(1)),
+            file_table: Mutex::new(BTreeMap::new()),
+            next_fd: AtomicU32::new(1),
         }
     }
 
@@ -169,14 +169,11 @@ where
         }
     }
 
-    async fn find_rustjar_class(&self, _jvm: &Jvm, classpath: &str, class: &str) -> jvm::Result<Option<Box<dyn ClassDefinition>>> {
+    async fn find_rustjar_class(self: Arc<Self>, _jvm: &Jvm, classpath: &str, class: &str) -> jvm::Result<Option<Box<dyn ClassDefinition>>> {
         if classpath == RT_RUSTJAR {
             let proto = get_runtime_class_proto(class);
             if let Some(proto) = proto {
-                return Ok(Some(Box::new(ClassDefinitionImpl::from_class_proto(
-                    proto,
-                    Box::new(self.clone()) as Box<_>,
-                ))));
+                return Ok(Some(Box::new(ClassDefinitionImpl::from_class_proto(proto, self))));
             }
         }
 
@@ -205,18 +202,5 @@ where
 
     async fn define_array_class(&self, _jvm: &Jvm, element_type_name: &str) -> jvm::Result<Box<dyn ClassDefinition>> {
         Ok(Box::new(ArrayClassDefinitionImpl::new(element_type_name)))
-    }
-}
-
-impl<T> Clone for RuntimeImpl<T>
-where
-    T: Sync + Send + Write + 'static,
-{
-    fn clone(&self) -> Self {
-        Self {
-            stdout: self.stdout.clone(),
-            file_table: self.file_table.clone(),
-            next_fd: self.next_fd.clone(),
-        }
     }
 }

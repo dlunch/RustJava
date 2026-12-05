@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, collections::BTreeMap, vec};
+use alloc::{boxed::Box, collections::BTreeMap, sync::Arc, vec};
 
 use jvm::{Array, ClassInstanceRef, JavaError, Jvm, Result};
 use jvm_bytecode::ClassDefinitionImpl;
@@ -116,20 +116,17 @@ impl FlushOverrideBufferedOutputStream {
 }
 
 async fn output_stream_close_jvm() -> Result<Jvm> {
-    let runtime = TestRuntime::new(BTreeMap::new());
+    let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime.clone()).await?;
     jvm.register_class(
-        Box::new(ClassDefinitionImpl::from_class_proto(
-            CloseProbeOutputStream::as_proto(),
-            Box::new(runtime.clone()) as Box<_>,
-        )),
+        Box::new(ClassDefinitionImpl::from_class_proto(CloseProbeOutputStream::as_proto(), runtime.clone())),
         None,
     )
     .await?;
     jvm.register_class(
         Box::new(ClassDefinitionImpl::from_class_proto(
             FlushOverrideBufferedOutputStream::as_proto(),
-            Box::new(runtime) as Box<_>,
+            runtime,
         )),
         None,
     )

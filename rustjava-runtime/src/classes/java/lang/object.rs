@@ -5,11 +5,10 @@ use core::{
 
 use alloc::{boxed::Box, format};
 
-use dyn_clone::clone_box;
 use jvm::{ClassInstance, ClassInstanceRef, Jvm, MonitorWaitTimeout, Result, runtime::JavaLangString};
 use jvm_class_proto::{java_class, java_methods};
 
-use crate::{Runtime, RuntimeContext, SpawnCallback, classes::java::lang::String};
+use crate::{RuntimeContext, SpawnCallback, classes::java::lang::String};
 
 // class java.lang.Object
 #[java_class(name = "java/lang/Object", public)]
@@ -151,7 +150,7 @@ impl Object {
         struct TimeoutNotifier {
             timeout: u64,
             waiter: MonitorWaitTimeout,
-            context: Box<dyn Runtime>,
+            context: RuntimeContext,
         }
 
         #[async_trait::async_trait]
@@ -171,7 +170,7 @@ impl Object {
                 Box::new(TimeoutNotifier {
                     timeout,
                     waiter: timeout_notifier,
-                    context: clone_box(context),
+                    context: context.clone(),
                 }),
             );
         }

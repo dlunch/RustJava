@@ -34,7 +34,7 @@ impl CloneableObject {
 
 #[tokio::test]
 async fn test_wait() -> Result<()> {
-    let runtime = TestRuntime::new(BTreeMap::new());
+    let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime.clone()).await?;
 
     let notified = Arc::new(AtomicBool::new(false));
@@ -44,7 +44,7 @@ async fn test_wait() -> Result<()> {
     struct Notifier {
         jvm: Jvm,
         notified: Arc<AtomicBool>,
-        runtime: TestRuntime,
+        runtime: Arc<TestRuntime>,
         target: ClassInstanceRef<Object>,
     }
 
@@ -88,7 +88,7 @@ async fn test_wait() -> Result<()> {
 }
 #[tokio::test]
 async fn test_wait_timeout() -> Result<()> {
-    let runtime = TestRuntime::new(BTreeMap::new());
+    let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime.clone()).await?;
 
     let object = jvm.new_class("java/lang/Object", "()V", ()).await?;
@@ -103,7 +103,7 @@ async fn test_wait_timeout() -> Result<()> {
 
 #[tokio::test]
 async fn test_wait_and_notify_require_monitor_ownership() -> Result<()> {
-    let runtime = TestRuntime::new(BTreeMap::new());
+    let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime).await?;
     let object = jvm.new_class("java/lang/Object", "()V", ()).await?;
 
@@ -124,7 +124,7 @@ async fn test_wait_and_notify_require_monitor_ownership() -> Result<()> {
 
 #[tokio::test]
 async fn test_clone_not_cloneable() -> Result<()> {
-    let runtime = TestRuntime::new(BTreeMap::new());
+    let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime.clone()).await?;
 
     let object = jvm.new_class("java/lang/Object", "()V", ()).await?;
@@ -143,13 +143,10 @@ async fn test_clone_not_cloneable() -> Result<()> {
 
 #[tokio::test]
 async fn test_clone_creates_shallow_object_and_array_copies() -> Result<()> {
-    let runtime = TestRuntime::new(BTreeMap::new());
+    let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime.clone()).await?;
     jvm.register_class(
-        Box::new(ClassDefinitionImpl::from_class_proto(
-            CloneableObject::as_proto(),
-            Box::new(runtime) as Box<_>,
-        )),
+        Box::new(ClassDefinitionImpl::from_class_proto(CloneableObject::as_proto(), runtime)),
         None,
     )
     .await?;
@@ -206,7 +203,7 @@ async fn test_clone_creates_shallow_object_and_array_copies() -> Result<()> {
 
 #[tokio::test]
 async fn test_hash_code_is_stable_for_same_object() -> Result<()> {
-    let runtime = TestRuntime::new(BTreeMap::new());
+    let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime).await?;
 
     let object = jvm.new_class("java/lang/Object", "()V", ()).await?;
@@ -225,7 +222,7 @@ async fn test_hash_code_is_stable_for_same_object() -> Result<()> {
 
 #[tokio::test]
 async fn test_hash_code_is_not_constant_across_objects() -> Result<()> {
-    let runtime = TestRuntime::new(BTreeMap::new());
+    let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime).await?;
 
     let mut hashes = hashbrown::HashSet::new();

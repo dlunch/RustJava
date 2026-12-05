@@ -7,7 +7,6 @@ use alloc::{
 };
 use core::{
     fmt::{self, Debug, Formatter},
-    ops::{Deref, DerefMut},
     pin::Pin,
 };
 
@@ -67,30 +66,30 @@ impl MethodImpl {
         }
     }
 
-    pub fn from_method_proto<C, Context>(proto: JavaMethodProto<C>, context: Context) -> Self
+    pub fn from_method_proto<C>(proto: JavaMethodProto<C>, context: C) -> Self
     where
-        C: ?Sized + 'static + Send,
-        Context: Sync + Send + DerefMut + Deref<Target = C> + Clone + 'static,
+        C: Clone + Send + Sync + 'static,
     {
-        struct MethodProxy<C, Context>
-        where
-            C: ?Sized,
-            Context: Sync + Send + DerefMut + Deref<Target = C> + Clone,
-        {
+        struct MethodProxy<C> {
             body: Box<dyn jvm_class_proto::MethodBody<JavaError, C>>,
-            context: Context,
+            context: C,
         }
 
-        #[async_trait::async_trait]
-        impl<C, Context> JvmCallback for MethodProxy<C, Context>
+        impl<C> JvmCallback for MethodProxy<C>
         where
-            C: ?Sized + Send,
-            Context: Sync + Send + DerefMut + Deref<Target = C> + Clone,
+            C: Clone + Send + Sync + 'static,
         {
-            async fn call(&self, jvm: &Jvm, args: Box<[JavaValue]>) -> Result<JavaValue> {
-                let mut context = self.context.clone();
-
-                self.body.call(jvm, &mut context, args).await
+            fn call<'method, 'jvm, 'future>(
+                &'method self,
+                jvm: &'jvm Jvm,
+                args: Box<[JavaValue]>,
+            ) -> Pin<Box<dyn Future<Output = Result<JavaValue>> + Send + 'future>>
+            where
+                'method: 'future,
+                'jvm: 'future,
+                Self: 'future,
+            {
+                self.body.call(jvm, self.context.clone(), args)
             }
         }
 
@@ -159,12 +158,10 @@ impl Method for MethodImpl {
         Self: 'future,
     {
         match &self.inner.body {
-            Some(MethodBody::ByteCode(code)) => Box::pin(Interpreter::run(
-                jvm,
-                code,
-                &self.inner.resolved_references,
-                args,
-                &self.inner.return_type,
+            // Build the roughly 2 KB future in its box to avoid copying it from the stack.
+            Some(MethodBody::ByteCode(code)) => Box::into_pin(Box::write(
+                Box::new_uninit(),
+                Interpreter::run(jvm, code, &self.inner.resolved_references, args, &self.inner.return_type),
             )),
             Some(MethodBody::Rust(callback)) => callback.call(jvm, args),
             None => Box::pin(async move {

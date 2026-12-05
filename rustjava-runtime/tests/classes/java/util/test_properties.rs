@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, collections::BTreeMap, string::String as RustString, vec, vec::Vec};
+use alloc::{boxed::Box, collections::BTreeMap, string::String as RustString, sync::Arc, vec, vec::Vec};
 
 use jvm::{Array, ClassInstanceRef, JavaError, Jvm, Result, runtime::JavaLangString};
 use jvm_bytecode::ClassDefinitionImpl;
@@ -107,18 +107,15 @@ impl FailingAfterInputStream {
 }
 
 async fn properties_jvm() -> Result<Jvm> {
-    let runtime = TestRuntime::new(BTreeMap::new());
+    let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime.clone()).await?;
     for proto in [
         FailingInputStream::as_proto(),
         FailingOutputStream::as_proto(),
         FailingAfterInputStream::as_proto(),
     ] {
-        jvm.register_class(
-            Box::new(ClassDefinitionImpl::from_class_proto(proto, Box::new(runtime.clone()) as Box<_>)),
-            None,
-        )
-        .await?;
+        jvm.register_class(Box::new(ClassDefinitionImpl::from_class_proto(proto, runtime.clone())), None)
+            .await?;
     }
     Ok(jvm)
 }

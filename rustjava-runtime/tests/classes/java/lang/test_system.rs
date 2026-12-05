@@ -1,4 +1,4 @@
-use alloc::{collections::BTreeMap, vec};
+use alloc::{collections::BTreeMap, sync::Arc, vec};
 
 use jvm::{ClassInstanceRef, JavaError, JavaValue, Jvm, Result, runtime::JavaLangString};
 use jvm_types::{FieldAccessFlags, MethodAccessFlags};
@@ -14,7 +14,7 @@ use test_utils::{TestRuntime, create_test_jvm};
 
 #[tokio::test]
 async fn test_arraycopy_rejects_null_arrays() -> Result<()> {
-    let jvm = create_test_jvm(TestRuntime::new(BTreeMap::new())).await?;
+    let jvm = create_test_jvm(Arc::new(TestRuntime::new(BTreeMap::new()))).await?;
     let array = jvm.instantiate_array("B", 1).await?;
     for (source, destination) in [(None, Some(array.clone())), (Some(array), None), (None, None)] {
         let result: Result<()> = jvm
@@ -35,7 +35,7 @@ async fn test_arraycopy_rejects_null_arrays() -> Result<()> {
 
 #[tokio::test]
 async fn test_arraycopy_checks_types_and_preserves_the_copied_prefix() -> Result<()> {
-    let jvm = create_test_jvm(TestRuntime::new(BTreeMap::new())).await?;
+    let jvm = create_test_jvm(Arc::new(TestRuntime::new(BTreeMap::new()))).await?;
     let descriptor = "(Ljava/lang/Object;ILjava/lang/Object;II)V";
     let bytes = jvm.instantiate_array("B", 1).await?;
     let ints = jvm.instantiate_array("I", 1).await?;
@@ -127,7 +127,7 @@ async fn test_arraycopy_overlapping_int_ranges() -> Result<()> {
 
 #[tokio::test]
 async fn test_system_time_yield_and_exit_runtime_contract() -> Result<()> {
-    let runtime = TestRuntime::new(BTreeMap::new());
+    let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime.clone()).await?;
 
     let before = runtime.now();
@@ -176,7 +176,7 @@ async fn sys_01_to_06_descriptors_streams_properties_and_identity_hash() -> Resu
             .contains(FieldAccessFlags::PUBLIC | FieldAccessFlags::STATIC | FieldAccessFlags::FINAL)
     );
 
-    let runtime = TestRuntime::new_with_stdin(BTreeMap::new(), vec![0x41, 0x42]);
+    let runtime = Arc::new(TestRuntime::new_with_stdin(BTreeMap::new(), vec![0x41, 0x42]));
     let jvm = create_test_jvm(runtime).await?;
 
     let stdin: ClassInstanceRef<InputStream> = jvm.get_static_field("java/lang/System", "in", "Ljava/io/InputStream;").await?;

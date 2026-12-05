@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, collections::BTreeMap, vec, vec::Vec};
+use alloc::{boxed::Box, collections::BTreeMap, sync::Arc, vec, vec::Vec};
 
 use jvm::{Array, ClassInstanceRef, JavaChar, JavaError, Jvm, Result, runtime::JavaLangString};
 use jvm_bytecode::ClassDefinitionImpl;
@@ -192,13 +192,10 @@ async fn test_input_stream_reader_preserves_split_multibyte_and_buffered_eof() -
 
 #[tokio::test]
 async fn test_input_stream_reader_waits_only_until_a_character_is_available() -> Result<()> {
-    let runtime = TestRuntime::new(BTreeMap::new());
+    let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime.clone()).await?;
     jvm.register_class(
-        Box::new(ClassDefinitionImpl::from_class_proto(
-            OneByteInputStream::as_proto(),
-            Box::new(runtime) as Box<_>,
-        )),
+        Box::new(ClassDefinitionImpl::from_class_proto(OneByteInputStream::as_proto(), runtime)),
         None,
     )
     .await?;
