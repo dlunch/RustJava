@@ -1,6 +1,6 @@
 use alloc::{collections::BTreeMap, vec};
 
-use jvm::{ClassInstanceRef, JavaError, Result, runtime::JavaLangString};
+use jvm::{ClassInstanceRef, JavaError, JavaValue, Jvm, Result, runtime::JavaLangString};
 use jvm_types::{FieldAccessFlags, MethodAccessFlags};
 use rustjava_runtime::{
     Runtime,
@@ -74,6 +74,53 @@ async fn test_arraycopy_checks_types_and_preserves_the_copied_prefix() -> Result
             assert!(values[0].is_null());
         }
         assert!(values[1].is_null() && values[2].is_null());
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn test_arraycopy_preserves_primitive_values() -> Result<()> {
+    async fn check<T: bytemuck::NoUninit + Into<JavaValue> + From<JavaValue> + Send>(jvm: &Jvm, descriptor: &str, values: [T; 2]) -> Result<()> {
+        let mut src = jvm.instantiate_array(descriptor, 2).await?;
+        let dest = jvm.instantiate_array(descriptor, 2).await?;
+        jvm.store_array(&mut src, 0, values).await?;
+        jvm.invoke_static::<_, ()>(
+            "java/lang/System",
+            "arraycopy",
+            "(Ljava/lang/Object;ILjava/lang/Object;II)V",
+            (src, 0, dest.clone(), 0, 2),
+        )
+        .await?;
+        let copied = jvm.load_array::<T>(&dest, 0, 2).await?;
+        assert_eq!(bytemuck::cast_slice::<T, u8>(&copied), bytemuck::cast_slice::<T, u8>(&values));
+        Ok(())
+    }
+
+    let jvm = create_test_jvm(TestRuntime::new(BTreeMap::new())).await?;
+    check(&jvm, "Z", [true, false]).await?;
+    check(&jvm, "B", [i8::MIN, i8::MAX]).await?;
+    check(&jvm, "C", [0xd800u16, u16::MAX]).await?;
+    check(&jvm, "S", [i16::MIN, i16::MAX]).await?;
+    check(&jvm, "I", [i32::MIN, i32::MAX]).await?;
+    check(&jvm, "J", [i64::MIN, i64::MAX]).await?;
+    check(&jvm, "F", [f32::from_bits(0xffc0_1234), -0.0]).await?;
+    check(&jvm, "D", [f64::from_bits(0xfff8_0000_0000_1234), -0.0]).await
+}
+
+#[tokio::test]
+async fn test_arraycopy_overlapping_int_ranges() -> Result<()> {
+    let jvm = create_test_jvm(TestRuntime::new(BTreeMap::new())).await?;
+    let mut array = jvm.instantiate_array("I", 4).await?;
+    jvm.store_array(&mut array, 0, [1, -2, 3, 4]).await?;
+    for (from, to, expected) in [(0, 1, [1, 1, -2, 3]), (1, 0, [1, -2, 3, 3])] {
+        jvm.invoke_static::<_, ()>(
+            "java/lang/System",
+            "arraycopy",
+            "(Ljava/lang/Object;ILjava/lang/Object;II)V",
+            (array.clone(), from, array.clone(), to, 3),
+        )
+        .await?;
+        assert_eq!(jvm.load_array::<i32>(&array, 0, 4).await?, expected);
     }
     Ok(())
 }
