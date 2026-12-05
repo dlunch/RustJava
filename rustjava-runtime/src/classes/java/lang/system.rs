@@ -127,7 +127,7 @@ impl System {
         };
         if let Some(element_size) = element_size {
             let mut bytes = vec![0; count * element_size];
-            source.raw_buffer()?.read(src_pos as usize, &mut bytes)?;
+            source.read(src_pos as usize, &mut bytes)?;
             return jvm.array_raw_buffer_mut(&mut dest).await?.write(dest_pos as usize, &bytes);
         }
 
