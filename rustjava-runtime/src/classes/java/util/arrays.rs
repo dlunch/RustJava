@@ -1,7 +1,7 @@
 use alloc::vec;
 use core::cmp::Ordering;
 
-use jvm::{Array, AsClassInstance, ClassInstanceRef, JavaChar, JavaValue, Jvm, Result};
+use jvm::{Array, ArrayElement, AsClassInstance, ClassInstanceRef, JavaChar, Jvm, Result};
 use jvm_class_proto::{java_class, java_methods};
 
 use crate::{RuntimeContext, classes::java::lang::Object};
@@ -33,7 +33,7 @@ impl Arrays {
 
     async fn sort_primitive<T, F>(jvm: &Jvm, mut array: ClassInstanceRef<Array<T>>, from_index: usize, to_index: usize, mut compare: F) -> Result<()>
     where
-        T: From<JavaValue> + Into<JavaValue> + Send,
+        T: ArrayElement + Send,
         F: FnMut(&T, &T) -> Ordering + Send,
     {
         let mut values = jvm.load_array::<T>(array.as_class_instance(), from_index, to_index - from_index).await?;
@@ -70,7 +70,7 @@ impl Arrays {
 
     async fn sort_primitive_array<T, F>(jvm: &Jvm, array: ClassInstanceRef<Array<T>>, compare: F) -> Result<()>
     where
-        T: From<JavaValue> + Into<JavaValue> + Send,
+        T: ArrayElement + Send,
         F: FnMut(&T, &T) -> Ordering + Send,
     {
         if array.is_null() {
@@ -82,7 +82,7 @@ impl Arrays {
 
     async fn sort_primitive_range<T, F>(jvm: &Jvm, array: ClassInstanceRef<Array<T>>, from_index: i32, to_index: i32, compare: F) -> Result<()>
     where
-        T: From<JavaValue> + Into<JavaValue> + Send,
+        T: ArrayElement + Send,
         F: FnMut(&T, &T) -> Ordering + Send,
     {
         let (from_index, to_index) = Self::checked_range(jvm, &array, from_index, to_index).await?;
@@ -320,7 +320,7 @@ impl Arrays {
 
     async fn binary_search_primitive_array<T, F>(jvm: &Jvm, array: ClassInstanceRef<Array<T>>, key: T, compare: F) -> Result<i32>
     where
-        T: From<JavaValue> + Send,
+        T: ArrayElement + Send,
         F: FnMut(&T, &T) -> Ordering + Send,
     {
         if array.is_null() {
@@ -421,7 +421,7 @@ impl Arrays {
 
     async fn equals_primitive<T>(jvm: &Jvm, first: ClassInstanceRef<Array<T>>, second: ClassInstanceRef<Array<T>>) -> Result<bool>
     where
-        T: From<JavaValue> + PartialEq + Send,
+        T: ArrayElement + PartialEq + Send,
     {
         if first.is_null() || second.is_null() {
             return Ok(first.is_null() && second.is_null());
@@ -568,7 +568,7 @@ impl Arrays {
 
     async fn fill_primitive_array<T>(jvm: &Jvm, mut array: ClassInstanceRef<Array<T>>, value: T) -> Result<()>
     where
-        T: Into<JavaValue> + Clone + Send,
+        T: ArrayElement + Clone + Send,
     {
         if array.is_null() {
             return Err(jvm.exception("java/lang/NullPointerException", "array").await);
@@ -582,7 +582,7 @@ impl Arrays {
 
     async fn fill_primitive_range<T>(jvm: &Jvm, mut array: ClassInstanceRef<Array<T>>, from_index: i32, to_index: i32, value: T) -> Result<()>
     where
-        T: Into<JavaValue> + Clone + Send,
+        T: ArrayElement + Clone + Send,
     {
         let (from_index, to_index) = Self::checked_range(jvm, &array, from_index, to_index).await?;
         if from_index != to_index {
