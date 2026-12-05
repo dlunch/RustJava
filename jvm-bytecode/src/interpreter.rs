@@ -19,28 +19,19 @@ impl Interpreter {
         args: Box<[JavaValue]>,
         return_type: &JavaType,
     ) -> Result<JavaValue> {
-        let mut local_variables = args.into_vec();
-        let argument_count = local_variables.len();
-        let mut slot = argument_count
-            + local_variables
-                .iter()
-                .filter(|value| matches!(value, JavaValue::Long(_) | JavaValue::Double(_)))
-                .count();
-        local_variables.resize(code_attribute.max_locals as usize, JavaValue::Void);
-        // Fill from the end so the extra slot for a long or double does not overwrite the next argument.
-        for index in (0..argument_count).rev() {
-            let value = mem::replace(&mut local_variables[index], JavaValue::Void);
-            slot -= if matches!(value, JavaValue::Long(_) | JavaValue::Double(_)) {
+        let mut stack_frame = StackFrame::new(code_attribute.max_locals as usize, code_attribute.max_stack as usize);
+        let mut local_index = 0;
+        for value in args {
+            let value = Self::to_stack_frame_type(value);
+            // long and double take two slots in local variables.
+            let slots = if matches!(value, JavaValue::Long(_) | JavaValue::Double(_)) {
                 2
             } else {
                 1
             };
-            local_variables[slot] = Self::to_stack_frame_type(value);
+            stack_frame.local_variables[local_index] = value;
+            local_index += slots;
         }
-        let mut stack_frame = StackFrame {
-            local_variables,
-            operand_stack: Vec::with_capacity(code_attribute.max_stack as usize),
-        };
 
         let mut next_index = 0;
         let mut instructions_remaining = INSTRUCTIONS_PER_YIELD;
