@@ -56,20 +56,20 @@ impl Double {
     }
 
     #[method(constructor, public)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, value: f64) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: f64) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Number", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/lang/Double", "value", "D", value).await
+        jvm.put_field(&this, "java/lang/Double", "value", "D", value).await
     }
 
     #[method(constructor, public)]
-    async fn init_string(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, value: ClassInstanceRef<String>) -> Result<()> {
+    async fn init_string(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: ClassInstanceRef<String>) -> Result<()> {
         if value.is_null() {
             return Err(jvm.exception("java/lang/NullPointerException", "value").await);
         }
         let value = JavaLangString::to_rust_string(jvm, &value).await?;
         let value = Self::parse_value(jvm, &value).await?;
         let _: () = jvm.invoke_special(&this, "java/lang/Number", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/lang/Double", "value", "D", value).await
+        jvm.put_field(&this, "java/lang/Double", "value", "D", value).await
     }
 
     async fn parse_value(jvm: &Jvm, value: &str) -> Result<f64> {

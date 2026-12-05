@@ -20,7 +20,7 @@ pub struct LinkedHashMapLinkedHashIterator {
 #[java_methods]
 impl LinkedHashMapLinkedHashIterator {
     #[method(constructor)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, map: ClassInstanceRef<LinkedHashMap>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, map: ClassInstanceRef<LinkedHashMap>) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
         let header: ClassInstanceRef<LinkedHashMapEntry> = jvm
             .get_field(&map, "java/util/LinkedHashMap", "header", "Ljava/util/LinkedHashMap$Entry;")
@@ -31,7 +31,7 @@ impl LinkedHashMapLinkedHashIterator {
         let mod_count: i32 = jvm.get_field(&map, "java/util/LinkedHashMap", "modCount", "I").await?;
         let last_returned: ClassInstanceRef<LinkedHashMapEntry> = None.into();
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/LinkedHashMap$LinkedHashIterator",
             "map",
             "Ljava/util/LinkedHashMap;",
@@ -39,7 +39,7 @@ impl LinkedHashMapLinkedHashIterator {
         )
         .await?;
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/LinkedHashMap$LinkedHashIterator",
             "nextEntry",
             "Ljava/util/LinkedHashMap$Entry;",
@@ -47,21 +47,15 @@ impl LinkedHashMapLinkedHashIterator {
         )
         .await?;
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/LinkedHashMap$LinkedHashIterator",
             "lastReturned",
             "Ljava/util/LinkedHashMap$Entry;",
             last_returned,
         )
         .await?;
-        jvm.put_field(
-            &mut this,
-            "java/util/LinkedHashMap$LinkedHashIterator",
-            "expectedModCount",
-            "I",
-            mod_count,
-        )
-        .await
+        jvm.put_field(&this, "java/util/LinkedHashMap$LinkedHashIterator", "expectedModCount", "I", mod_count)
+            .await
     }
 
     #[method(public)]
@@ -85,7 +79,7 @@ impl LinkedHashMapLinkedHashIterator {
     }
 
     #[method]
-    async fn next_entry(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<LinkedHashMapEntry>> {
+    async fn next_entry(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<LinkedHashMapEntry>> {
         let map: ClassInstanceRef<LinkedHashMap> = jvm
             .get_field(&this, "java/util/LinkedHashMap$LinkedHashIterator", "map", "Ljava/util/LinkedHashMap;")
             .await?;
@@ -119,7 +113,7 @@ impl LinkedHashMapLinkedHashIterator {
             .get_field(&next, "java/util/LinkedHashMap$Entry", "after", "Ljava/util/LinkedHashMap$Entry;")
             .await?;
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/LinkedHashMap$LinkedHashIterator",
             "lastReturned",
             "Ljava/util/LinkedHashMap$Entry;",
@@ -127,7 +121,7 @@ impl LinkedHashMapLinkedHashIterator {
         )
         .await?;
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/LinkedHashMap$LinkedHashIterator",
             "nextEntry",
             "Ljava/util/LinkedHashMap$Entry;",
@@ -139,7 +133,7 @@ impl LinkedHashMapLinkedHashIterator {
     }
 
     #[method(public)]
-    async fn remove(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn remove(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         let last_returned: ClassInstanceRef<LinkedHashMapEntry> = jvm
             .get_field(
                 &this,
@@ -178,7 +172,7 @@ impl LinkedHashMapLinkedHashIterator {
             .await?;
         let last_returned: ClassInstanceRef<LinkedHashMapEntry> = None.into();
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/LinkedHashMap$LinkedHashIterator",
             "lastReturned",
             "Ljava/util/LinkedHashMap$Entry;",
@@ -186,13 +180,7 @@ impl LinkedHashMapLinkedHashIterator {
         )
         .await?;
         let mod_count: i32 = jvm.get_field(&map, "java/util/LinkedHashMap", "modCount", "I").await?;
-        jvm.put_field(
-            &mut this,
-            "java/util/LinkedHashMap$LinkedHashIterator",
-            "expectedModCount",
-            "I",
-            mod_count,
-        )
-        .await
+        jvm.put_field(&this, "java/util/LinkedHashMap$LinkedHashIterator", "expectedModCount", "I", mod_count)
+            .await
     }
 }

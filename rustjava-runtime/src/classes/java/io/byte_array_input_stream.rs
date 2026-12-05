@@ -1,4 +1,4 @@
-use alloc::boxed::Box;
+use alloc::sync::Arc;
 
 use jvm::{Array, ClassInstance, ClassInstanceRef, Jvm, Result};
 use jvm_class_proto::{java_class, java_methods};
@@ -40,7 +40,7 @@ impl ByteArrayInputStream {
     async fn init_with_offset_length(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         data: ClassInstanceRef<Array<i8>>,
         offset: i32,
         length: i32,
@@ -57,17 +57,11 @@ impl ByteArrayInputStream {
 
         let _: () = jvm.invoke_special(&this, "java/io/InputStream", "<init>", "()V", ()).await?;
 
-        jvm.put_field(&mut this, "java/io/ByteArrayInputStream", "buf", "[B", data).await?;
-        jvm.put_field(&mut this, "java/io/ByteArrayInputStream", "pos", "I", offset).await?;
-        jvm.put_field(
-            &mut this,
-            "java/io/ByteArrayInputStream",
-            "count",
-            "I",
-            (offset + length).min(data_length),
-        )
-        .await?;
-        jvm.put_field(&mut this, "java/io/ByteArrayInputStream", "mark", "I", offset).await?;
+        jvm.put_field(&this, "java/io/ByteArrayInputStream", "buf", "[B", data).await?;
+        jvm.put_field(&this, "java/io/ByteArrayInputStream", "pos", "I", offset).await?;
+        jvm.put_field(&this, "java/io/ByteArrayInputStream", "count", "I", (offset + length).min(data_length))
+            .await?;
+        jvm.put_field(&this, "java/io/ByteArrayInputStream", "mark", "I", offset).await?;
 
         Ok(())
     }
@@ -86,7 +80,7 @@ impl ByteArrayInputStream {
     async fn read(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         b: ClassInstanceRef<Array<i8>>,
         off: i32,
         len: i32,
@@ -123,17 +117,17 @@ impl ByteArrayInputStream {
             )
             .await?;
 
-        jvm.put_field(&mut this, "java/io/ByteArrayInputStream", "pos", "I", pos + len_to_read)
+        jvm.put_field(&this, "java/io/ByteArrayInputStream", "pos", "I", pos + len_to_read)
             .await?;
 
         Ok(len_to_read)
     }
 
     #[method(name = "read", public, synchronized)]
-    async fn read_byte(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<i32> {
+    async fn read_byte(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<i32> {
         tracing::debug!("java.io.ByteArrayInputStream::readByte({this:?})");
 
-        let buf: Box<dyn ClassInstance> = jvm.get_field(&this, "java/io/ByteArrayInputStream", "buf", "[B").await?;
+        let buf: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/io/ByteArrayInputStream", "buf", "[B").await?;
         let count: i32 = jvm.get_field(&this, "java/io/ByteArrayInputStream", "count", "I").await?;
         let pos: i32 = jvm.get_field(&this, "java/io/ByteArrayInputStream", "pos", "I").await?;
 
@@ -143,7 +137,7 @@ impl ByteArrayInputStream {
 
         let result: i8 = jvm.load_array(&buf, pos as _, 1).await?[0];
 
-        jvm.put_field(&mut this, "java/io/ByteArrayInputStream", "pos", "I", pos + 1).await?;
+        jvm.put_field(&this, "java/io/ByteArrayInputStream", "pos", "I", pos + 1).await?;
 
         Ok(result as u8 as _)
     }
@@ -156,7 +150,7 @@ impl ByteArrayInputStream {
     }
 
     #[method(public, synchronized)]
-    async fn skip(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, n: i64) -> Result<i64> {
+    async fn skip(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, n: i64) -> Result<i64> {
         tracing::debug!("java.io.ByteArrayInputStream::skip({this:?}, {n:?})");
 
         let count: i32 = jvm.get_field(&this, "java/io/ByteArrayInputStream", "count", "I").await?;
@@ -165,28 +159,28 @@ impl ByteArrayInputStream {
         let available = (count - pos) as i64;
         let len_to_skip = n.max(0).min(available);
 
-        jvm.put_field(&mut this, "java/io/ByteArrayInputStream", "pos", "I", pos + len_to_skip as i32)
+        jvm.put_field(&this, "java/io/ByteArrayInputStream", "pos", "I", pos + len_to_skip as i32)
             .await?;
 
         Ok(len_to_skip)
     }
 
     #[method(public)]
-    async fn mark(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, readlimit: i32) -> Result<()> {
+    async fn mark(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, readlimit: i32) -> Result<()> {
         tracing::debug!("java.io.ByteArrayInputStream::mark({this:?}, {readlimit:?})");
 
         let pos: i32 = jvm.get_field(&this, "java/io/ByteArrayInputStream", "pos", "I").await?;
-        jvm.put_field(&mut this, "java/io/ByteArrayInputStream", "mark", "I", pos).await?;
+        jvm.put_field(&this, "java/io/ByteArrayInputStream", "mark", "I", pos).await?;
 
         Ok(())
     }
 
     #[method(public, synchronized)]
-    async fn reset(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn reset(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.io.ByteArrayInputStream::reset({this:?})");
 
         let mark: i32 = jvm.get_field(&this, "java/io/ByteArrayInputStream", "mark", "I").await?;
-        jvm.put_field(&mut this, "java/io/ByteArrayInputStream", "pos", "I", mark).await?;
+        jvm.put_field(&this, "java/io/ByteArrayInputStream", "pos", "I", mark).await?;
 
         Ok(())
     }

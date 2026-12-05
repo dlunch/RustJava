@@ -39,18 +39,18 @@ impl Long {
         .await
     }
     #[method(constructor, public)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, value: i64) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: i64) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Number", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/lang/Long", "value", "J", value).await
+        jvm.put_field(&this, "java/lang/Long", "value", "J", value).await
     }
     #[method(constructor, public)]
     async fn init_string(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: ClassInstanceRef<String>) -> Result<()> {
         let value: i64 = jvm
             .invoke_static("java/lang/Long", "parseLong", "(Ljava/lang/String;)J", (value,))
             .await?;
-        let mut this = this;
+        let this = this;
         let _: () = jvm.invoke_special(&this, "java/lang/Number", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/lang/Long", "value", "J", value).await
+        jvm.put_field(&this, "java/lang/Long", "value", "J", value).await
     }
     fn parse_raw(value: &str, radix: u32) -> Option<i64> {
         if !(2..=36).contains(&radix) || value.is_empty() {

@@ -25,12 +25,12 @@ pub struct CollectionsUnmodifiableMap {
 #[java_methods]
 impl CollectionsUnmodifiableMap {
     #[method(constructor, descriptor = "(Ljava/util/Map;)V")]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, map: ClassInstanceRef<Object>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, map: ClassInstanceRef<Object>) -> Result<()> {
         if map.is_null() {
             return Err(jvm.exception("java/lang/NullPointerException", "map").await);
         }
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/Collections$UnmodifiableMap", "m", "Ljava/util/Map;", map)
+        jvm.put_field(&this, "java/util/Collections$UnmodifiableMap", "m", "Ljava/util/Map;", map)
             .await
     }
 
@@ -84,7 +84,7 @@ impl CollectionsUnmodifiableMap {
     }
 
     #[method(descriptor = "()Ljava/util/Set;", public)]
-    async fn key_set(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
+    async fn key_set(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
         let cached: ClassInstanceRef<Object> = jvm
             .get_field(&this, "java/util/Collections$UnmodifiableMap", "keySet", "Ljava/util/Set;")
             .await?;
@@ -102,7 +102,7 @@ impl CollectionsUnmodifiableMap {
             .await?
             .into();
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/Collections$UnmodifiableMap",
             "keySet",
             "Ljava/util/Set;",
@@ -113,7 +113,7 @@ impl CollectionsUnmodifiableMap {
     }
 
     #[method(descriptor = "()Ljava/util/Collection;", public)]
-    async fn values(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
+    async fn values(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
         let cached: ClassInstanceRef<Object> = jvm
             .get_field(&this, "java/util/Collections$UnmodifiableMap", "values", "Ljava/util/Collection;")
             .await?;
@@ -131,7 +131,7 @@ impl CollectionsUnmodifiableMap {
             .await?
             .into();
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/Collections$UnmodifiableMap",
             "values",
             "Ljava/util/Collection;",
@@ -142,7 +142,7 @@ impl CollectionsUnmodifiableMap {
     }
 
     #[method(descriptor = "()Ljava/util/Set;", public)]
-    async fn entry_set(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
+    async fn entry_set(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
         let cached: ClassInstanceRef<Object> = jvm
             .get_field(&this, "java/util/Collections$UnmodifiableMap", "entrySet", "Ljava/util/Set;")
             .await?;
@@ -164,7 +164,7 @@ impl CollectionsUnmodifiableMap {
             .await?
             .into();
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/Collections$UnmodifiableMap",
             "entrySet",
             "Ljava/util/Set;",

@@ -40,16 +40,16 @@ struct ClassInitialization {
 #[derive(Clone)]
 pub struct Class {
     pub definition: Box<dyn ClassDefinition>,
-    java_class: Arc<RwLock<Option<Box<dyn ClassInstance>>>>,
-    defining_loader: Option<Box<dyn ClassInstance>>,
+    java_class: Arc<RwLock<Option<Arc<dyn ClassInstance>>>>,
+    defining_loader: Option<Arc<dyn ClassInstance>>,
     initialization: Arc<ClassInitialization>,
 }
 
 impl Class {
     pub fn new(
         definition: Box<dyn ClassDefinition>,
-        java_class: Option<Box<dyn ClassInstance>>,
-        defining_loader: Option<Box<dyn ClassInstance>>,
+        java_class: Option<Arc<dyn ClassInstance>>,
+        defining_loader: Option<Arc<dyn ClassInstance>>,
     ) -> Self {
         Self {
             definition,
@@ -97,11 +97,11 @@ impl Class {
         self.initialization.completed.notify(usize::MAX);
     }
 
-    pub fn set_java_class(&self, java_class: Box<dyn ClassInstance>) {
+    pub fn set_java_class(&self, java_class: Arc<dyn ClassInstance>) {
         *self.java_class.write() = Some(java_class);
     }
 
-    pub fn java_class(&self) -> Box<dyn ClassInstance> {
+    pub fn java_class(&self) -> Arc<dyn ClassInstance> {
         self.java_class.read().clone().unwrap()
     }
 
@@ -157,11 +157,11 @@ impl ClassLoaderWrapper for BootstrapClassLoaderWrapper<'_> {
 }
 
 pub struct JavaClassLoaderWrapper {
-    class_loader: Box<dyn ClassInstance>,
+    class_loader: Arc<dyn ClassInstance>,
 }
 
 impl JavaClassLoaderWrapper {
-    pub fn new(class_loader: Box<dyn ClassInstance>) -> Self {
+    pub fn new(class_loader: Arc<dyn ClassInstance>) -> Self {
         Self { class_loader }
     }
 }

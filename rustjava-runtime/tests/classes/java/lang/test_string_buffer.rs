@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use jvm::{Array, ClassInstance, ClassInstanceRef, JavaChar, JavaError, Result, runtime::JavaLangString};
 use jvm_types::{ClassAccessFlags, MethodAccessFlags};
 use rustjava_runtime::{
@@ -106,7 +108,7 @@ async fn test_string_buffer() -> Result<()> {
         .await?;
     assert_eq!(char, '4' as JavaChar);
 
-    let result: Box<dyn ClassInstance> = jvm
+    let result: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &string_buffer,
             &string_buffer.class_definition().name(),
@@ -128,7 +130,7 @@ async fn test_string_buffer() -> Result<()> {
             (5, 7),
         )
         .await?;
-    let result: Box<dyn ClassInstance> = jvm
+    let result: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &string_buffer,
             &string_buffer.class_definition().name(),
@@ -321,7 +323,7 @@ async fn test_sb_03_length_char_access_and_synchronized_flags() -> Result<()> {
         assert!(jvm.is_instance(&*exception, "java/lang/StringIndexOutOfBoundsException"));
     }
 
-    let before_text: Box<dyn ClassInstance> = jvm
+    let before_text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
         .await?;
     let before_text = JavaLangString::to_rust_string(&jvm, &before_text).await?;
@@ -332,7 +334,7 @@ async fn test_sb_03_length_char_access_and_synchronized_flags() -> Result<()> {
         panic!("setLength must reject a negative length");
     };
     assert!(jvm.is_instance(&*exception, "java/lang/StringIndexOutOfBoundsException"));
-    let text: Box<dyn ClassInstance> = jvm
+    let text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &text).await?, before_text);
@@ -355,8 +357,8 @@ async fn test_sb_04_get_chars_checks_source_and_destination_ranges() -> Result<(
     let jvm = test_jvm().await?;
     let source = JavaLangString::from_rust_string(&jvm, "abcd").await?;
     let buffer = jvm.new_class("java/lang/StringBuffer", "(Ljava/lang/String;)V", (source,)).await?;
-    let mut destination = jvm.instantiate_array("C", 5).await?;
-    jvm.store_array(&mut destination, 0, ['_' as JavaChar; 5]).await?;
+    let destination = jvm.instantiate_array("C", 5).await?;
+    jvm.store_array(&destination, 0, ['_' as JavaChar; 5]).await?;
 
     let _: () = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "getChars", "(II[CI)V", (1, 3, destination.clone(), 2))
@@ -414,8 +416,8 @@ async fn test_sb_04_get_chars_checks_source_and_destination_ranges() -> Result<(
 async fn test_sb_05_append_float_double_and_char_array() -> Result<()> {
     let jvm = test_jvm().await?;
     let buffer = jvm.new_class("java/lang/StringBuffer", "()V", ()).await?;
-    let mut chars = jvm.instantiate_array("C", 2).await?;
-    jvm.store_array(&mut chars, 0, ['x' as JavaChar, 'y' as JavaChar]).await?;
+    let chars = jvm.instantiate_array("C", 2).await?;
+    jvm.store_array(&chars, 0, ['x' as JavaChar, 'y' as JavaChar]).await?;
 
     let _: ClassInstanceRef<StringBuffer> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "append", "(F)Ljava/lang/StringBuffer;", (1.0f32,))
@@ -426,7 +428,7 @@ async fn test_sb_05_append_float_double_and_char_array() -> Result<()> {
     let _: ClassInstanceRef<StringBuffer> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "append", "([C)Ljava/lang/StringBuffer;", (chars,))
         .await?;
-    let text: Box<dyn ClassInstance> = jvm
+    let text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &text).await?, "1.0-0.0xy");
@@ -460,7 +462,7 @@ async fn test_sb_05_append_float_double_and_char_array() -> Result<()> {
             (null_object,),
         )
         .await?;
-    let text: Box<dyn ClassInstance> = jvm
+    let text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &text).await?, "1.0-0.0xynullnull");
@@ -475,8 +477,8 @@ async fn test_sb_06_insert_overloads_and_boundaries() -> Result<()> {
     let buffer = jvm.new_class("java/lang/StringBuffer", "(Ljava/lang/String;)V", (source,)).await?;
     let text = JavaLangString::from_rust_string(&jvm, "S").await?;
     let object = JavaLangString::from_rust_string(&jvm, "O").await?;
-    let mut chars = jvm.instantiate_array("C", 1).await?;
-    jvm.store_array(&mut chars, 0, ['C' as JavaChar]).await?;
+    let chars = jvm.instantiate_array("C", 1).await?;
+    jvm.store_array(&chars, 0, ['C' as JavaChar]).await?;
 
     let _: ClassInstanceRef<StringBuffer> = jvm
         .invoke_virtual(
@@ -530,7 +532,7 @@ async fn test_sb_06_insert_overloads_and_boundaries() -> Result<()> {
             (length, chars),
         )
         .await?;
-    let text: Box<dyn ClassInstance> = jvm
+    let text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &text).await?, "SOtrue!12341.02.0abC");
@@ -560,7 +562,7 @@ async fn test_sb_06_insert_overloads_and_boundaries() -> Result<()> {
             (length, sequence),
         )
         .await?;
-    let text: Box<dyn ClassInstance> = jvm
+    let text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &text).await?, "SOtrue!12341.02.0abCstringbuffer");
@@ -576,7 +578,7 @@ async fn test_sb_06_insert_overloads_and_boundaries() -> Result<()> {
             (length, sequence),
         )
         .await?;
-    let text: Box<dyn ClassInstance> = jvm
+    let text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &text).await?, "SOtrue!12341.02.0abCstringbuffernull");
@@ -591,7 +593,7 @@ async fn test_sb_06_insert_overloads_and_boundaries() -> Result<()> {
             (0, null_string),
         )
         .await?;
-    let text: Box<dyn ClassInstance> = jvm
+    let text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "substring", "(II)Ljava/lang/String;", (0, 4))
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &text).await?, "null");
@@ -606,12 +608,12 @@ async fn test_sb_06_insert_overloads_and_boundaries() -> Result<()> {
             (4, null_object),
         )
         .await?;
-    let text: Box<dyn ClassInstance> = jvm
+    let text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "substring", "(II)Ljava/lang/String;", (0, 8))
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &text).await?, "nullnull");
 
-    let before_text: Box<dyn ClassInstance> = jvm
+    let before_text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
         .await?;
     let before_text = JavaLangString::to_rust_string(&jvm, &before_text).await?;
@@ -631,7 +633,7 @@ async fn test_sb_06_insert_overloads_and_boundaries() -> Result<()> {
             panic!("insert must reject offset {offset}");
         };
         assert!(jvm.is_instance(&*exception, "java/lang/StringIndexOutOfBoundsException"));
-        let after_text: Box<dyn ClassInstance> = jvm
+        let after_text: Arc<dyn ClassInstance> = jvm
             .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
             .await?;
         assert_eq!(JavaLangString::to_rust_string(&jvm, &after_text).await?, before_text);
@@ -677,7 +679,7 @@ async fn test_sb_06_insert_overloads_and_boundaries() -> Result<()> {
             panic!("insert(char[]) must validate invalid offset {offset} before null");
         };
         assert!(jvm.is_instance(&*exception, "java/lang/StringIndexOutOfBoundsException"));
-        let after_text: Box<dyn ClassInstance> = jvm
+        let after_text: Arc<dyn ClassInstance> = jvm
             .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
             .await?;
         assert_eq!(JavaLangString::to_rust_string(&jvm, &after_text).await?, before_text);
@@ -699,8 +701,8 @@ async fn test_sb_06_insert_overloads_and_boundaries() -> Result<()> {
 #[tokio::test]
 async fn test_sb_07_reverse_uses_raw_utf16_code_units() -> Result<()> {
     let jvm = test_jvm().await?;
-    let mut chars = jvm.instantiate_array("C", 3).await?;
-    jvm.store_array(&mut chars, 0, [0xd800, 'a' as JavaChar, 0xdc00]).await?;
+    let chars = jvm.instantiate_array("C", 3).await?;
+    jvm.store_array(&chars, 0, [0xd800, 'a' as JavaChar, 0xdc00]).await?;
     let string = jvm.new_class("java/lang/String", "([C)V", (chars,)).await?;
     let buffer = jvm.new_class("java/lang/StringBuffer", "(Ljava/lang/String;)V", (string,)).await?;
 
@@ -729,7 +731,7 @@ async fn test_sb_08_delete_and_delete_char_at_ranges() -> Result<()> {
     let _: ClassInstanceRef<StringBuffer> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "deleteCharAt", "(I)Ljava/lang/StringBuffer;", (1,))
         .await?;
-    let text: Box<dyn ClassInstance> = jvm
+    let text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &text).await?, "a");
@@ -739,7 +741,7 @@ async fn test_sb_08_delete_and_delete_char_at_ranges() -> Result<()> {
         initial_capacity
     );
 
-    let before_text: Box<dyn ClassInstance> = jvm
+    let before_text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
         .await?;
     let before_text = JavaLangString::to_rust_string(&jvm, &before_text).await?;
@@ -752,7 +754,7 @@ async fn test_sb_08_delete_and_delete_char_at_ranges() -> Result<()> {
             panic!("delete must reject ({start}, {end})");
         };
         assert!(jvm.is_instance(&*exception, "java/lang/StringIndexOutOfBoundsException"));
-        let after_text: Box<dyn ClassInstance> = jvm
+        let after_text: Arc<dyn ClassInstance> = jvm
             .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
             .await?;
         assert_eq!(JavaLangString::to_rust_string(&jvm, &after_text).await?, before_text);
@@ -776,7 +778,7 @@ async fn test_sb_08_delete_and_delete_char_at_ranges() -> Result<()> {
             panic!("deleteCharAt must reject {index}");
         };
         assert!(jvm.is_instance(&*exception, "java/lang/StringIndexOutOfBoundsException"));
-        let after_text: Box<dyn ClassInstance> = jvm
+        let after_text: Arc<dyn ClassInstance> = jvm
             .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
             .await?;
         assert_eq!(JavaLangString::to_rust_string(&jvm, &after_text).await?, before_text);
@@ -801,10 +803,10 @@ async fn test_sb_09_substring_uses_logical_count() -> Result<()> {
     let source = JavaLangString::from_rust_string(&jvm, "abcdef").await?;
     let buffer = jvm.new_class("java/lang/StringBuffer", "(Ljava/lang/String;)V", (source,)).await?;
 
-    let tail: Box<dyn ClassInstance> = jvm
+    let tail: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "substring", "(I)Ljava/lang/String;", (2,))
         .await?;
-    let middle: Box<dyn ClassInstance> = jvm
+    let middle: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "substring", "(II)Ljava/lang/String;", (1, 4))
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &tail).await?, "cdef");
@@ -839,12 +841,12 @@ async fn test_sb_10_replace_clamps_end_and_checks_ranges() -> Result<()> {
             (2, 100, replacement),
         )
         .await?;
-    let text: Box<dyn ClassInstance> = jvm
+    let text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &text).await?, "abXY");
 
-    let before_text: Box<dyn ClassInstance> = jvm
+    let before_text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
         .await?;
     let before_text = JavaLangString::to_rust_string(&jvm, &before_text).await?;
@@ -865,7 +867,7 @@ async fn test_sb_10_replace_clamps_end_and_checks_ranges() -> Result<()> {
             panic!("replace must reject ({start}, {end})");
         };
         assert!(jvm.is_instance(&*exception, "java/lang/StringIndexOutOfBoundsException"));
-        let after_text: Box<dyn ClassInstance> = jvm
+        let after_text: Arc<dyn ClassInstance> = jvm
             .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
             .await?;
         assert_eq!(JavaLangString::to_rust_string(&jvm, &after_text).await?, before_text);
@@ -895,7 +897,7 @@ async fn test_sb_10_replace_clamps_end_and_checks_ranges() -> Result<()> {
         panic!("replace must reject null");
     };
     assert!(jvm.is_instance(&*exception, "java/lang/NullPointerException"));
-    let after_text: Box<dyn ClassInstance> = jvm
+    let after_text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &after_text).await?, before_text);
@@ -924,7 +926,7 @@ async fn test_sb_10_replace_clamps_end_and_checks_ranges() -> Result<()> {
         panic!("replace must validate its range before dereferencing the replacement");
     };
     assert!(jvm.is_instance(&*exception, "java/lang/StringIndexOutOfBoundsException"));
-    let after_text: Box<dyn ClassInstance> = jvm
+    let after_text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &after_text).await?, before_text);
@@ -983,7 +985,7 @@ async fn test_sb_11_string_arguments_backed_by_shared_substring() -> Result<()> 
             (hello.clone(),),
         )
         .await?;
-    let text: Box<dyn ClassInstance> = jvm
+    let text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &text).await?, "HelloHello");
@@ -997,7 +999,7 @@ async fn test_sb_11_string_arguments_backed_by_shared_substring() -> Result<()> 
             (0, world.clone()),
         )
         .await?;
-    let text: Box<dyn ClassInstance> = jvm
+    let text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &text).await?, "WorldHelloHello");
@@ -1011,7 +1013,7 @@ async fn test_sb_11_string_arguments_backed_by_shared_substring() -> Result<()> 
             (5, 10, world),
         )
         .await?;
-    let text: Box<dyn ClassInstance> = jvm
+    let text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &text).await?, "WorldWorldHello");
@@ -1035,7 +1037,7 @@ async fn test_sb_12_to_string_snapshot_is_exact_size_and_immutable() -> Result<(
         )
         .await?;
 
-    let string: Box<dyn ClassInstance> = jvm
+    let string: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &string).await?, "Hello");
@@ -1095,7 +1097,7 @@ async fn test_sb_13_insert_substring_then_reverse_and_delete() -> Result<()> {
             (1, sub.clone()),
         )
         .await?;
-    let text: Box<dyn ClassInstance> = jvm
+    let text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &text).await?, "aHellob");
@@ -1103,7 +1105,7 @@ async fn test_sb_13_insert_substring_then_reverse_and_delete() -> Result<()> {
     let _: ClassInstanceRef<StringBuffer> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "reverse", "()Ljava/lang/StringBuffer;", ())
         .await?;
-    let text: Box<dyn ClassInstance> = jvm
+    let text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &text).await?, "bolleHa");
@@ -1111,7 +1113,7 @@ async fn test_sb_13_insert_substring_then_reverse_and_delete() -> Result<()> {
     let _: ClassInstanceRef<StringBuffer> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "delete", "(II)Ljava/lang/StringBuffer;", (1, 5))
         .await?;
-    let text: Box<dyn ClassInstance> = jvm
+    let text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&buffer, "java/lang/StringBuffer", "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &text).await?, "bHa");
@@ -1127,8 +1129,8 @@ async fn test_sb_13_insert_substring_then_reverse_and_delete() -> Result<()> {
 async fn test_sb_14_append_surrogate_substring_preserves_code_unit() -> Result<()> {
     let jvm = test_jvm().await?;
 
-    let mut chars = jvm.instantiate_array("C", 3).await?;
-    jvm.store_array(&mut chars, 0, [0x61 as JavaChar, 0xd800, 0x62]).await?;
+    let chars = jvm.instantiate_array("C", 3).await?;
+    jvm.store_array(&chars, 0, [0x61 as JavaChar, 0xd800, 0x62]).await?;
     let string = jvm.new_class("java/lang/String", "([C)V", (chars,)).await?;
     let sub: ClassInstanceRef<rustjava_runtime::classes::java::lang::String> = jvm
         .invoke_virtual(&string, &string.class_definition().name(), "substring", "(II)Ljava/lang/String;", (1, 2))

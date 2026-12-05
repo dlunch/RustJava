@@ -1,4 +1,4 @@
-use alloc::{vec, vec::Vec};
+use alloc::{sync::Arc, vec, vec::Vec};
 
 use bytemuck::cast_vec;
 
@@ -59,12 +59,12 @@ async fn test_byte_array_output_stream() -> Result<()> {
         .invoke_virtual(&stream, &stream.class_definition().name(), "write", "(I)V", (b'o' as i32,))
         .await?;
 
-    let buf: Box<dyn ClassInstance> = jvm
+    let buf: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&stream, &stream.class_definition().name(), "toByteArray", "()[B", ())
         .await?;
 
     let mut bytes = vec![0; 5];
-    jvm.array_raw_buffer(&buf).await?.read(0, &mut bytes)?;
+    buf.as_array_instance().unwrap().read(0, &mut bytes)?;
 
     assert_eq!(bytes, cast_vec(b"Hello".to_vec()));
 
@@ -101,8 +101,8 @@ async fn baos_01_write_to_and_named_encoding_use_only_logical_count_after_close(
     let jvm = test_jvm().await?;
 
     let stream = jvm.new_class("java/io/ByteArrayOutputStream", "(I)V", (16,)).await?;
-    let mut bytes = jvm.instantiate_array("B", 2).await?;
-    jvm.store_array(&mut bytes, 0, [b'O' as i8, b'K' as i8]).await?;
+    let bytes = jvm.instantiate_array("B", 2).await?;
+    jvm.store_array(&bytes, 0, [b'O' as i8, b'K' as i8]).await?;
     let _: () = jvm
         .invoke_virtual(&stream, &stream.class_definition().name(), "write", "([BII)V", (bytes, 0, 2))
         .await?;
@@ -126,7 +126,7 @@ async fn baos_01_write_to_and_named_encoding_use_only_logical_count_after_close(
     assert_eq!(jvm.load_array::<i8>(&copied, 0, 2).await?, [b'O' as i8, b'K' as i8]);
 
     let encoding = JavaLangString::from_rust_string(&jvm, "UTF-8").await?;
-    let text: Box<dyn ClassInstance> = jvm
+    let text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &stream,
             &stream.class_definition().name(),
@@ -140,7 +140,7 @@ async fn baos_01_write_to_and_named_encoding_use_only_logical_count_after_close(
     let _: () = jvm
         .invoke_virtual(&stream, &stream.class_definition().name(), "write", "(I)V", (b'!' as i32,))
         .await?;
-    let text: Box<dyn ClassInstance> = jvm
+    let text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&stream, &stream.class_definition().name(), "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &text).await?, "OK!");

@@ -47,8 +47,8 @@ async fn bio_01_bio_02_bio_03_buffered_input_stream_contract() -> Result<()> {
     };
     assert!(jvm.is_instance(&*exception, "java/lang/IllegalArgumentException"));
 
-    let mut data = jvm.instantiate_array("B", 1).await?;
-    jvm.store_array(&mut data, 0, [7i8]).await?;
+    let data = jvm.instantiate_array("B", 1).await?;
+    jvm.store_array(&data, 0, [7i8]).await?;
     let input = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (data,)).await?;
     let default_stream = jvm.new_class("java/io/BufferedInputStream", "(Ljava/io/InputStream;)V", (input,)).await?;
     assert_eq!(
@@ -57,8 +57,8 @@ async fn bio_01_bio_02_bio_03_buffered_input_stream_contract() -> Result<()> {
         7
     );
 
-    let mut data = jvm.instantiate_array("B", 6).await?;
-    jvm.store_array(&mut data, 0, [10i8, 20, 30, 40, 50, 60]).await?;
+    let data = jvm.instantiate_array("B", 6).await?;
+    jvm.store_array(&data, 0, [10i8, 20, 30, 40, 50, 60]).await?;
     let input = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (data,)).await?;
     let stream = jvm
         .new_class("java/io/BufferedInputStream", "(Ljava/io/InputStream;I)V", (input, 2))
@@ -134,8 +134,8 @@ async fn bio_01_bio_02_bio_03_buffered_input_stream_contract() -> Result<()> {
     };
     assert!(jvm.is_instance(&*exception, "java/lang/IndexOutOfBoundsException"));
 
-    let mut data = jvm.instantiate_array("B", 5).await?;
-    jvm.store_array(&mut data, 0, [1i8, 2, 3, 4, 5]).await?;
+    let data = jvm.instantiate_array("B", 5).await?;
+    jvm.store_array(&data, 0, [1i8, 2, 3, 4, 5]).await?;
     let input = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (data,)).await?;
     let stream = jvm
         .new_class("java/io/BufferedInputStream", "(Ljava/io/InputStream;I)V", (input, 2))
@@ -271,8 +271,8 @@ async fn bio_04_bio_05_buffered_output_stream_contract() -> Result<()> {
     let _: () = jvm
         .invoke_virtual(&stream, &stream.class_definition().name(), "write", "(I)V", (1,))
         .await?;
-    let mut bytes = jvm.instantiate_array("B", 5).await?;
-    jvm.store_array(&mut bytes, 0, [10i8, 20, 30, 40, 50]).await?;
+    let bytes = jvm.instantiate_array("B", 5).await?;
+    jvm.store_array(&bytes, 0, [10i8, 20, 30, 40, 50]).await?;
     let _: () = jvm
         .invoke_virtual(&stream, &stream.class_definition().name(), "write", "([BII)V", (bytes.clone(), 1, 2))
         .await?;
@@ -398,9 +398,9 @@ async fn bio_06_bio_07_buffered_writer_contract() -> Result<()> {
     let _: () = jvm
         .invoke_virtual(&writer, &writer.class_definition().name(), "write", "(I)V", ('A' as i32,))
         .await?;
-    let mut chars = jvm.instantiate_array("C", 5).await?;
+    let chars = jvm.instantiate_array("C", 5).await?;
     jvm.store_array(
-        &mut chars,
+        &chars,
         0,
         ['0' as JavaChar, 'B' as JavaChar, 'C' as JavaChar, 'D' as JavaChar, '4' as JavaChar],
     )
@@ -493,9 +493,8 @@ async fn bio_06_bio_07_buffered_writer_contract() -> Result<()> {
     let _: () = jvm
         .invoke_virtual(&writer, &writer.class_definition().name(), "write", "(I)V", ('P' as i32,))
         .await?;
-    let mut chars = jvm.instantiate_array("C", 3).await?;
-    jvm.store_array(&mut chars, 0, ['A' as JavaChar, 'B' as JavaChar, 'C' as JavaChar])
-        .await?;
+    let chars = jvm.instantiate_array("C", 3).await?;
+    jvm.store_array(&chars, 0, ['A' as JavaChar, 'B' as JavaChar, 'C' as JavaChar]).await?;
     let _: () = jvm
         .invoke_virtual(&writer, &writer.class_definition().name(), "write", "([CII)V", (chars, 0, 3))
         .await?;

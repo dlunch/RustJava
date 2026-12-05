@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use jvm::{Array, ClassInstanceRef, JavaError, Result, runtime::JavaLangString};
 use rustjava_runtime::classes::java::{
     lang::{Object, String},
@@ -45,9 +47,9 @@ async fn log_record_initializes_event_metadata_and_round_trips_properties() -> R
     let logger_name = JavaLangString::from_rust_string(&jvm, "app").await?;
     let source_class = JavaLangString::from_rust_string(&jvm, "App").await?;
     let source_method = JavaLangString::from_rust_string(&jvm, "run").await?;
-    let mut parameters: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 1).await?.into();
+    let parameters: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 1).await?.into();
     let parameter = JavaLangString::from_rust_string(&jvm, "value").await?;
-    jvm.store_array(&mut parameters, 0, [parameter]).await?;
+    jvm.store_array(&parameters, 0, [parameter]).await?;
     let _: () = jvm
         .invoke_virtual(
             &first,
@@ -110,7 +112,7 @@ async fn log_record_rejects_null_level() -> Result<()> {
     let jvm = test_jvm().await?;
     let level: ClassInstanceRef<Level> = None.into();
     let message: ClassInstanceRef<String> = None.into();
-    let result: Result<Box<dyn jvm::ClassInstance>> = jvm
+    let result: Result<Arc<dyn jvm::ClassInstance>> = jvm
         .new_class(
             "java/util/logging/LogRecord",
             "(Ljava/util/logging/Level;Ljava/lang/String;)V",

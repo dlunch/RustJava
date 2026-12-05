@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use jvm::{ClassInstance, ClassInstanceRef, JavaError, Result, runtime::JavaLangString};
 use rustjava_runtime::classes::java::lang::Object;
 
@@ -78,7 +80,7 @@ async fn test_gregorian_calendar() -> Result<()> {
     let jvm = test_jvm().await?;
 
     let timestamp = 0i64;
-    let calendar: Box<dyn ClassInstance> = jvm
+    let calendar: Arc<dyn ClassInstance> = jvm
         .invoke_static("java/util/Calendar", "getInstance", "()Ljava/util/Calendar;", ())
         .await?;
     let date = jvm.new_class("java/util/Date", "(J)V", (timestamp,)).await?;
@@ -141,7 +143,7 @@ async fn test_gregorian_calendar() -> Result<()> {
     let _: () = jvm
         .invoke_virtual(&calendar, &calendar.class_definition().name(), "set", "(II)V", (1, 1999))
         .await?;
-    let date: Box<dyn ClassInstance> = jvm
+    let date: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&calendar, &calendar.class_definition().name(), "getTime", "()Ljava/util/Date;", ())
         .await?;
     let timestamp: i64 = jvm.invoke_virtual(&date, &date.class_definition().name(), "getTime", "()J", ()).await?;

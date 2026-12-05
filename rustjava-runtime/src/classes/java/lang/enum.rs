@@ -21,10 +21,10 @@ pub struct Enum {
 #[java_methods]
 impl Enum {
     #[method(constructor, protected)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, name: ClassInstanceRef<String>, ordinal: i32) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, name: ClassInstanceRef<String>, ordinal: i32) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/lang/Enum", "name", "Ljava/lang/String;", name).await?;
-        jvm.put_field(&mut this, "java/lang/Enum", "ordinal", "I", ordinal).await
+        jvm.put_field(&this, "java/lang/Enum", "name", "Ljava/lang/String;", name).await?;
+        jvm.put_field(&this, "java/lang/Enum", "ordinal", "I", ordinal).await
     }
 
     #[method(public, final)]

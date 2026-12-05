@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use jvm::{ClassInstance, JavaError, Result, runtime::JavaLangString};
 
 use test_utils::test_jvm;
@@ -13,15 +15,15 @@ async fn test_manifest_parsing() -> Result<()> {
             " a😀b  ",
         ),
     ] {
-        let mut bytes = jvm.instantiate_array("B", data.len()).await?;
-        jvm.array_raw_buffer_mut(&mut bytes).await?.write(0, data)?;
+        let bytes = jvm.instantiate_array("B", data.len()).await?;
+        bytes.as_array_instance().unwrap().write(0, data)?;
 
         let byte_array_stream = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (bytes,)).await?;
         let manifest = jvm
             .new_class("java/util/jar/Manifest", "(Ljava/io/InputStream;)V", (byte_array_stream,))
             .await?;
 
-        let main_attributes: Box<dyn ClassInstance> = jvm
+        let main_attributes: Arc<dyn ClassInstance> = jvm
             .invoke_virtual(
                 &manifest,
                 &manifest.class_definition().name(),
@@ -32,7 +34,7 @@ async fn test_manifest_parsing() -> Result<()> {
             .await?;
 
         let key = JavaLangString::from_rust_string(&jvm, "Main-Class").await?;
-        let value: Box<dyn ClassInstance> = jvm
+        let value: Arc<dyn ClassInstance> = jvm
             .invoke_virtual(
                 &main_attributes,
                 &main_attributes.class_definition().name(),
@@ -46,8 +48,8 @@ async fn test_manifest_parsing() -> Result<()> {
     }
 
     for data in [&b"Bad Name: value\r"[..], b"Main-Class:missing-space\n", b" continuation\n"] {
-        let mut bytes = jvm.instantiate_array("B", data.len()).await?;
-        jvm.array_raw_buffer_mut(&mut bytes).await?.write(0, data)?;
+        let bytes = jvm.instantiate_array("B", data.len()).await?;
+        bytes.as_array_instance().unwrap().write(0, data)?;
         let input = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (bytes,)).await?;
         let result = jvm.new_class("java/util/jar/Manifest", "(Ljava/io/InputStream;)V", (input,)).await;
         let Err(JavaError::JavaException(exception)) = result else {

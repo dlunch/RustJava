@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, sync::Arc, vec::Vec};
+use alloc::{sync::Arc, vec::Vec};
 
 use event_listener::Event;
 
@@ -27,14 +27,14 @@ pub enum StackFrame {
 }
 
 impl StackFrame {
-    pub fn local_variables(&self) -> &[Box<dyn ClassInstance>] {
+    pub fn local_variables(&self) -> &[Arc<dyn ClassInstance>] {
         match self {
             StackFrame::Java(java_frame) => &java_frame.local_variables,
             StackFrame::Native(native_frame) => &native_frame.local_variables,
         }
     }
 
-    pub fn local_variables_mut(&mut self) -> &mut Vec<Box<dyn ClassInstance>> {
+    pub fn local_variables_mut(&mut self) -> &mut Vec<Arc<dyn ClassInstance>> {
         match self {
             StackFrame::Java(java_frame) => &mut java_frame.local_variables,
             StackFrame::Native(native_frame) => &mut native_frame.local_variables,
@@ -44,7 +44,7 @@ impl StackFrame {
 
 pub struct JvmThread {
     stack: Vec<StackFrame>,
-    java_thread: Option<Box<dyn ClassInstance>>,
+    java_thread: Option<Arc<dyn ClassInstance>>,
     pub(crate) interrupted: bool,
     pub(crate) interrupt_waiter: Option<ThreadInterruptWaiter>,
 }
@@ -59,11 +59,11 @@ impl JvmThread {
         }
     }
 
-    pub fn java_thread(&self) -> Option<&dyn ClassInstance> {
-        self.java_thread.as_deref()
+    pub fn java_thread(&self) -> Option<&Arc<dyn ClassInstance>> {
+        self.java_thread.as_ref()
     }
 
-    pub fn set_java_thread(&mut self, java_thread: Box<dyn ClassInstance>) {
+    pub fn set_java_thread(&mut self, java_thread: Arc<dyn ClassInstance>) {
         self.java_thread = Some(java_thread);
     }
 
@@ -113,9 +113,9 @@ impl JvmThread {
 
 pub struct JavaStackFrame {
     pub method: Arc<ResolvedMethod>,
-    pub local_variables: Vec<Box<dyn ClassInstance>>,
+    pub local_variables: Vec<Arc<dyn ClassInstance>>,
 }
 
 pub struct NativeStackFrame {
-    pub local_variables: Vec<Box<dyn ClassInstance>>,
+    pub local_variables: Vec<Arc<dyn ClassInstance>>,
 }

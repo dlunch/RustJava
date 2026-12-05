@@ -305,9 +305,9 @@ impl Collections {
             values.swap(index, swap_index as usize);
         }
 
-        let mut shuffled: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", length).await?.into();
+        let shuffled: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", length).await?.into();
         if !values.is_empty() {
-            jvm.store_array(&mut shuffled, 0, values).await?;
+            jvm.store_array(&shuffled, 0, values).await?;
         }
         Self::write_list(jvm, &list, shuffled).await
     }

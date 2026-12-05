@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use jvm::{ClassInstance, ClassInstanceRef, Result, runtime::JavaLangString};
 use rustjava_runtime::classes::java::lang::{Object, String};
 
@@ -9,7 +11,7 @@ async fn test_attribute_get_set() -> Result<()> {
 
     let attributes = jvm.new_class("java/util/jar/Attributes", "()V", ()).await?;
     assert!(jvm.is_instance(&*attributes, "java/util/Map"));
-    let entries: Box<dyn ClassInstance> = jvm
+    let entries: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&attributes, "java/util/Map", "entrySet", "()Ljava/util/Set;", ())
         .await?;
     let size: i32 = jvm.invoke_virtual(&entries, "java/util/Set", "size", "()I", ()).await?;
@@ -29,7 +31,7 @@ async fn test_attribute_get_set() -> Result<()> {
         .await?;
     assert!(old.is_null());
 
-    let value: Box<dyn ClassInstance> = jvm
+    let value: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &attributes,
             &attributes.class_definition().name(),
@@ -44,7 +46,7 @@ async fn test_attribute_get_set() -> Result<()> {
 
     let lowercase = JavaLangString::from_rust_string(&jvm, "name").await?;
     let replacement = JavaLangString::from_rust_string(&jvm, "Replacement").await?;
-    let old: Box<dyn ClassInstance> = jvm
+    let old: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &attributes,
             "java/util/jar/Attributes",
@@ -57,21 +59,21 @@ async fn test_attribute_get_set() -> Result<()> {
     let size: i32 = jvm.invoke_virtual(&entries, "java/util/Set", "size", "()I", ()).await?;
     assert_eq!(size, 1);
 
-    let iterator: Box<dyn ClassInstance> = jvm
+    let iterator: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&entries, "java/util/Set", "iterator", "()Ljava/util/Iterator;", ())
         .await?;
-    let entry: Box<dyn ClassInstance> = jvm
+    let entry: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&iterator, "java/util/Iterator", "next", "()Ljava/lang/Object;", ())
         .await?;
     let key: ClassInstanceRef<Object> = jvm
         .invoke_virtual(&entry, "java/util/Map$Entry", "getKey", "()Ljava/lang/Object;", ())
         .await?;
     assert!(jvm.is_instance(&**key, "java/util/jar/Attributes$Name"));
-    let key_string: Box<dyn ClassInstance> = jvm
+    let key_string: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&key, "java/lang/Object", "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &key_string).await?, "Name");
-    let value: Box<dyn ClassInstance> = jvm
+    let value: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &attributes,
             "java/util/jar/Attributes",
@@ -83,7 +85,7 @@ async fn test_attribute_get_set() -> Result<()> {
     assert_eq!(JavaLangString::to_rust_string(&jvm, &value).await?, "Replacement");
 
     let updated = JavaLangString::from_rust_string(&jvm, "Updated").await?;
-    let old: Box<dyn ClassInstance> = jvm
+    let old: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &entry,
             "java/util/Map$Entry",
@@ -93,7 +95,7 @@ async fn test_attribute_get_set() -> Result<()> {
         )
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &old).await?, "Replacement");
-    let value: Box<dyn ClassInstance> = jvm
+    let value: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &attributes,
             "java/util/jar/Attributes",
@@ -127,10 +129,10 @@ async fn test_attributes_map_operations() -> Result<()> {
     let attributes = jvm.new_class("java/util/jar/Attributes", "()V", ()).await?;
     let empty: bool = jvm.invoke_virtual(&attributes, "java/util/Map", "isEmpty", "()Z", ()).await?;
     assert!(empty);
-    let keys: Box<dyn ClassInstance> = jvm
+    let keys: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&attributes, "java/util/Map", "keySet", "()Ljava/util/Set;", ())
         .await?;
-    let values: Box<dyn ClassInstance> = jvm
+    let values: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&attributes, "java/util/Map", "values", "()Ljava/util/Collection;", ())
         .await?;
     let spelling = JavaLangString::from_rust_string(&jvm, "Name").await?;
@@ -160,7 +162,7 @@ async fn test_attributes_map_operations() -> Result<()> {
         .invoke_virtual(&attributes, "java/util/Map", "containsValue", "(Ljava/lang/Object;)Z", (value.clone(),))
         .await?;
     assert!(found);
-    let found: Box<dyn ClassInstance> = jvm
+    let found: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &attributes,
             "java/util/Map",
@@ -196,7 +198,7 @@ async fn test_attributes_map_operations() -> Result<()> {
     let hash: i32 = jvm.invoke_virtual(&attributes, "java/lang/Object", "hashCode", "()I", ()).await?;
     let copy_hash: i32 = jvm.invoke_virtual(&copy, "java/lang/Object", "hashCode", "()I", ()).await?;
     assert_eq!(hash, copy_hash);
-    let old: Box<dyn ClassInstance> = jvm
+    let old: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &attributes,
             "java/util/Map",
@@ -273,7 +275,7 @@ async fn test_attribute_name_validation() -> Result<()> {
     for spelling in ["a", "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-", &"A".repeat(70)] {
         let name = JavaLangString::from_rust_string(&jvm, spelling).await?;
         let name = jvm.new_class("java/util/jar/Attributes$Name", "(Ljava/lang/String;)V", (name,)).await?;
-        let text: Box<dyn ClassInstance> = jvm
+        let text: Arc<dyn ClassInstance> = jvm
             .invoke_virtual(&name, "java/util/jar/Attributes$Name", "toString", "()Ljava/lang/String;", ())
             .await?;
         assert_eq!(JavaLangString::to_rust_string(&jvm, &text).await?, spelling);
@@ -362,7 +364,7 @@ async fn test_attribute_name_constants() -> Result<()> {
             .await?;
         assert!(!name.is_null(), "{field}");
         assert!(jvm.is_instance(&**name, "java/util/jar/Attributes$Name"));
-        let text: Box<dyn ClassInstance> = jvm
+        let text: Arc<dyn ClassInstance> = jvm
             .invoke_virtual(&name, "java/util/jar/Attributes$Name", "toString", "()Ljava/lang/String;", ())
             .await?;
         assert_eq!(JavaLangString::to_rust_string(&jvm, &text).await?, expected);

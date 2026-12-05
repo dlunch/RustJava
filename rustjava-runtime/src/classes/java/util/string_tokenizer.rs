@@ -62,7 +62,7 @@ impl StringTokenizer {
     async fn init_with_delimiters_and_return(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         string: ClassInstanceRef<String>,
         delimiters: ClassInstanceRef<String>,
         return_delimiters: bool,
@@ -75,14 +75,14 @@ impl StringTokenizer {
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
         let max_position: i32 = jvm.invoke_virtual(&string, "java/lang/String", "length", "()I", ()).await?;
-        jvm.put_field(&mut this, "java/util/StringTokenizer", "str", "Ljava/lang/String;", string)
+        jvm.put_field(&this, "java/util/StringTokenizer", "str", "Ljava/lang/String;", string)
             .await?;
-        jvm.put_field(&mut this, "java/util/StringTokenizer", "delimiters", "Ljava/lang/String;", delimiters)
+        jvm.put_field(&this, "java/util/StringTokenizer", "delimiters", "Ljava/lang/String;", delimiters)
             .await?;
-        jvm.put_field(&mut this, "java/util/StringTokenizer", "currentPosition", "I", 0).await?;
-        jvm.put_field(&mut this, "java/util/StringTokenizer", "maxPosition", "I", max_position)
+        jvm.put_field(&this, "java/util/StringTokenizer", "currentPosition", "I", 0).await?;
+        jvm.put_field(&this, "java/util/StringTokenizer", "maxPosition", "I", max_position)
             .await?;
-        jvm.put_field(&mut this, "java/util/StringTokenizer", "returnDelimiters", "Z", return_delimiters)
+        jvm.put_field(&this, "java/util/StringTokenizer", "returnDelimiters", "Z", return_delimiters)
             .await
     }
 
@@ -105,7 +105,7 @@ impl StringTokenizer {
     }
 
     #[method(public)]
-    async fn next_token(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<String>> {
+    async fn next_token(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<String>> {
         tracing::debug!("java.util.StringTokenizer::nextToken({this:?})");
 
         let string: ClassInstanceRef<String> = jvm.get_field(&this, "java/util/StringTokenizer", "str", "Ljava/lang/String;").await?;
@@ -129,7 +129,7 @@ impl StringTokenizer {
                 (start as i32, end as i32),
             )
             .await?;
-        jvm.put_field(&mut this, "java/util/StringTokenizer", "currentPosition", "I", end as i32)
+        jvm.put_field(&this, "java/util/StringTokenizer", "currentPosition", "I", end as i32)
             .await?;
         Ok(token)
     }
@@ -138,12 +138,12 @@ impl StringTokenizer {
     async fn next_token_with_delimiters(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         delimiters: ClassInstanceRef<String>,
     ) -> Result<ClassInstanceRef<String>> {
         tracing::debug!("java.util.StringTokenizer::nextToken({this:?}, {delimiters:?})");
 
-        jvm.put_field(&mut this, "java/util/StringTokenizer", "delimiters", "Ljava/lang/String;", delimiters)
+        jvm.put_field(&this, "java/util/StringTokenizer", "delimiters", "Ljava/lang/String;", delimiters)
             .await?;
         jvm.invoke_virtual(&this, "java/util/StringTokenizer", "nextToken", "()Ljava/lang/String;", ())
             .await

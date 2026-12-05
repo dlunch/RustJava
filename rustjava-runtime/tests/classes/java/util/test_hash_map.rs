@@ -96,9 +96,9 @@ impl CollisionKey {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, id: i32) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, id: i32) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "HashMapCollisionKey", "id", "I", id).await?;
+        jvm.put_field(&this, "HashMapCollisionKey", "id", "I", id).await?;
 
         Ok(())
     }
@@ -149,13 +149,13 @@ impl CustomMapEntry {
     async fn init(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         key: ClassInstanceRef<Object>,
         value: ClassInstanceRef<Object>,
     ) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "CustomMapEntry", "key", "Ljava/lang/Object;", key).await?;
-        jvm.put_field(&mut this, "CustomMapEntry", "value", "Ljava/lang/Object;", value).await?;
+        jvm.put_field(&this, "CustomMapEntry", "key", "Ljava/lang/Object;", key).await?;
+        jvm.put_field(&this, "CustomMapEntry", "value", "Ljava/lang/Object;", value).await?;
 
         Ok(())
     }
@@ -171,11 +171,11 @@ impl CustomMapEntry {
     async fn set_value(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         value: ClassInstanceRef<Object>,
     ) -> Result<ClassInstanceRef<Object>> {
         let old_value: ClassInstanceRef<Object> = jvm.get_field(&this, "CustomMapEntry", "value", "Ljava/lang/Object;").await?;
-        jvm.put_field(&mut this, "CustomMapEntry", "value", "Ljava/lang/Object;", value).await?;
+        jvm.put_field(&this, "CustomMapEntry", "value", "Ljava/lang/Object;", value).await?;
 
         Ok(old_value)
     }
@@ -293,7 +293,7 @@ async fn assert_view_iterator_removal(jvm: &Jvm, map: &ClassInstanceRef<Object>,
     }
 
     let entries: ClassInstanceRef<Object> = jvm.invoke_virtual(map, "java/util/HashMap", "entrySet", "()Ljava/util/Set;", ()).await?;
-    let entry_iterator: Box<dyn ClassInstance> = jvm
+    let entry_iterator: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&entries, "java/util/Set", "iterator", "()Ljava/util/Iterator;", ())
         .await?;
     let iterator = jvm
@@ -301,7 +301,7 @@ async fn assert_view_iterator_removal(jvm: &Jvm, map: &ClassInstanceRef<Object>,
         .await?;
     assert_remove_throws_illegal_state(jvm, &iterator).await?;
     for remaining in (0..3).rev() {
-        let entry: Box<dyn ClassInstance> = jvm
+        let entry: Arc<dyn ClassInstance> = jvm
             .invoke_virtual(&entry_iterator, "java/util/Iterator", "next", "()Ljava/lang/Object;", ())
             .await?;
         let key: ClassInstanceRef<Object> = jvm

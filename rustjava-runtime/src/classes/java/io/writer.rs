@@ -32,7 +32,7 @@ impl Writer {
     }
 
     #[method(constructor, protected)]
-    async fn init_with_lock(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, lock: ClassInstanceRef<Object>) -> Result<()> {
+    async fn init_with_lock(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, lock: ClassInstanceRef<Object>) -> Result<()> {
         tracing::debug!("java.io.Writer::<init>({this:?}, {lock:?})");
 
         if lock.is_null() {
@@ -40,7 +40,7 @@ impl Writer {
         }
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/io/Writer", "lock", "Ljava/lang/Object;", lock).await?;
+        jvm.put_field(&this, "java/io/Writer", "lock", "Ljava/lang/Object;", lock).await?;
 
         Ok(())
     }
@@ -49,8 +49,8 @@ impl Writer {
     async fn write_char(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: i32) -> Result<()> {
         tracing::debug!("java.io.Writer::write({this:?}, {value})");
 
-        let mut chars = jvm.instantiate_array("C", 1).await?;
-        jvm.store_array(&mut chars, 0, [value as JavaChar]).await?;
+        let chars = jvm.instantiate_array("C", 1).await?;
+        jvm.store_array(&chars, 0, [value as JavaChar]).await?;
         jvm.invoke_virtual(&this, "java/io/Writer", "write", "([CII)V", (chars, 0, 1)).await
     }
 

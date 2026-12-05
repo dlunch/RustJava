@@ -13,7 +13,7 @@ pub struct ZipEntry {
 #[java_methods]
 impl ZipEntry {
     #[method(constructor, public)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, name: ClassInstanceRef<String>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, name: ClassInstanceRef<String>) -> Result<()> {
         tracing::debug!("java.util.zip.ZipEntry::<init>({this:?}, {name:?})");
 
         if name.is_null() {
@@ -22,19 +22,13 @@ impl ZipEntry {
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
 
-        jvm.put_field(&mut this, "java/util/zip/ZipEntry", "name", "Ljava/lang/String;", name)
-            .await?;
+        jvm.put_field(&this, "java/util/zip/ZipEntry", "name", "Ljava/lang/String;", name).await?;
 
         Ok(())
     }
 
     #[method(constructor, public)]
-    async fn init_with_zip_entry(
-        jvm: &Jvm,
-        _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
-        zip_entry: ClassInstanceRef<Self>,
-    ) -> Result<()> {
+    async fn init_with_zip_entry(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, zip_entry: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.util.zip.ZipEntry::<init>({this:?}, {zip_entry:?})");
 
         if zip_entry.is_null() {
@@ -46,9 +40,8 @@ impl ZipEntry {
         let name: ClassInstanceRef<String> = jvm.get_field(&zip_entry, "java/util/zip/ZipEntry", "name", "Ljava/lang/String;").await?;
         let size: i64 = jvm.get_field(&zip_entry, "java/util/zip/ZipEntry", "size", "J").await?;
 
-        jvm.put_field(&mut this, "java/util/zip/ZipEntry", "name", "Ljava/lang/String;", name)
-            .await?;
-        jvm.put_field(&mut this, "java/util/zip/ZipEntry", "size", "J", size).await?;
+        jvm.put_field(&this, "java/util/zip/ZipEntry", "name", "Ljava/lang/String;", name).await?;
+        jvm.put_field(&this, "java/util/zip/ZipEntry", "size", "J", size).await?;
 
         Ok(())
     }
@@ -61,10 +54,10 @@ impl ZipEntry {
     }
 
     #[method(public)]
-    async fn set_size(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, size: i64) -> Result<()> {
+    async fn set_size(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, size: i64) -> Result<()> {
         tracing::debug!("java.util.zip.ZipEntry::setSize({this:?}, {size:?})");
 
-        jvm.put_field(&mut this, "java/util/zip/ZipEntry", "size", "J", size).await?;
+        jvm.put_field(&this, "java/util/zip/ZipEntry", "size", "J", size).await?;
 
         Ok(())
     }

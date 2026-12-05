@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, vec::Vec};
+use alloc::{sync::Arc, vec::Vec};
 
 use jvm::{Array, ClassInstance, ClassInstanceRef, Jvm, Result, runtime::JavaLangString};
 use jvm_class_proto::{java_class, java_methods};
@@ -21,7 +21,7 @@ impl RustJarClassLoader {
     async fn init(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         class_paths: ClassInstanceRef<Array<String>>,
         parent: ClassInstanceRef<ClassLoader>,
     ) -> Result<()> {
@@ -36,7 +36,7 @@ impl RustJarClassLoader {
             .await?;
 
         jvm.put_field(
-            &mut this,
+            &this,
             "org/rustjava/lang/RustJarClassLoader",
             "classPaths",
             "[Ljava/lang/String;",
@@ -61,7 +61,7 @@ impl RustJarClassLoader {
         }
 
         let name = JavaLangString::to_rust_string(jvm, &name).await?;
-        let class_paths: Box<dyn ClassInstance> = jvm
+        let class_paths: Arc<dyn ClassInstance> = jvm
             .get_field(&this, "org/rustjava/lang/RustJarClassLoader", "classPaths", "[Ljava/lang/String;")
             .await?;
         let class_paths: Vec<ClassInstanceRef<String>> = jvm.load_array(&class_paths, 0, jvm.array_length(&class_paths).await? as usize).await?;

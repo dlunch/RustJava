@@ -94,8 +94,8 @@ async fn test_file_input_stream_read_buf() -> Result<()> {
     let java_file = jvm.new_class("java/io/File", "(Ljava/lang/String;)V", (file,)).await?;
     let fis = jvm.new_class("java/io/FileInputStream", "(Ljava/io/File;)V", (java_file,)).await?;
 
-    let mut bytes = jvm.instantiate_array("B", 14).await?;
-    jvm.array_raw_buffer_mut(&mut bytes).await?.write(0, &[0xff; 14])?;
+    let bytes = jvm.instantiate_array("B", 14).await?;
+    bytes.as_array_instance().unwrap().write(0, &[0xff; 14])?;
 
     let result: Result<i32> = jvm
         .invoke_virtual(&fis, "java/io/FileInputStream", "read", "([BII)I", (bytes.clone(), 4, 11))
@@ -110,7 +110,7 @@ async fn test_file_input_stream_read_buf() -> Result<()> {
         .await?;
 
     let mut buf = vec![0; 14];
-    jvm.array_raw_buffer(&bytes).await?.read(0, &mut buf)?;
+    bytes.as_array_instance().unwrap().read(0, &mut buf)?;
 
     // Only the bytes actually read are written; the rest of the array is untouched.
     assert_eq!(read, 11);

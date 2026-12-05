@@ -3,7 +3,7 @@ use core::{
     time::Duration,
 };
 
-use alloc::{boxed::Box, format};
+use alloc::{boxed::Box, format, sync::Arc};
 
 use jvm::{ClassInstance, ClassInstanceRef, Jvm, MonitorWaitTimeout, Result, runtime::JavaLangString};
 use jvm_class_proto::{java_class, java_methods};
@@ -55,7 +55,7 @@ impl Object {
         tracing::debug!("java.lang.Object::getClass({this:?})");
 
         // TODO can we get class directly?
-        let this: Box<dyn ClassInstance> = this.into();
+        let this: Arc<dyn ClassInstance> = this.into();
         let class = jvm.resolve_class(&this.class_definition().name()).await?.java_class();
 
         Ok(class.into())
@@ -76,8 +76,8 @@ impl Object {
             return Ok(false);
         }
 
-        let rust_this: Box<dyn ClassInstance> = this.into();
-        let rust_other: Box<dyn ClassInstance> = other.into();
+        let rust_this: Arc<dyn ClassInstance> = this.into();
+        let rust_other: Arc<dyn ClassInstance> = other.into();
 
         rust_this.equals(&*rust_other)
     }
@@ -97,10 +97,10 @@ impl Object {
     async fn to_string(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<String>> {
         tracing::debug!("java.lang.Object::toString({this:?})");
 
-        let class: Box<dyn ClassInstance> = jvm
+        let class: Arc<dyn ClassInstance> = jvm
             .invoke_virtual(&this, "java/lang/Object", "getClass", "()Ljava/lang/Class;", ())
             .await?;
-        let class_name: Box<dyn ClassInstance> = jvm
+        let class_name: Arc<dyn ClassInstance> = jvm
             .invoke_virtual(&class, "java/lang/Class", "getName", "()Ljava/lang/String;", ())
             .await?;
         let class_name_rust = JavaLangString::to_rust_string(jvm, &class_name).await?;

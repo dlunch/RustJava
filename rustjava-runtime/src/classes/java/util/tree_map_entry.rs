@@ -26,19 +26,18 @@ impl TreeMapEntry {
     async fn init(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         key: ClassInstanceRef<Object>,
         value: ClassInstanceRef<Object>,
         parent: ClassInstanceRef<Self>,
     ) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/TreeMap$Entry", "key", "Ljava/lang/Object;", key)
+        jvm.put_field(&this, "java/util/TreeMap$Entry", "key", "Ljava/lang/Object;", key).await?;
+        jvm.put_field(&this, "java/util/TreeMap$Entry", "value", "Ljava/lang/Object;", value)
             .await?;
-        jvm.put_field(&mut this, "java/util/TreeMap$Entry", "value", "Ljava/lang/Object;", value)
+        jvm.put_field(&this, "java/util/TreeMap$Entry", "parent", "Ljava/util/TreeMap$Entry;", parent)
             .await?;
-        jvm.put_field(&mut this, "java/util/TreeMap$Entry", "parent", "Ljava/util/TreeMap$Entry;", parent)
-            .await?;
-        jvm.put_field(&mut this, "java/util/TreeMap$Entry", "color", "Z", true).await
+        jvm.put_field(&this, "java/util/TreeMap$Entry", "color", "Z", true).await
     }
 
     #[method(public)]
@@ -55,11 +54,11 @@ impl TreeMapEntry {
     async fn set_value(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         value: ClassInstanceRef<Object>,
     ) -> Result<ClassInstanceRef<Object>> {
         let old_value = jvm.get_field(&this, "java/util/TreeMap$Entry", "value", "Ljava/lang/Object;").await?;
-        jvm.put_field(&mut this, "java/util/TreeMap$Entry", "value", "Ljava/lang/Object;", value)
+        jvm.put_field(&this, "java/util/TreeMap$Entry", "value", "Ljava/lang/Object;", value)
             .await?;
         Ok(old_value)
     }

@@ -36,9 +36,9 @@ impl ConfigurableFilter {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, allowed: bool) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, allowed: bool) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "ConfigurableLoggingFilter", "allowed", "Z", allowed).await
+        jvm.put_field(&this, "ConfigurableLoggingFilter", "allowed", "Z", allowed).await
     }
 
     async fn is_loggable(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, _: ClassInstanceRef<LogRecord>) -> Result<bool> {
@@ -103,10 +103,10 @@ async fn formatter_substitutes_message_parameters() -> Result<()> {
         )
         .await?
         .into();
-    let mut parameters: ClassInstanceRef<Array<()>> = jvm.instantiate_array("Ljava/lang/Object;", 11).await?.into();
-    jvm.store_array(&mut parameters, 0, [JavaLangString::from_rust_string(&jvm, "world").await?])
+    let parameters: ClassInstanceRef<Array<()>> = jvm.instantiate_array("Ljava/lang/Object;", 11).await?.into();
+    jvm.store_array(&parameters, 0, [JavaLangString::from_rust_string(&jvm, "world").await?])
         .await?;
-    jvm.store_array(&mut parameters, 10, [JavaLangString::from_rust_string(&jvm, "parameter ten").await?])
+    jvm.store_array(&parameters, 10, [JavaLangString::from_rust_string(&jvm, "parameter ten").await?])
         .await?;
     let _: () = jvm
         .invoke_virtual(
@@ -146,7 +146,7 @@ async fn simple_formatter_includes_throwable_stack_trace() -> Result<()> {
         )
         .await?
         .into();
-    let mut thrown: ClassInstanceRef<Throwable> = jvm
+    let thrown: ClassInstanceRef<Throwable> = jvm
         .new_class(
             "java/lang/RuntimeException",
             "(Ljava/lang/String;)V",
@@ -154,14 +154,14 @@ async fn simple_formatter_includes_throwable_stack_trace() -> Result<()> {
         )
         .await?
         .into();
-    let mut stack_trace: ClassInstanceRef<Array<String>> = jvm.instantiate_array("Ljava/lang/String;", 1).await?.into();
+    let stack_trace: ClassInstanceRef<Array<String>> = jvm.instantiate_array("Ljava/lang/String;", 1).await?.into();
     jvm.store_array(
-        &mut stack_trace,
+        &stack_trace,
         0,
         [JavaLangString::from_rust_string(&jvm, "example.Test.run(Test.java:7)").await?],
     )
     .await?;
-    jvm.put_field(&mut thrown, "java/lang/Throwable", "stackTrace", "[Ljava/lang/String;", stack_trace)
+    jvm.put_field(&thrown, "java/lang/Throwable", "stackTrace", "[Ljava/lang/String;", stack_trace)
         .await?;
     let _: () = jvm
         .invoke_virtual(&record, "java/util/logging/LogRecord", "setThrown", "(Ljava/lang/Throwable;)V", (thrown,))

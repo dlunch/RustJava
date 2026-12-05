@@ -75,8 +75,8 @@ impl DataOutputStream {
         tracing::debug!("java.io.DataOutputStream::writeShort({this:?}, {s:?})");
 
         let bytes = (s as i16).to_be_bytes();
-        let mut byte_array = jvm.instantiate_array("B", bytes.len() as _).await?;
-        jvm.store_array(&mut byte_array, 0, cast_vec::<u8, i8>(bytes.to_vec())).await?;
+        let byte_array = jvm.instantiate_array("B", bytes.len() as _).await?;
+        jvm.store_array(&byte_array, 0, cast_vec::<u8, i8>(bytes.to_vec())).await?;
 
         let out: ClassInstanceRef<OutputStream> = jvm.get_field(&this, "java/io/DataOutputStream", "out", "Ljava/io/OutputStream;").await?;
         if out.is_null() {
@@ -99,8 +99,8 @@ impl DataOutputStream {
         tracing::debug!("java.io.DataOutputStream::writeInt({this:?}, {i:?})");
 
         let bytes = i.to_be_bytes();
-        let mut byte_array = jvm.instantiate_array("B", bytes.len() as _).await?;
-        jvm.store_array(&mut byte_array, 0, cast_vec::<u8, i8>(bytes.to_vec())).await?;
+        let byte_array = jvm.instantiate_array("B", bytes.len() as _).await?;
+        jvm.store_array(&byte_array, 0, cast_vec::<u8, i8>(bytes.to_vec())).await?;
 
         let out: ClassInstanceRef<OutputStream> = jvm.get_field(&this, "java/io/DataOutputStream", "out", "Ljava/io/OutputStream;").await?;
         if out.is_null() {
@@ -116,8 +116,8 @@ impl DataOutputStream {
         tracing::debug!("java.io.DataOutputStream::writeLong({this:?}, {l:?})");
 
         let bytes = l.to_be_bytes();
-        let mut byte_array = jvm.instantiate_array("B", bytes.len() as _).await?;
-        jvm.store_array(&mut byte_array, 0, cast_vec::<u8, i8>(bytes.to_vec())).await?;
+        let byte_array = jvm.instantiate_array("B", bytes.len() as _).await?;
+        jvm.store_array(&byte_array, 0, cast_vec::<u8, i8>(bytes.to_vec())).await?;
 
         let out: ClassInstanceRef<OutputStream> = jvm.get_field(&this, "java/io/DataOutputStream", "out", "Ljava/io/OutputStream;").await?;
         if out.is_null() {
@@ -155,8 +155,8 @@ impl DataOutputStream {
         if chars.is_empty() {
             return Ok(());
         }
-        let mut bytes = jvm.instantiate_array("B", chars.len()).await?;
-        jvm.store_array(&mut bytes, 0, chars.into_iter().map(|value| value as i8)).await?;
+        let bytes = jvm.instantiate_array("B", chars.len()).await?;
+        jvm.store_array(&bytes, 0, chars.into_iter().map(|value| value as i8)).await?;
 
         let out: ClassInstanceRef<OutputStream> = jvm.get_field(&this, "java/io/DataOutputStream", "out", "Ljava/io/OutputStream;").await?;
         if out.is_null() {
@@ -184,8 +184,8 @@ impl DataOutputStream {
             data.push(value as i8);
         }
 
-        let mut bytes = jvm.instantiate_array("B", data.len()).await?;
-        jvm.store_array(&mut bytes, 0, data).await?;
+        let bytes = jvm.instantiate_array("B", data.len()).await?;
+        jvm.store_array(&bytes, 0, data).await?;
 
         let out: ClassInstanceRef<OutputStream> = jvm.get_field(&this, "java/io/DataOutputStream", "out", "Ljava/io/OutputStream;").await?;
         if out.is_null() {
@@ -214,8 +214,8 @@ impl DataOutputStream {
             .invoke_virtual(&this, "java/io/DataOutputStream", "writeShort", "(I)V", (data.len() as i32,))
             .await?;
 
-        let mut bytes = jvm.instantiate_array("B", data.len()).await?;
-        jvm.store_array(&mut bytes, 0, data).await?;
+        let bytes = jvm.instantiate_array("B", data.len()).await?;
+        jvm.store_array(&bytes, 0, data).await?;
 
         let out: ClassInstanceRef<OutputStream> = jvm.get_field(&this, "java/io/DataOutputStream", "out", "Ljava/io/OutputStream;").await?;
         if out.is_null() {

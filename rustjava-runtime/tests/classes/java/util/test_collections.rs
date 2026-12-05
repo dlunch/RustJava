@@ -29,11 +29,11 @@ impl CollectionsSortValue {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, key: i32, id: i32, fail: bool) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, key: i32, id: i32, fail: bool) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "CollectionsSortValue", "key", "I", key).await?;
-        jvm.put_field(&mut this, "CollectionsSortValue", "id", "I", id).await?;
-        jvm.put_field(&mut this, "CollectionsSortValue", "fail", "Z", fail).await
+        jvm.put_field(&this, "CollectionsSortValue", "key", "I", key).await?;
+        jvm.put_field(&this, "CollectionsSortValue", "id", "I", id).await?;
+        jvm.put_field(&this, "CollectionsSortValue", "fail", "Z", fail).await
     }
 
     async fn compare_to(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, other: ClassInstanceRef<Object>) -> Result<i32> {
@@ -83,25 +83,25 @@ impl CollectionsComparator {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, reverse: bool, fail: bool) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, reverse: bool, fail: bool) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "CollectionsComparator", "reverse", "Z", reverse).await?;
-        jvm.put_field(&mut this, "CollectionsComparator", "fail", "Z", fail).await?;
-        jvm.put_field(&mut this, "CollectionsComparator", "allowNull", "Z", false).await
+        jvm.put_field(&this, "CollectionsComparator", "reverse", "Z", reverse).await?;
+        jvm.put_field(&this, "CollectionsComparator", "fail", "Z", fail).await?;
+        jvm.put_field(&this, "CollectionsComparator", "allowNull", "Z", false).await
     }
 
     async fn init_with_nulls(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         reverse: bool,
         fail: bool,
         allow_null: bool,
     ) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "CollectionsComparator", "reverse", "Z", reverse).await?;
-        jvm.put_field(&mut this, "CollectionsComparator", "fail", "Z", fail).await?;
-        jvm.put_field(&mut this, "CollectionsComparator", "allowNull", "Z", allow_null).await
+        jvm.put_field(&this, "CollectionsComparator", "reverse", "Z", reverse).await?;
+        jvm.put_field(&this, "CollectionsComparator", "fail", "Z", fail).await?;
+        jvm.put_field(&this, "CollectionsComparator", "allowNull", "Z", allow_null).await
     }
 
     async fn compare(
@@ -172,12 +172,12 @@ impl CollectionsProbeList {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, elements: ClassInstanceRef<Array<Object>>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, elements: ClassInstanceRef<Array<Object>>) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/util/AbstractList", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "CollectionsProbeList", "elements", "[Ljava/lang/Object;", elements)
+        jvm.put_field(&this, "CollectionsProbeList", "elements", "[Ljava/lang/Object;", elements)
             .await?;
-        jvm.put_field(&mut this, "CollectionsProbeList", "listIteratorCalls", "I", 0).await?;
-        jvm.put_field(&mut this, "CollectionsProbeList", "setCalls", "I", 0).await
+        jvm.put_field(&this, "CollectionsProbeList", "listIteratorCalls", "I", 0).await?;
+        jvm.put_field(&this, "CollectionsProbeList", "setCalls", "I", 0).await
     }
 
     async fn size(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<i32> {
@@ -202,11 +202,11 @@ impl CollectionsProbeList {
     async fn set(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         index: i32,
         element: ClassInstanceRef<Object>,
     ) -> Result<ClassInstanceRef<Object>> {
-        let mut elements: ClassInstanceRef<Array<Object>> = jvm.get_field(&this, "CollectionsProbeList", "elements", "[Ljava/lang/Object;").await?;
+        let elements: ClassInstanceRef<Array<Object>> = jvm.get_field(&this, "CollectionsProbeList", "elements", "[Ljava/lang/Object;").await?;
         let length = jvm.array_length(&elements).await? as i32;
         if index < 0 || index >= length {
             return Err(jvm.exception("java/lang/IndexOutOfBoundsException", "index").await);
@@ -217,24 +217,22 @@ impl CollectionsProbeList {
             .into_iter()
             .next()
             .unwrap();
-        jvm.store_array(&mut elements, index as usize, core::iter::once(element)).await?;
+        jvm.store_array(&elements, index as usize, core::iter::once(element)).await?;
         let calls: i32 = jvm.get_field(&this, "CollectionsProbeList", "setCalls", "I").await?;
-        jvm.put_field(&mut this, "CollectionsProbeList", "setCalls", "I", calls + 1).await?;
+        jvm.put_field(&this, "CollectionsProbeList", "setCalls", "I", calls + 1).await?;
         Ok(previous)
     }
 
-    async fn list_iterator(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
+    async fn list_iterator(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
         let calls: i32 = jvm.get_field(&this, "CollectionsProbeList", "listIteratorCalls", "I").await?;
-        jvm.put_field(&mut this, "CollectionsProbeList", "listIteratorCalls", "I", calls + 1)
-            .await?;
+        jvm.put_field(&this, "CollectionsProbeList", "listIteratorCalls", "I", calls + 1).await?;
         jvm.invoke_special(&this, "java/util/AbstractList", "listIterator", "()Ljava/util/ListIterator;", ())
             .await
     }
 
-    async fn list_iterator_at(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, index: i32) -> Result<ClassInstanceRef<Object>> {
+    async fn list_iterator_at(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, index: i32) -> Result<ClassInstanceRef<Object>> {
         let calls: i32 = jvm.get_field(&this, "CollectionsProbeList", "listIteratorCalls", "I").await?;
-        jvm.put_field(&mut this, "CollectionsProbeList", "listIteratorCalls", "I", calls + 1)
-            .await?;
+        jvm.put_field(&this, "CollectionsProbeList", "listIteratorCalls", "I", calls + 1).await?;
         jvm.invoke_special(&this, "java/util/AbstractList", "listIterator", "(I)Ljava/util/ListIterator;", (index,))
             .await
     }
@@ -257,9 +255,9 @@ impl CollectionsInvalidRandom {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, result: i32) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, result: i32) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/util/Random", "<init>", "(J)V", (0i64,)).await?;
-        jvm.put_field(&mut this, "CollectionsInvalidRandom", "result", "I", result).await
+        jvm.put_field(&this, "CollectionsInvalidRandom", "result", "I", result).await
     }
 
     async fn next_int(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, _: i32) -> Result<i32> {
@@ -289,11 +287,11 @@ impl CollectionsExceptionalSet {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, element: ClassInstanceRef<Object>, mode: i32) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, element: ClassInstanceRef<Object>, mode: i32) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/util/AbstractSet", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "CollectionsExceptionalSet", "element", "Ljava/lang/Object;", element)
+        jvm.put_field(&this, "CollectionsExceptionalSet", "element", "Ljava/lang/Object;", element)
             .await?;
-        jvm.put_field(&mut this, "CollectionsExceptionalSet", "mode", "I", mode).await
+        jvm.put_field(&this, "CollectionsExceptionalSet", "mode", "I", mode).await
     }
 
     async fn size(_: &Jvm, _: &mut RuntimeContext, _: ClassInstanceRef<Self>) -> Result<i32> {
@@ -346,9 +344,9 @@ impl CollectionsAsymmetricEquals {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, result: bool) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, result: bool) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "CollectionsAsymmetricEquals", "result", "Z", result).await
+        jvm.put_field(&this, "CollectionsAsymmetricEquals", "result", "Z", result).await
     }
 
     async fn equals(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, _: ClassInstanceRef<Object>) -> Result<bool> {
@@ -377,16 +375,16 @@ impl CollectionsEqualsProbe {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, result: bool, fail: bool) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, result: bool, fail: bool) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "CollectionsEqualsProbe", "result", "Z", result).await?;
-        jvm.put_field(&mut this, "CollectionsEqualsProbe", "fail", "Z", fail).await?;
-        jvm.put_field(&mut this, "CollectionsEqualsProbe", "equalsCalls", "I", 0).await
+        jvm.put_field(&this, "CollectionsEqualsProbe", "result", "Z", result).await?;
+        jvm.put_field(&this, "CollectionsEqualsProbe", "fail", "Z", fail).await?;
+        jvm.put_field(&this, "CollectionsEqualsProbe", "equalsCalls", "I", 0).await
     }
 
-    async fn equals(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, _: ClassInstanceRef<Object>) -> Result<bool> {
+    async fn equals(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, _: ClassInstanceRef<Object>) -> Result<bool> {
         let calls: i32 = jvm.get_field(&this, "CollectionsEqualsProbe", "equalsCalls", "I").await?;
-        jvm.put_field(&mut this, "CollectionsEqualsProbe", "equalsCalls", "I", calls + 1).await?;
+        jvm.put_field(&this, "CollectionsEqualsProbe", "equalsCalls", "I", calls + 1).await?;
         if jvm.get_field::<bool>(&this, "CollectionsEqualsProbe", "fail", "Z").await? {
             return Err(jvm.exception("java/lang/IllegalStateException", "equals failure").await);
         }
@@ -434,36 +432,35 @@ impl CollectionsEntryProbe {
     async fn init(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         key: ClassInstanceRef<Object>,
         value: ClassInstanceRef<Object>,
         throw_key: bool,
         throw_value: bool,
     ) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "CollectionsEntryProbe", "key", "Ljava/lang/Object;", key)
+        jvm.put_field(&this, "CollectionsEntryProbe", "key", "Ljava/lang/Object;", key).await?;
+        jvm.put_field(&this, "CollectionsEntryProbe", "value", "Ljava/lang/Object;", value)
             .await?;
-        jvm.put_field(&mut this, "CollectionsEntryProbe", "value", "Ljava/lang/Object;", value)
-            .await?;
-        jvm.put_field(&mut this, "CollectionsEntryProbe", "throwKey", "Z", throw_key).await?;
-        jvm.put_field(&mut this, "CollectionsEntryProbe", "throwValue", "Z", throw_value).await?;
-        jvm.put_field(&mut this, "CollectionsEntryProbe", "keyCalls", "I", 0).await?;
-        jvm.put_field(&mut this, "CollectionsEntryProbe", "valueCalls", "I", 0).await?;
-        jvm.put_field(&mut this, "CollectionsEntryProbe", "setValueCalls", "I", 0).await
+        jvm.put_field(&this, "CollectionsEntryProbe", "throwKey", "Z", throw_key).await?;
+        jvm.put_field(&this, "CollectionsEntryProbe", "throwValue", "Z", throw_value).await?;
+        jvm.put_field(&this, "CollectionsEntryProbe", "keyCalls", "I", 0).await?;
+        jvm.put_field(&this, "CollectionsEntryProbe", "valueCalls", "I", 0).await?;
+        jvm.put_field(&this, "CollectionsEntryProbe", "setValueCalls", "I", 0).await
     }
 
-    async fn get_key(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
+    async fn get_key(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
         let calls: i32 = jvm.get_field(&this, "CollectionsEntryProbe", "keyCalls", "I").await?;
-        jvm.put_field(&mut this, "CollectionsEntryProbe", "keyCalls", "I", calls + 1).await?;
+        jvm.put_field(&this, "CollectionsEntryProbe", "keyCalls", "I", calls + 1).await?;
         if jvm.get_field::<bool>(&this, "CollectionsEntryProbe", "throwKey", "Z").await? {
             return Err(jvm.exception("java/lang/IllegalStateException", "getKey failure").await);
         }
         jvm.get_field(&this, "CollectionsEntryProbe", "key", "Ljava/lang/Object;").await
     }
 
-    async fn get_value(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
+    async fn get_value(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
         let calls: i32 = jvm.get_field(&this, "CollectionsEntryProbe", "valueCalls", "I").await?;
-        jvm.put_field(&mut this, "CollectionsEntryProbe", "valueCalls", "I", calls + 1).await?;
+        jvm.put_field(&this, "CollectionsEntryProbe", "valueCalls", "I", calls + 1).await?;
         if jvm.get_field::<bool>(&this, "CollectionsEntryProbe", "throwValue", "Z").await? {
             return Err(jvm.exception("java/lang/IllegalStateException", "getValue failure").await);
         }
@@ -473,13 +470,13 @@ impl CollectionsEntryProbe {
     async fn set_value(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         value: ClassInstanceRef<Object>,
     ) -> Result<ClassInstanceRef<Object>> {
         let calls: i32 = jvm.get_field(&this, "CollectionsEntryProbe", "setValueCalls", "I").await?;
-        jvm.put_field(&mut this, "CollectionsEntryProbe", "setValueCalls", "I", calls + 1).await?;
+        jvm.put_field(&this, "CollectionsEntryProbe", "setValueCalls", "I", calls + 1).await?;
         let previous: ClassInstanceRef<Object> = jvm.get_field(&this, "CollectionsEntryProbe", "value", "Ljava/lang/Object;").await?;
-        jvm.put_field(&mut this, "CollectionsEntryProbe", "value", "Ljava/lang/Object;", value)
+        jvm.put_field(&this, "CollectionsEntryProbe", "value", "Ljava/lang/Object;", value)
             .await?;
         Ok(previous)
     }
@@ -654,14 +651,14 @@ async fn test_coll_01_exact_descriptors_access_and_singletons() -> Result<()> {
 #[tokio::test]
 async fn test_coll_02_stable_sort_and_comparator_failure_is_atomic() -> Result<()> {
     let jvm = collections_test_jvm().await?;
-    let mut elements: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 4).await?.into();
+    let elements: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 4).await?.into();
     let original: [ClassInstanceRef<Object>; 4] = [
         jvm.new_class("CollectionsSortValue", "(IIZ)V", (2, 0, false)).await?.into(),
         jvm.new_class("CollectionsSortValue", "(IIZ)V", (1, 1, false)).await?.into(),
         jvm.new_class("CollectionsSortValue", "(IIZ)V", (2, 2, false)).await?.into(),
         jvm.new_class("CollectionsSortValue", "(IIZ)V", (1, 3, false)).await?.into(),
     ];
-    jvm.store_array(&mut elements, 0, original.clone()).await?;
+    jvm.store_array(&elements, 0, original.clone()).await?;
     let list: ClassInstanceRef<Object> = jvm.new_class("CollectionsProbeList", "([Ljava/lang/Object;)V", (elements,)).await?.into();
 
     jvm.invoke_static::<_, ()>("java/util/Collections", "sort", "(Ljava/util/List;)V", (list.clone(),))
@@ -698,13 +695,13 @@ async fn test_coll_02_stable_sort_and_comparator_failure_is_atomic() -> Result<(
     }
     assert_eq!(reverse_keys_and_ids, vec![(2, 0), (2, 2), (1, 1), (1, 3)]);
 
-    let mut failing_elements: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 3).await?.into();
+    let failing_elements: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 3).await?.into();
     let failing_original: [ClassInstanceRef<Object>; 3] = [
         jvm.new_class("CollectionsSortValue", "(IIZ)V", (3, 10, false)).await?.into(),
         jvm.new_class("CollectionsSortValue", "(IIZ)V", (2, 11, false)).await?.into(),
         jvm.new_class("CollectionsSortValue", "(IIZ)V", (1, 12, false)).await?.into(),
     ];
-    jvm.store_array(&mut failing_elements, 0, failing_original.clone()).await?;
+    jvm.store_array(&failing_elements, 0, failing_original.clone()).await?;
     let failing_list: ClassInstanceRef<Object> = jvm
         .new_class("CollectionsProbeList", "([Ljava/lang/Object;)V", (failing_elements,))
         .await?
@@ -813,12 +810,12 @@ async fn test_coll_03_binary_search_insertion_duplicates_and_comparator() -> Res
 #[tokio::test]
 async fn test_coll_04_reverse_fill_copy_use_list_iterator_and_validate_destination() -> Result<()> {
     let jvm = collections_test_jvm().await?;
-    let mut elements: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 4).await?.into();
+    let elements: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 4).await?.into();
     let mut values: Vec<ClassInstanceRef<Object>> = vec![];
     for value in [1, 2, 3, 4] {
         values.push(jvm.new_class("java/lang/Integer", "(I)V", (value,)).await?.into());
     }
-    jvm.store_array(&mut elements, 0, values).await?;
+    jvm.store_array(&elements, 0, values).await?;
     let list: ClassInstanceRef<Object> = jvm.new_class("CollectionsProbeList", "([Ljava/lang/Object;)V", (elements,)).await?.into();
 
     jvm.invoke_static::<_, ()>("java/util/Collections", "reverse", "(Ljava/util/List;)V", (list.clone(),))
@@ -2248,9 +2245,9 @@ async fn test_coll_08_unmodifiable_collection_is_live_identity_based_and_always_
         .await?
     );
 
-    let mut destination: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 3).await?.into();
+    let destination: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 3).await?.into();
     let sentinel: ClassInstanceRef<Object> = jvm.new_class("java/lang/Integer", "(I)V", (99,)).await?.into();
-    jvm.store_array(&mut destination, 2, core::iter::once(sentinel)).await?;
+    jvm.store_array(&destination, 2, core::iter::once(sentinel)).await?;
     let destination_identity = destination.identity();
     let result: ClassInstanceRef<Array<Object>> = jvm
         .invoke_virtual(
@@ -3122,8 +3119,8 @@ async fn test_coll_08_unmodifiable_entry_set_wraps_iterator_and_all_array_result
     };
     assert!(jvm.is_instance(exception.as_ref(), "java/lang/UnsupportedOperationException"));
 
-    let mut typed_destination: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/util/Map$Entry;", 2).await?.into();
-    jvm.store_array(&mut typed_destination, 1, core::iter::once(raw_entry.clone())).await?;
+    let typed_destination: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/util/Map$Entry;", 2).await?.into();
+    jvm.store_array(&typed_destination, 1, core::iter::once(raw_entry.clone())).await?;
     let destination_identity = typed_destination.identity();
     let typed: ClassInstanceRef<Array<Object>> = jvm
         .invoke_virtual(
@@ -3693,8 +3690,8 @@ async fn test_coll_08_unmodifiable_entry_arrays_preserve_runtime_type_and_partia
         assert!(jvm.is_instance(exception.as_ref(), "java/lang/UnsupportedOperationException"));
     }
 
-    let mut oversized: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/util/Map$Entry;", 4).await?.into();
-    jvm.store_array(&mut oversized, 2, [raw_values[0].clone(), raw_values[1].clone()]).await?;
+    let oversized: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/util/Map$Entry;", 4).await?.into();
+    jvm.store_array(&oversized, 2, [raw_values[0].clone(), raw_values[1].clone()]).await?;
     let oversized_identity = oversized.identity();
     let reused: ClassInstanceRef<Array<Object>> = jvm
         .invoke_virtual(
@@ -3739,8 +3736,8 @@ async fn test_coll_08_unmodifiable_entry_arrays_preserve_runtime_type_and_partia
         );
     }
 
-    let mut concrete: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/util/HashMap$Entry;", 2).await?.into();
-    jvm.store_array(&mut concrete, 0, [raw_values[0].clone(), raw_values[1].clone()]).await?;
+    let concrete: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/util/HashMap$Entry;", 2).await?.into();
+    jvm.store_array(&concrete, 0, [raw_values[0].clone(), raw_values[1].clone()]).await?;
     let result: Result<ClassInstanceRef<Array<Object>>> = jvm
         .invoke_virtual(
             &entries,
@@ -3759,8 +3756,8 @@ async fn test_coll_08_unmodifiable_entry_arrays_preserve_runtime_type_and_partia
     assert_eq!(concrete_values[1].identity(), raw_values[1].identity());
 
     let sentinel_row: ClassInstanceRef<Object> = jvm.instantiate_array("Ljava/util/Map$Entry;", 1).await?.into();
-    let mut matrix: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("[Ljava/util/Map$Entry;", 3).await?.into();
-    jvm.store_array(&mut matrix, 0, [sentinel_row.clone(), sentinel_row.clone(), sentinel_row.clone()])
+    let matrix: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("[Ljava/util/Map$Entry;", 3).await?.into();
+    jvm.store_array(&matrix, 0, [sentinel_row.clone(), sentinel_row.clone(), sentinel_row.clone()])
         .await?;
     let result: Result<ClassInstanceRef<Array<Object>>> = jvm
         .invoke_virtual(
@@ -4295,7 +4292,7 @@ async fn test_coll_08_unmodifiable_sorted_ranges_preserve_custom_comparator_boun
         .await?
     );
 
-    jvm.put_field(&mut comparator.clone(), "CollectionsComparator", "fail", "Z", true).await?;
+    jvm.put_field(&comparator.clone(), "CollectionsComparator", "fail", "Z", true).await?;
     let result: Result<ClassInstanceRef<Object>> = jvm
         .invoke_virtual(
             &map_range,
@@ -4322,8 +4319,7 @@ async fn test_coll_08_unmodifiable_sorted_ranges_preserve_custom_comparator_boun
         panic!("unmodifiable map mutation must throw before comparator range validation");
     };
     assert!(jvm.is_instance(exception.as_ref(), "java/lang/UnsupportedOperationException"));
-    jvm.put_field(&mut comparator.clone(), "CollectionsComparator", "fail", "Z", false)
-        .await?;
+    jvm.put_field(&comparator.clone(), "CollectionsComparator", "fail", "Z", false).await?;
 
     let set: ClassInstanceRef<Object> = jvm
         .new_class("java/util/TreeSet", "(Ljava/util/Comparator;)V", (comparator.clone(),))
@@ -4490,7 +4486,7 @@ async fn test_coll_08_unmodifiable_sorted_ranges_preserve_custom_comparator_boun
         .await?
     );
 
-    jvm.put_field(&mut comparator.clone(), "CollectionsComparator", "fail", "Z", true).await?;
+    jvm.put_field(&comparator.clone(), "CollectionsComparator", "fail", "Z", true).await?;
     let result: Result<ClassInstanceRef<Object>> = jvm
         .invoke_virtual(
             &set_range,

@@ -3,6 +3,7 @@ use alloc::{
     boxed::Box,
     format,
     string::{String, ToString},
+    sync::Arc,
     vec,
     vec::Vec,
 };
@@ -14,7 +15,7 @@ use crate::{Jvm, Result, class_definition::ClassDefinition, class_instance::Clas
 #[async_trait::async_trait]
 pub trait ArrayClassDefinition: ClassDefinition {
     fn element_type_name(&self) -> Cow<'_, str>;
-    async fn instantiate_array(&self, jvm: &Jvm, length: usize) -> Result<Box<dyn ClassInstance>>;
+    async fn instantiate_array(&self, jvm: &Jvm, length: usize) -> Result<Arc<dyn ClassInstance>>;
 }
 
 clone_trait_object!(ArrayClassDefinition);
@@ -37,7 +38,7 @@ impl<T: ArrayClassDefinition> ClassDefinition for T {
         ClassAccessFlags::PUBLIC | ClassAccessFlags::FINAL
     }
 
-    async fn instantiate(&self, _: &Jvm) -> Result<Box<dyn ClassInstance>> {
+    async fn instantiate(&self, _: &Jvm) -> Result<Arc<dyn ClassInstance>> {
         panic!("Cannot instantiate array class")
     }
 

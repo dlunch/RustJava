@@ -45,7 +45,7 @@ impl LogRecord {
     async fn init(
         jvm: &Jvm,
         context: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         level: ClassInstanceRef<Level>,
         message: ClassInstanceRef<String>,
     ) -> Result<()> {
@@ -62,15 +62,15 @@ impl LogRecord {
         let current_thread = jvm.current_java_thread();
         let thread_id: i64 = jvm.get_field(&current_thread, "java/lang/Thread", "id", "J").await?;
 
-        jvm.put_field(&mut this, "java/util/logging/LogRecord", "level", "Ljava/util/logging/Level;", level)
+        jvm.put_field(&this, "java/util/logging/LogRecord", "level", "Ljava/util/logging/Level;", level)
             .await?;
-        jvm.put_field(&mut this, "java/util/logging/LogRecord", "message", "Ljava/lang/String;", message)
+        jvm.put_field(&this, "java/util/logging/LogRecord", "message", "Ljava/lang/String;", message)
             .await?;
-        jvm.put_field(&mut this, "java/util/logging/LogRecord", "sequenceNumber", "J", sequence_number)
+        jvm.put_field(&this, "java/util/logging/LogRecord", "sequenceNumber", "J", sequence_number)
             .await?;
-        jvm.put_field(&mut this, "java/util/logging/LogRecord", "millis", "J", context.now() as i64)
+        jvm.put_field(&this, "java/util/logging/LogRecord", "millis", "J", context.now() as i64)
             .await?;
-        jvm.put_field(&mut this, "java/util/logging/LogRecord", "threadID", "I", thread_id as i32)
+        jvm.put_field(&this, "java/util/logging/LogRecord", "threadID", "I", thread_id as i32)
             .await
     }
 
@@ -89,8 +89,8 @@ impl LogRecord {
     }
 
     #[method(public)]
-    async fn set_logger_name(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, name: ClassInstanceRef<String>) -> Result<()> {
-        jvm.put_field(&mut this, "java/util/logging/LogRecord", "loggerName", "Ljava/lang/String;", name)
+    async fn set_logger_name(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, name: ClassInstanceRef<String>) -> Result<()> {
+        jvm.put_field(&this, "java/util/logging/LogRecord", "loggerName", "Ljava/lang/String;", name)
             .await
     }
 
@@ -101,14 +101,9 @@ impl LogRecord {
     }
 
     #[method(descriptor = "(Ljava/util/ResourceBundle;)V", public)]
-    async fn set_resource_bundle(
-        jvm: &Jvm,
-        _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
-        bundle: ClassInstanceRef<Object>,
-    ) -> Result<()> {
+    async fn set_resource_bundle(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, bundle: ClassInstanceRef<Object>) -> Result<()> {
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/logging/LogRecord",
             "resourceBundle",
             "Ljava/util/ResourceBundle;",
@@ -124,13 +119,8 @@ impl LogRecord {
     }
 
     #[method(public)]
-    async fn set_resource_bundle_name(
-        jvm: &Jvm,
-        _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
-        name: ClassInstanceRef<String>,
-    ) -> Result<()> {
-        jvm.put_field(&mut this, "java/util/logging/LogRecord", "resourceBundleName", "Ljava/lang/String;", name)
+    async fn set_resource_bundle_name(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, name: ClassInstanceRef<String>) -> Result<()> {
+        jvm.put_field(&this, "java/util/logging/LogRecord", "resourceBundleName", "Ljava/lang/String;", name)
             .await
     }
 
@@ -141,12 +131,12 @@ impl LogRecord {
     }
 
     #[method(public)]
-    async fn set_level(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, level: ClassInstanceRef<Level>) -> Result<()> {
+    async fn set_level(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, level: ClassInstanceRef<Level>) -> Result<()> {
         if level.is_null() {
             return Err(jvm.exception("java/lang/NullPointerException", "level").await);
         }
 
-        jvm.put_field(&mut this, "java/util/logging/LogRecord", "level", "Ljava/util/logging/Level;", level)
+        jvm.put_field(&this, "java/util/logging/LogRecord", "level", "Ljava/util/logging/Level;", level)
             .await
     }
 
@@ -156,8 +146,8 @@ impl LogRecord {
     }
 
     #[method(public)]
-    async fn set_sequence_number(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, sequence_number: i64) -> Result<()> {
-        jvm.put_field(&mut this, "java/util/logging/LogRecord", "sequenceNumber", "J", sequence_number)
+    async fn set_sequence_number(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, sequence_number: i64) -> Result<()> {
+        jvm.put_field(&this, "java/util/logging/LogRecord", "sequenceNumber", "J", sequence_number)
             .await
     }
 
@@ -171,11 +161,11 @@ impl LogRecord {
     async fn set_source_class_name(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         source_class_name: ClassInstanceRef<String>,
     ) -> Result<()> {
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/logging/LogRecord",
             "sourceClassName",
             "Ljava/lang/String;",
@@ -194,11 +184,11 @@ impl LogRecord {
     async fn set_source_method_name(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         source_method_name: ClassInstanceRef<String>,
     ) -> Result<()> {
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/logging/LogRecord",
             "sourceMethodName",
             "Ljava/lang/String;",
@@ -213,8 +203,8 @@ impl LogRecord {
     }
 
     #[method(public)]
-    async fn set_message(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, message: ClassInstanceRef<String>) -> Result<()> {
-        jvm.put_field(&mut this, "java/util/logging/LogRecord", "message", "Ljava/lang/String;", message)
+    async fn set_message(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, message: ClassInstanceRef<String>) -> Result<()> {
+        jvm.put_field(&this, "java/util/logging/LogRecord", "message", "Ljava/lang/String;", message)
             .await
     }
 
@@ -224,8 +214,8 @@ impl LogRecord {
     }
 
     #[method(name = "setThreadID", public)]
-    async fn set_thread_id(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, thread_id: i32) -> Result<()> {
-        jvm.put_field(&mut this, "java/util/logging/LogRecord", "threadID", "I", thread_id).await
+    async fn set_thread_id(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, thread_id: i32) -> Result<()> {
+        jvm.put_field(&this, "java/util/logging/LogRecord", "threadID", "I", thread_id).await
     }
 
     #[method(public)]
@@ -234,8 +224,8 @@ impl LogRecord {
     }
 
     #[method(public)]
-    async fn set_millis(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, millis: i64) -> Result<()> {
-        jvm.put_field(&mut this, "java/util/logging/LogRecord", "millis", "J", millis).await
+    async fn set_millis(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, millis: i64) -> Result<()> {
+        jvm.put_field(&this, "java/util/logging/LogRecord", "millis", "J", millis).await
     }
 
     #[method(public)]
@@ -245,8 +235,8 @@ impl LogRecord {
     }
 
     #[method(public)]
-    async fn set_thrown(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, thrown: ClassInstanceRef<Throwable>) -> Result<()> {
-        jvm.put_field(&mut this, "java/util/logging/LogRecord", "thrown", "Ljava/lang/Throwable;", thrown)
+    async fn set_thrown(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, thrown: ClassInstanceRef<Throwable>) -> Result<()> {
+        jvm.put_field(&this, "java/util/logging/LogRecord", "thrown", "Ljava/lang/Throwable;", thrown)
             .await
     }
 
@@ -260,10 +250,10 @@ impl LogRecord {
     async fn set_parameters(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         parameters: ClassInstanceRef<Array<Object>>,
     ) -> Result<()> {
-        jvm.put_field(&mut this, "java/util/logging/LogRecord", "parameters", "[Ljava/lang/Object;", parameters)
+        jvm.put_field(&this, "java/util/logging/LogRecord", "parameters", "[Ljava/lang/Object;", parameters)
             .await
     }
 }

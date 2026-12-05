@@ -1,4 +1,4 @@
-use alloc::vec;
+use alloc::{sync::Arc, vec};
 
 use jvm::{ClassInstance, ClassInstanceRef, Result, runtime::JavaLangString};
 use rustjava_runtime::classes::java::util::jar::JarFile;
@@ -14,11 +14,11 @@ async fn test_jar_entry() -> Result<()> {
     let url_spec = JavaLangString::from_rust_string(&jvm, "jar:file:test.jar!/test.txt").await?;
     let url = jvm.new_class("java/net/URL", "(Ljava/lang/String;)V", (url_spec,)).await?;
 
-    let connection: Box<dyn ClassInstance> = jvm
+    let connection: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&url, &url.class_definition().name(), "openConnection", "()Ljava/net/URLConnection;", ())
         .await?;
 
-    let stream: Box<dyn ClassInstance> = jvm
+    let stream: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &connection,
             &connection.class_definition().name(),
@@ -34,7 +34,7 @@ async fn test_jar_entry() -> Result<()> {
         .await?;
 
     let mut data = vec![0; len as usize];
-    jvm.array_raw_buffer(&buf).await?.read(0, &mut data).unwrap();
+    buf.as_array_instance().unwrap().read(0, &mut data).unwrap();
 
     assert_eq!(data, b"test content\n");
 
@@ -50,11 +50,11 @@ async fn test_jar_file() -> Result<()> {
     let url_spec = JavaLangString::from_rust_string(&jvm, "jar:file:test.jar!/").await?;
     let url = jvm.new_class("java/net/URL", "(Ljava/lang/String;)V", (url_spec,)).await?;
 
-    let connection: Box<dyn ClassInstance> = jvm
+    let connection: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&url, &url.class_definition().name(), "openConnection", "()Ljava/net/URLConnection;", ())
         .await?;
 
-    let attributes: Box<dyn ClassInstance> = jvm
+    let attributes: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &connection,
             &connection.class_definition().name(),
@@ -65,7 +65,7 @@ async fn test_jar_file() -> Result<()> {
         .await?;
 
     let key = JavaLangString::from_rust_string(&jvm, "Main-Class").await?;
-    let value: Box<dyn ClassInstance> = jvm
+    let value: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &attributes,
             &attributes.class_definition().name(),
@@ -89,11 +89,11 @@ async fn test_jar_cache() -> Result<()> {
     let url_spec = JavaLangString::from_rust_string(&jvm, "jar:file:test.jar!/").await?;
     let url = jvm.new_class("java/net/URL", "(Ljava/lang/String;)V", (url_spec,)).await?;
 
-    let connection: Box<dyn ClassInstance> = jvm
+    let connection: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&url, &url.class_definition().name(), "openConnection", "()Ljava/net/URLConnection;", ())
         .await?;
 
-    let jar_file: Box<dyn ClassInstance> = jvm
+    let jar_file: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &connection,
             &connection.class_definition().name(),

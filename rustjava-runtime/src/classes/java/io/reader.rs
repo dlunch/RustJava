@@ -24,7 +24,7 @@ impl Reader {
     }
 
     #[method(constructor, protected)]
-    async fn init_with_lock(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, lock: ClassInstanceRef<Object>) -> Result<()> {
+    async fn init_with_lock(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, lock: ClassInstanceRef<Object>) -> Result<()> {
         tracing::debug!("java.io.Reader::<init>({this:?}, {lock:?})");
 
         if lock.is_null() {
@@ -32,7 +32,7 @@ impl Reader {
         }
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/io/Reader", "lock", "Ljava/lang/Object;", lock).await?;
+        jvm.put_field(&this, "java/io/Reader", "lock", "Ljava/lang/Object;", lock).await?;
 
         Ok(())
     }

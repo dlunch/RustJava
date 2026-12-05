@@ -98,7 +98,7 @@ impl String {
     async fn init_with_partial_char_array(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         value: ClassInstanceRef<Array<u16>>,
         offset: i32,
         count: i32,
@@ -120,13 +120,13 @@ impl String {
                 .await);
         }
 
-        let mut array = jvm.instantiate_array("C", count as _).await?;
+        let array = jvm.instantiate_array("C", count as _).await?;
         let data: Vec<JavaChar> = jvm.load_array(&value, offset as _, count as _).await?;
-        jvm.store_array(&mut array, 0, data).await?;
+        jvm.store_array(&array, 0, data).await?;
 
-        jvm.put_field(&mut this, "java/lang/String", "value", "[C", array).await?;
-        jvm.put_field(&mut this, "java/lang/String", "offset", "I", 0).await?;
-        jvm.put_field(&mut this, "java/lang/String", "count", "I", count).await?;
+        jvm.put_field(&this, "java/lang/String", "value", "[C", array).await?;
+        jvm.put_field(&this, "java/lang/String", "offset", "I", 0).await?;
+        jvm.put_field(&this, "java/lang/String", "count", "I", count).await?;
 
         Ok(())
     }
@@ -136,7 +136,7 @@ impl String {
     async fn init_with_shared_char_array(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         offset: i32,
         count: i32,
         value: ClassInstanceRef<Array<JavaChar>>,
@@ -159,9 +159,9 @@ impl String {
                 .await);
         }
 
-        jvm.put_field(&mut this, "java/lang/String", "value", "[C", value).await?;
-        jvm.put_field(&mut this, "java/lang/String", "offset", "I", offset).await?;
-        jvm.put_field(&mut this, "java/lang/String", "count", "I", count).await?;
+        jvm.put_field(&this, "java/lang/String", "value", "[C", value).await?;
+        jvm.put_field(&this, "java/lang/String", "offset", "I", offset).await?;
+        jvm.put_field(&this, "java/lang/String", "count", "I", count).await?;
 
         Ok(())
     }
@@ -189,8 +189,8 @@ impl String {
         let utf16 = string.encode_utf16().collect::<Vec<_>>();
 
         let length = utf16.len();
-        let mut array = jvm.instantiate_array("C", length).await?;
-        jvm.store_array(&mut array, 0, utf16).await?;
+        let array = jvm.instantiate_array("C", length).await?;
+        jvm.store_array(&array, 0, utf16).await?;
 
         let _: () = jvm
             .invoke_special(&this, "java/lang/String", "<init>", "(II[C)V", (0, length as i32, array))
@@ -215,8 +215,8 @@ impl String {
             original_value
         } else {
             let chars: Vec<JavaChar> = jvm.load_array(&original_value, offset, count).await?;
-            let mut array = jvm.instantiate_array("C", count).await?;
-            jvm.store_array(&mut array, 0, chars).await?;
+            let array = jvm.instantiate_array("C", count).await?;
+            jvm.store_array(&array, 0, chars).await?;
 
             array.into()
         };
@@ -404,8 +404,8 @@ impl String {
         let charset = System::get_charset(jvm).await?;
         let bytes = cast_vec(Self::encode_str(&charset, &string).unwrap_or_else(|| string.as_bytes().to_vec()));
 
-        let mut byte_array = jvm.instantiate_array("B", bytes.len()).await?;
-        jvm.array_raw_buffer_mut(&mut byte_array).await?.write(0, &bytes)?;
+        let byte_array = jvm.instantiate_array("B", bytes.len()).await?;
+        byte_array.as_array_instance().unwrap().write(0, &bytes)?;
 
         Ok(byte_array.into())
     }
@@ -417,7 +417,7 @@ impl String {
         this: ClassInstanceRef<Self>,
         src_begin: i32,
         src_end: i32,
-        mut dst: ClassInstanceRef<Array<JavaChar>>,
+        dst: ClassInstanceRef<Array<JavaChar>>,
         dst_begin: i32,
     ) -> Result<()> {
         tracing::debug!("java.lang.String::getChars({this:?}, {src_begin}, {src_end}, {dst:?}, {dst_begin})");
@@ -438,7 +438,7 @@ impl String {
         let chars: Vec<JavaChar> = jvm
             .load_array(&value, offset + src_begin as usize, (src_end - src_begin) as usize)
             .await?;
-        jvm.store_array(&mut dst, dst_begin as _, chars).await?;
+        jvm.store_array(&dst, dst_begin as _, chars).await?;
 
         Ok(())
     }
@@ -450,8 +450,8 @@ impl String {
         let (value, offset, count) = Self::value_range(jvm, &this).await?;
         let chars: Vec<JavaChar> = jvm.load_array(&value, offset, count).await?;
 
-        let mut array = jvm.instantiate_array("C", count).await?;
-        jvm.store_array(&mut array, 0, chars).await?;
+        let array = jvm.instantiate_array("C", count).await?;
+        jvm.store_array(&array, 0, chars).await?;
 
         Ok(array.into())
     }
@@ -544,8 +544,8 @@ impl String {
         tracing::debug!("java.lang.String::valueOf({value})");
 
         // build through [C so an unpaired surrogate is preserved
-        let mut chars = jvm.instantiate_array("C", 1).await?;
-        jvm.store_array(&mut chars, 0, [value]).await?;
+        let chars = jvm.instantiate_array("C", 1).await?;
+        jvm.store_array(&chars, 0, [value]).await?;
 
         Ok(jvm.new_class("java/lang/String", "(II[C)V", (0, 1, chars)).await?.into())
     }
@@ -726,15 +726,15 @@ impl String {
     }
 
     #[method(constructor, public)]
-    async fn init_empty(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn init_empty(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.lang.String::<init>({this:?})");
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
 
         let array = jvm.instantiate_array("C", 0).await?;
-        jvm.put_field(&mut this, "java/lang/String", "value", "[C", array).await?;
-        jvm.put_field(&mut this, "java/lang/String", "offset", "I", 0).await?;
-        jvm.put_field(&mut this, "java/lang/String", "count", "I", 0).await?;
+        jvm.put_field(&this, "java/lang/String", "value", "[C", array).await?;
+        jvm.put_field(&this, "java/lang/String", "offset", "I", 0).await?;
+        jvm.put_field(&this, "java/lang/String", "count", "I", 0).await?;
 
         Ok(())
     }
@@ -798,8 +798,8 @@ impl String {
         let utf16 = string.encode_utf16().collect::<Vec<_>>();
 
         let length = utf16.len();
-        let mut array = jvm.instantiate_array("C", length).await?;
-        jvm.store_array(&mut array, 0, utf16).await?;
+        let array = jvm.instantiate_array("C", length).await?;
+        jvm.store_array(&array, 0, utf16).await?;
 
         let _: () = jvm
             .invoke_special(&this, "java/lang/String", "<init>", "(II[C)V", (0, length as i32, array))
@@ -843,8 +843,8 @@ impl String {
         };
         let bytes = cast_vec(bytes);
 
-        let mut byte_array = jvm.instantiate_array("B", bytes.len()).await?;
-        jvm.array_raw_buffer_mut(&mut byte_array).await?.write(0, &bytes)?;
+        let byte_array = jvm.instantiate_array("B", bytes.len()).await?;
+        byte_array.as_array_instance().unwrap().write(0, &bytes)?;
 
         Ok(byte_array.into())
     }
@@ -891,8 +891,8 @@ impl String {
         let replaced: Vec<JavaChar> = chars.into_iter().map(|c| if c == old_char { new_char } else { c }).collect();
 
         let length = replaced.len();
-        let mut array = jvm.instantiate_array("C", length).await?;
-        jvm.store_array(&mut array, 0, replaced).await?;
+        let array = jvm.instantiate_array("C", length).await?;
+        jvm.store_array(&array, 0, replaced).await?;
 
         let new_string = jvm.new_class("java/lang/String", "(II[C)V", (0, length as i32, array)).await?;
 

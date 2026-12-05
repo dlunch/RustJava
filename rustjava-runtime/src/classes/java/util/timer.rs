@@ -16,7 +16,7 @@ pub struct Timer {
 #[java_methods]
 impl Timer {
     #[method(constructor, public)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.util.Timer::<init>({this:?})");
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
@@ -24,14 +24,8 @@ impl Timer {
         let timer_thread = jvm
             .new_class("java/util/Timer$TimerThread", "(Ljava/util/Timer$TaskQueue;)V", (queue,))
             .await?;
-        jvm.put_field(
-            &mut this,
-            "java/util/Timer",
-            "thread",
-            "Ljava/util/Timer$TimerThread;",
-            timer_thread.clone(),
-        )
-        .await?;
+        jvm.put_field(&this, "java/util/Timer", "thread", "Ljava/util/Timer$TimerThread;", timer_thread.clone())
+            .await?;
         let _: () = jvm
             .invoke_virtual(&timer_thread, "java/util/Timer$TimerThread", "start", "()V", ())
             .await?;
@@ -198,7 +192,7 @@ impl Timer {
         Self::sched(jvm, this, task, time, period).await
     }
 
-    async fn sched(jvm: &Jvm, this: ClassInstanceRef<Self>, mut task: ClassInstanceRef<TimerTask>, time: i64, period: i64) -> Result<()> {
+    async fn sched(jvm: &Jvm, this: ClassInstanceRef<Self>, task: ClassInstanceRef<TimerTask>, time: i64, period: i64) -> Result<()> {
         let period = if !(-(i64::MAX >> 1)..=(i64::MAX >> 1)).contains(&period) {
             period >> 1
         } else {
@@ -219,7 +213,7 @@ impl Timer {
         }
 
         let thread: ClassInstanceRef<TimerThread> = jvm.get_field(&this, "java/util/Timer", "thread", "Ljava/util/Timer$TimerThread;").await?;
-        let mut queue: ClassInstanceRef<TimerTaskQueue> = jvm
+        let queue: ClassInstanceRef<TimerTaskQueue> = jvm
             .get_field(&thread, "java/util/Timer$TimerThread", "queue", "Ljava/util/Timer$TaskQueue;")
             .await?;
         let lock: ClassInstanceRef<crate::classes::java::lang::Object> =
@@ -241,11 +235,10 @@ impl Timer {
                         .exception("java/lang/IllegalStateException", "task already scheduled or cancelled")
                         .await);
                 }
-                jvm.put_field(&mut task, "java/util/TimerTask", "nextExecutionTime", "J", time).await?;
-                jvm.put_field(&mut task, "java/util/TimerTask", "period", "J", period).await?;
-                jvm.put_field(&mut task, "java/util/TimerTask", "state", "I", TimerTask::SCHEDULED)
-                    .await?;
-                TimerTaskQueue::add(jvm, &mut queue, task.clone()).await
+                jvm.put_field(&task, "java/util/TimerTask", "nextExecutionTime", "J", time).await?;
+                jvm.put_field(&task, "java/util/TimerTask", "period", "J", period).await?;
+                jvm.put_field(&task, "java/util/TimerTask", "state", "I", TimerTask::SCHEDULED).await?;
+                TimerTaskQueue::add(jvm, &queue, task.clone()).await
             }
             .await;
             let task_exit_result = jvm.monitor_exit(&lock).await;
@@ -279,15 +272,15 @@ impl Timer {
     async fn cancel(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.util.Timer::cancel({this:?})");
 
-        let mut thread: ClassInstanceRef<TimerThread> = jvm.get_field(&this, "java/util/Timer", "thread", "Ljava/util/Timer$TimerThread;").await?;
-        let mut queue: ClassInstanceRef<TimerTaskQueue> = jvm
+        let thread: ClassInstanceRef<TimerThread> = jvm.get_field(&this, "java/util/Timer", "thread", "Ljava/util/Timer$TimerThread;").await?;
+        let queue: ClassInstanceRef<TimerTaskQueue> = jvm
             .get_field(&thread, "java/util/Timer$TimerThread", "queue", "Ljava/util/Timer$TaskQueue;")
             .await?;
         jvm.monitor_enter(&queue).await?;
         let cancel_result = async {
-            jvm.put_field(&mut thread, "java/util/Timer$TimerThread", "newTasksMayBeScheduled", "Z", false)
+            jvm.put_field(&thread, "java/util/Timer$TimerThread", "newTasksMayBeScheduled", "Z", false)
                 .await?;
-            TimerTaskQueue::clear(jvm, &mut queue).await?;
+            TimerTaskQueue::clear(jvm, &queue).await?;
             jvm.object_notify(&queue, usize::MAX).await
         }
         .await;

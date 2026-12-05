@@ -43,21 +43,19 @@ impl TestTimerTask {
         Ok(())
     }
 
-    async fn run(jvm: &Jvm, context: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn run(jvm: &Jvm, context: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         jvm.monitor_enter(&this).await?;
         let update_result = async {
             let run_count: i32 = jvm.get_field(&this, "TestTimerTask", "runCount", "I").await?;
             let scheduled_time: i64 = jvm.invoke_virtual(&this, "TestTimerTask", "scheduledExecutionTime", "()J", ()).await?;
             let actual_time = context.now() as i64;
             if run_count == 0 {
-                jvm.put_field(&mut this, "TestTimerTask", "firstScheduledTime", "J", scheduled_time)
-                    .await?;
-                jvm.put_field(&mut this, "TestTimerTask", "firstActualTime", "J", actual_time).await?;
+                jvm.put_field(&this, "TestTimerTask", "firstScheduledTime", "J", scheduled_time).await?;
+                jvm.put_field(&this, "TestTimerTask", "firstActualTime", "J", actual_time).await?;
             }
-            jvm.put_field(&mut this, "TestTimerTask", "lastScheduledTime", "J", scheduled_time)
-                .await?;
-            jvm.put_field(&mut this, "TestTimerTask", "lastActualTime", "J", actual_time).await?;
-            jvm.put_field(&mut this, "TestTimerTask", "runCount", "I", run_count + 1).await?;
+            jvm.put_field(&this, "TestTimerTask", "lastScheduledTime", "J", scheduled_time).await?;
+            jvm.put_field(&this, "TestTimerTask", "lastActualTime", "J", actual_time).await?;
+            jvm.put_field(&this, "TestTimerTask", "runCount", "I", run_count + 1).await?;
             jvm.object_notify(&this, usize::MAX).await
         }
         .await;
@@ -808,7 +806,7 @@ async fn timer_fixed_rate_catches_up_from_previous_deadline() -> Result<()> {
 async fn timer_date_schedule_and_task_exception_close_worker() -> Result<()> {
     let (runtime, jvm) = timer_test_jvm(1_000).await?;
     let timer = jvm.new_class("java/util/Timer", "()V", ()).await?;
-    let mut task: ClassInstanceRef<TestTimerTask> = jvm.new_class("TestTimerTask", "()V", ()).await?.into();
+    let task: ClassInstanceRef<TestTimerTask> = jvm.new_class("TestTimerTask", "()V", ()).await?.into();
     let date = jvm.new_class("java/util/Date", "(J)V", (1_000i64,)).await?;
     let _: () = jvm
         .invoke_virtual(
@@ -821,7 +819,7 @@ async fn timer_date_schedule_and_task_exception_close_worker() -> Result<()> {
         .await?;
     assert_eq!(jvm.get_field::<i64>(&task, "TestTimerTask", "nextExecutionTime", "J").await?, 1_000);
     assert_eq!(jvm.get_field::<i64>(&task, "TestTimerTask", "period", "J").await?, -25);
-    jvm.put_field(&mut task, "TestTimerTask", "throwOnRun", "Z", true).await?;
+    jvm.put_field(&task, "TestTimerTask", "throwOnRun", "Z", true).await?;
 
     let notification = prepare_task_notification(&jvm, &task).await?;
     let worker = next_spawn(&runtime).await;

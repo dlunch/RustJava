@@ -689,8 +689,8 @@ async fn file_writers_retry_partial_runtime_writes_until_complete() -> Result<()
     let path = JavaLangString::from_rust_string(&jvm, "fos.bin").await?;
     let file = jvm.new_class("java/io/File", "(Ljava/lang/String;)V", (path,)).await?;
     let output = jvm.new_class("java/io/FileOutputStream", "(Ljava/io/File;)V", (file,)).await?;
-    let mut bytes = jvm.instantiate_array("B", 4).await?;
-    jvm.store_array(&mut bytes, 0, [b'F' as i8, b'O' as i8, b'S' as i8, b'!' as i8]).await?;
+    let bytes = jvm.instantiate_array("B", 4).await?;
+    jvm.store_array(&bytes, 0, [b'F' as i8, b'O' as i8, b'S' as i8, b'!' as i8]).await?;
     let _: () = jvm
         .invoke_virtual(&output, &output.class_definition().name(), "write", "([BII)V", (bytes, 0, 4))
         .await?;
@@ -705,8 +705,8 @@ async fn file_writers_retry_partial_runtime_writes_until_complete() -> Result<()
     let file = jvm
         .new_class("java/io/RandomAccessFile", "(Ljava/lang/String;Ljava/lang/String;)V", (path, mode))
         .await?;
-    let mut bytes = jvm.instantiate_array("B", 4).await?;
-    jvm.store_array(&mut bytes, 0, [b'R' as i8, b'A' as i8, b'F' as i8, b'!' as i8]).await?;
+    let bytes = jvm.instantiate_array("B", 4).await?;
+    jvm.store_array(&bytes, 0, [b'R' as i8, b'A' as i8, b'F' as i8, b'!' as i8]).await?;
     let _: () = jvm
         .invoke_virtual(&file, &file.class_definition().name(), "write", "([BII)V", (bytes, 0, 4))
         .await?;
@@ -739,8 +739,8 @@ async fn file_output_stream_reports_zero_and_late_write_failures_with_exact_pref
         let path_string = JavaLangString::from_rust_string(&jvm, path).await?;
         let file = jvm.new_class("java/io/File", "(Ljava/lang/String;)V", (path_string,)).await?;
         let output = jvm.new_class("java/io/FileOutputStream", "(Ljava/io/File;)V", (file,)).await?;
-        let mut bytes = jvm.instantiate_array("B", 3).await?;
-        jvm.store_array(&mut bytes, 0, [b'a' as i8, b'b' as i8, b'c' as i8]).await?;
+        let bytes = jvm.instantiate_array("B", 3).await?;
+        jvm.store_array(&bytes, 0, [b'a' as i8, b'b' as i8, b'c' as i8]).await?;
         let result: Result<()> = jvm
             .invoke_virtual(&output, &output.class_definition().name(), "write", "([BII)V", (bytes, 0, 3))
             .await;
@@ -784,8 +784,8 @@ async fn random_access_file_reports_zero_and_late_write_failures_with_exact_pref
         let file = jvm
             .new_class("java/io/RandomAccessFile", "(Ljava/lang/String;Ljava/lang/String;)V", (path_string, mode))
             .await?;
-        let mut bytes = jvm.instantiate_array("B", 3).await?;
-        jvm.store_array(&mut bytes, 0, [b'a' as i8, b'b' as i8, b'c' as i8]).await?;
+        let bytes = jvm.instantiate_array("B", 3).await?;
+        jvm.store_array(&bytes, 0, [b'a' as i8, b'b' as i8, b'c' as i8]).await?;
         let result: Result<()> = jvm
             .invoke_virtual(&file, &file.class_definition().name(), "write", "([BII)V", (bytes, 0, 3))
             .await;

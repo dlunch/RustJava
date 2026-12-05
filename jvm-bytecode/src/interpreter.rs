@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, format, string::String, vec::Vec};
+use alloc::{boxed::Box, format, string::String, sync::Arc, vec::Vec};
 use core::{future::poll_fn, mem, task::Poll};
 
 use classfile::{AttributeInfoCode, ConstantPoolReference, Opcode};
@@ -108,7 +108,7 @@ impl Interpreter {
                 Opcode::Aaload => {
                     // TODO type checking
                     let index: i32 = stack_frame.pop_primitive();
-                    let array: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
+                    let array: Option<Arc<dyn ClassInstance>> = stack_frame.pop().into();
                     let Some(array) = array else {
                         return Err(jvm.exception("java/lang/NullPointerException", "Array is null").await);
                     };
@@ -124,8 +124,8 @@ impl Interpreter {
                     // TODO type checking
                     let value = stack_frame.pop();
                     let index: i32 = stack_frame.pop_primitive();
-                    let array: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
-                    let Some(mut array) = array else {
+                    let array: Option<Arc<dyn ClassInstance>> = stack_frame.pop().into();
+                    let Some(array) = array else {
                         return Err(jvm.exception("java/lang/NullPointerException", "Array is null").await);
                     };
 
@@ -138,14 +138,14 @@ impl Interpreter {
                         return Err(jvm.exception("java/lang/ArrayIndexOutOfBoundsException", &format!("{}", index)).await);
                     }
 
-                    let stored: &Option<Box<dyn ClassInstance>> = (&value).into();
+                    let stored: &Option<Arc<dyn ClassInstance>> = (&value).into();
                     if let Some(stored) = stored
                         && !jvm.array_store_allowed(&*array, &**stored)
                     {
                         return Err(jvm.exception("java/lang/ArrayStoreException", &stored.class_definition().name()).await);
                     }
 
-                    jvm.store_array(&mut array, index as usize, [value]).await?;
+                    jvm.store_array(&array, index as usize, [value]).await?;
                 }
                 Opcode::Anewarray(x) => {
                     let length: i32 = stack_frame.pop_primitive();
@@ -163,7 +163,7 @@ impl Interpreter {
                     stack_frame.push(JavaValue::Object(Some(array)));
                 }
                 Opcode::Arraylength => {
-                    let array: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
+                    let array: Option<Arc<dyn ClassInstance>> = stack_frame.pop().into();
                     if array.is_none() {
                         return Err(jvm.exception("java/lang/NullPointerException", "Array is null").await);
                     }
@@ -207,7 +207,7 @@ impl Interpreter {
                     let x = x.as_interface_method_ref();
                     let params = Self::extract_invoke_args(stack_frame, &x.r#type, false);
 
-                    let instance: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
+                    let instance: Option<Arc<dyn ClassInstance>> = stack_frame.pop().into();
                     if instance.is_none() {
                         return Err(jvm
                             .exception(
@@ -227,7 +227,7 @@ impl Interpreter {
                     let x = x.as_method_ref();
                     let args = Self::extract_invoke_args(stack_frame, &x.r#type, true).into_boxed_slice();
 
-                    let instance: &Option<Box<dyn ClassInstance>> = (&args[0]).into();
+                    let instance: &Option<Arc<dyn ClassInstance>> = (&args[0]).into();
                     if instance.is_none() {
                         return Err(jvm
                             .exception(
@@ -267,7 +267,7 @@ impl Interpreter {
                     let x = x.as_method_ref();
                     let args = Self::extract_invoke_args(stack_frame, &x.r#type, true).into_boxed_slice();
 
-                    let instance: &Option<Box<dyn ClassInstance>> = (&args[0]).into();
+                    let instance: &Option<Arc<dyn ClassInstance>> = (&args[0]).into();
                     let Some(instance) = instance.as_deref() else {
                         return Err(jvm
                             .exception(
@@ -302,14 +302,14 @@ impl Interpreter {
                     stack_frame.push(value);
                 }
                 Opcode::Monitorenter => {
-                    let object: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
+                    let object: Option<Arc<dyn ClassInstance>> = stack_frame.pop().into();
                     let Some(object) = object else {
                         return Err(jvm.exception("java/lang/NullPointerException", "monitorenter on null").await);
                     };
                     jvm.monitor_enter(&object).await?;
                 }
                 Opcode::Monitorexit => {
-                    let object: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
+                    let object: Option<Arc<dyn ClassInstance>> = stack_frame.pop().into();
                     let Some(object) = object else {
                         return Err(jvm.exception("java/lang/NullPointerException", "monitorexit on null").await);
                     };
@@ -429,7 +429,7 @@ impl Interpreter {
                 Opcode::Iload(x) => stack_frame.load::<i32>(*x as usize),
                 Opcode::Lload(x) => stack_frame.load::<i64>(*x as usize),
                 Opcode::Athrow => {
-                    let exception: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
+                    let exception: Option<Arc<dyn ClassInstance>> = stack_frame.pop().into();
 
                     if exception.is_none() {
                         return Ok(Exit::Throw("java/lang/NullPointerException", "null".into()));
@@ -461,7 +461,7 @@ impl Interpreter {
                 Opcode::Lstore(x) => stack_frame.store::<i64>(*x as usize),
                 Opcode::Bipush(x) => stack_frame.push_primitive::<i32>(*x as i32),
                 Opcode::Checkcast(x) => {
-                    let top_stack: &Option<Box<dyn ClassInstance>> = stack_frame.peek().into();
+                    let top_stack: &Option<Arc<dyn ClassInstance>> = stack_frame.peek().into();
 
                     if !top_stack.is_none() && !jvm.is_instance(&**top_stack.as_ref().unwrap(), x.as_class()) {
                         return Ok(Exit::Throw("java/lang/ClassCastException", "Invalid cast".into()));
@@ -756,16 +756,16 @@ impl Interpreter {
                     stack_frame.push_primitive::<i32>(value1.wrapping_div(value2));
                 }
                 Opcode::IfAcmpeq(x) => {
-                    let value2: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
-                    let value1: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
+                    let value2: Option<Arc<dyn ClassInstance>> = stack_frame.pop().into();
+                    let value1: Option<Arc<dyn ClassInstance>> = stack_frame.pop().into();
 
                     if value1 == value2 {
                         *next_index = *x as usize;
                     }
                 }
                 Opcode::IfAcmpne(x) => {
-                    let value2: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
-                    let value1: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
+                    let value2: Option<Arc<dyn ClassInstance>> = stack_frame.pop().into();
+                    let value1: Option<Arc<dyn ClassInstance>> = stack_frame.pop().into();
 
                     if value1 != value2 {
                         *next_index = *x as usize;
@@ -832,14 +832,14 @@ impl Interpreter {
                     }
                 }
                 Opcode::Ifnonnull(x) => {
-                    let value: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
+                    let value: Option<Arc<dyn ClassInstance>> = stack_frame.pop().into();
 
                     if value.is_some() {
                         *next_index = *x as usize;
                     }
                 }
                 Opcode::Ifnull(x) => {
-                    let value: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
+                    let value: Option<Arc<dyn ClassInstance>> = stack_frame.pop().into();
 
                     if value.is_none() {
                         *next_index = *x as usize;
@@ -864,7 +864,7 @@ impl Interpreter {
                     stack_frame.push_primitive::<i32>(value.wrapping_neg());
                 }
                 Opcode::Instanceof(x) => {
-                    let instance: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
+                    let instance: Option<Arc<dyn ClassInstance>> = stack_frame.pop().into();
 
                     let result = if let Some(instance) = instance {
                         jvm.is_instance(&*instance, x.as_class())
@@ -1118,7 +1118,7 @@ impl Interpreter {
     fn load_array(stack_frame: &mut StackFrame) -> Result<Option<Exit<'static>>> {
         // TODO type checking
         let index: i32 = stack_frame.pop_primitive();
-        let array: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
+        let array: Option<Arc<dyn ClassInstance>> = stack_frame.pop().into();
         let Some(array) = array else {
             return Ok(Some(Exit::Throw("java/lang/NullPointerException", "Array is null".into())));
         };
@@ -1149,12 +1149,12 @@ impl Interpreter {
         // TODO type checking
         let value = stack_frame.pop();
         let index: i32 = stack_frame.pop_primitive();
-        let array: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
-        let Some(mut array) = array else {
+        let array: Option<Arc<dyn ClassInstance>> = stack_frame.pop().into();
+        let Some(array) = array else {
             return Ok(Some(Exit::Throw("java/lang/NullPointerException", "Array is null".into())));
         };
 
-        let Some(array) = array.as_array_instance_mut() else {
+        let Some(array) = array.as_array_instance() else {
             return Ok(Some(Exit::Throw("java/lang/IllegalArgumentException", "Not an array".into())));
         };
 
@@ -1182,7 +1182,7 @@ impl Interpreter {
     }
 
     fn get_field(jvm: &Jvm, field: &ResolvedInstanceField, stack_frame: &mut StackFrame) -> Result<Option<Exit<'static>>> {
-        let instance: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
+        let instance: Option<Arc<dyn ClassInstance>> = stack_frame.pop().into();
         let Some(instance) = instance else {
             return Ok(Some(Exit::Throw("java/lang/NullPointerException", "null".into())));
         };
@@ -1196,14 +1196,14 @@ impl Interpreter {
 
     fn put_field(jvm: &Jvm, field: &ResolvedInstanceField, field_type: &JavaType, stack_frame: &mut StackFrame) -> Result<Option<Exit<'static>>> {
         let value = stack_frame.pop();
-        let instance: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
-        let Some(mut instance) = instance else {
+        let instance: Option<Arc<dyn ClassInstance>> = stack_frame.pop().into();
+        let Some(instance) = instance else {
             return Ok(Some(Exit::Throw("java/lang/NullPointerException", "null".into())));
         };
 
         let value = Self::to_field_type(field_type, value);
 
-        jvm.put_resolved_field(&mut instance, field, value)?;
+        jvm.put_resolved_field(&*instance, field, value)?;
 
         Ok(None)
     }
@@ -1297,13 +1297,13 @@ impl Interpreter {
     }
 
     #[async_recursion::async_recursion]
-    async fn new_multi_array(jvm: &Jvm, array_class: &str, dimensions: &[i32]) -> Result<Box<dyn ClassInstance>> {
-        let mut array = jvm.instantiate_array(&array_class[1..], dimensions[0] as _).await?;
+    async fn new_multi_array(jvm: &Jvm, array_class: &str, dimensions: &[i32]) -> Result<Arc<dyn ClassInstance>> {
+        let array = jvm.instantiate_array(&array_class[1..], dimensions[0] as _).await?;
 
         if dimensions.len() > 1 {
             for i in 0..dimensions[0] {
                 let element = Self::new_multi_array(jvm, &array_class[1..], &dimensions[1..]).await?;
-                jvm.store_array(&mut array, i as _, [element]).await?;
+                jvm.store_array(&array, i as _, [element]).await?;
             }
         }
 

@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use jvm::{Array, ClassInstance, ClassInstanceRef, JavaError, Result, runtime::JavaLangString};
 use rustjava_runtime::classes::java::{lang::String, util::Locale};
 
@@ -18,35 +20,35 @@ async fn test_locale_constants_and_accessors() -> Result<()> {
     let jvm = test_jvm().await?;
 
     let english: ClassInstanceRef<Locale> = jvm.get_static_field("java/util/Locale", "ENGLISH", "Ljava/util/Locale;").await?;
-    let language: Box<dyn ClassInstance> = jvm
+    let language: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&english, "java/util/Locale", "getLanguage", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &language).await?, "en");
-    let country: Box<dyn ClassInstance> = jvm
+    let country: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&english, "java/util/Locale", "getCountry", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &country).await?, "");
-    let variant: Box<dyn ClassInstance> = jvm
+    let variant: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&english, "java/util/Locale", "getVariant", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &variant).await?, "");
 
-    let english_string: Box<dyn ClassInstance> = jvm
+    let english_string: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&english, "java/util/Locale", "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &english_string).await?, "en");
 
     let us: ClassInstanceRef<Locale> = jvm.get_static_field("java/util/Locale", "US", "Ljava/util/Locale;").await?;
-    let language: Box<dyn ClassInstance> = jvm
+    let language: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&us, "java/util/Locale", "getLanguage", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &language).await?, "en");
-    let country: Box<dyn ClassInstance> = jvm
+    let country: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&us, "java/util/Locale", "getCountry", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &country).await?, "US");
 
-    let us_string: Box<dyn ClassInstance> = jvm
+    let us_string: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&us, "java/util/Locale", "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &us_string).await?, "en_US");
@@ -70,20 +72,20 @@ async fn test_locale_constructors_to_string_equals_and_hash_code() -> Result<()>
         .await?
         .into();
 
-    let language: Box<dyn ClassInstance> = jvm
+    let language: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&locale, "java/util/Locale", "getLanguage", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &language).await?, "en");
-    let country: Box<dyn ClassInstance> = jvm
+    let country: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&locale, "java/util/Locale", "getCountry", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &country).await?, "US");
-    let variant: Box<dyn ClassInstance> = jvm
+    let variant: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&locale, "java/util/Locale", "getVariant", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &variant).await?, "POSIX");
 
-    let text: Box<dyn ClassInstance> = jvm
+    let text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&locale, "java/util/Locale", "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &text).await?, "en_US_POSIX");
@@ -132,11 +134,11 @@ async fn test_locale_default_round_trip_and_null_rejection() -> Result<()> {
     let jvm = test_jvm().await?;
 
     let default: ClassInstanceRef<Locale> = jvm.invoke_static("java/util/Locale", "getDefault", "()Ljava/util/Locale;", ()).await?;
-    let language: Box<dyn ClassInstance> = jvm
+    let language: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&default, "java/util/Locale", "getLanguage", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &language).await?, "en");
-    let country: Box<dyn ClassInstance> = jvm
+    let country: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&default, "java/util/Locale", "getCountry", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &country).await?, "US");
@@ -157,7 +159,7 @@ async fn test_locale_default_round_trip_and_null_rejection() -> Result<()> {
         .await?;
 
     let updated: ClassInstanceRef<Locale> = jvm.invoke_static("java/util/Locale", "getDefault", "()Ljava/util/Locale;", ()).await?;
-    let country: Box<dyn ClassInstance> = jvm
+    let country: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&updated, "java/util/Locale", "getCountry", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &country).await?, "GB");
@@ -268,32 +270,32 @@ async fn test_locale_display_iso3_and_clone_helpers() -> Result<()> {
 
     let us: ClassInstanceRef<Locale> = jvm.get_static_field("java/util/Locale", "US", "Ljava/util/Locale;").await?;
 
-    let display_language: Box<dyn ClassInstance> = jvm
+    let display_language: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&us, "java/util/Locale", "getDisplayLanguage", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &display_language).await?, "English");
 
-    let display_country: Box<dyn ClassInstance> = jvm
+    let display_country: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&us, "java/util/Locale", "getDisplayCountry", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &display_country).await?, "United States");
 
-    let display_variant: Box<dyn ClassInstance> = jvm
+    let display_variant: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&us, "java/util/Locale", "getDisplayVariant", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &display_variant).await?, "");
 
-    let display_name: Box<dyn ClassInstance> = jvm
+    let display_name: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&us, "java/util/Locale", "getDisplayName", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &display_name).await?, "English (United States)");
 
-    let iso3_language: Box<dyn ClassInstance> = jvm
+    let iso3_language: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&us, "java/util/Locale", "getISO3Language", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &iso3_language).await?, "eng");
 
-    let iso3_country: Box<dyn ClassInstance> = jvm
+    let iso3_country: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&us, "java/util/Locale", "getISO3Country", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &iso3_country).await?, "USA");

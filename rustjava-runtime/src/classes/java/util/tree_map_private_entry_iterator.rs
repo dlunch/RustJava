@@ -26,27 +26,20 @@ impl TreeMapPrivateEntryIterator {
     async fn init(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         map: ClassInstanceRef<TreeMap>,
         next: ClassInstanceRef<TreeMapEntry>,
         upper: ClassInstanceRef<Object>,
         to_end: bool,
     ) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/TreeMap$PrivateEntryIterator", "map", "Ljava/util/TreeMap;", map)
+        jvm.put_field(&this, "java/util/TreeMap$PrivateEntryIterator", "map", "Ljava/util/TreeMap;", map)
             .await?;
-        jvm.put_field(
-            &mut this,
-            "java/util/TreeMap$PrivateEntryIterator",
-            "next",
-            "Ljava/util/TreeMap$Entry;",
-            next,
-        )
-        .await?;
-        jvm.put_field(&mut this, "java/util/TreeMap$PrivateEntryIterator", "upper", "Ljava/lang/Object;", upper)
+        jvm.put_field(&this, "java/util/TreeMap$PrivateEntryIterator", "next", "Ljava/util/TreeMap$Entry;", next)
             .await?;
-        jvm.put_field(&mut this, "java/util/TreeMap$PrivateEntryIterator", "toEnd", "Z", to_end)
-            .await
+        jvm.put_field(&this, "java/util/TreeMap$PrivateEntryIterator", "upper", "Ljava/lang/Object;", upper)
+            .await?;
+        jvm.put_field(&this, "java/util/TreeMap$PrivateEntryIterator", "toEnd", "Z", to_end).await
     }
 
     #[method(public)]
@@ -77,7 +70,7 @@ impl TreeMapPrivateEntryIterator {
     async fn next(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>>;
 
     #[method(public)]
-    async fn remove(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn remove(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         let last_returned: ClassInstanceRef<TreeMapEntry> = jvm
             .get_field(
                 &this,
@@ -97,7 +90,7 @@ impl TreeMapPrivateEntryIterator {
             .await?;
         if !left.is_null() && !right.is_null() {
             jvm.put_field(
-                &mut this,
+                &this,
                 "java/util/TreeMap$PrivateEntryIterator",
                 "next",
                 "Ljava/util/TreeMap$Entry;",
@@ -105,12 +98,12 @@ impl TreeMapPrivateEntryIterator {
             )
             .await?;
         }
-        let mut map: ClassInstanceRef<TreeMap> = jvm
+        let map: ClassInstanceRef<TreeMap> = jvm
             .get_field(&this, "java/util/TreeMap$PrivateEntryIterator", "map", "Ljava/util/TreeMap;")
             .await?;
-        TreeMap::delete_entry(jvm, &mut map, last_returned).await?;
+        TreeMap::delete_entry(jvm, &map, last_returned).await?;
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/TreeMap$PrivateEntryIterator",
             "lastReturned",
             "Ljava/util/TreeMap$Entry;",
@@ -119,7 +112,7 @@ impl TreeMapPrivateEntryIterator {
         .await
     }
 
-    pub(super) async fn next_entry<T>(jvm: &Jvm, mut this: ClassInstanceRef<T>) -> Result<ClassInstanceRef<TreeMapEntry>> {
+    pub(super) async fn next_entry<T>(jvm: &Jvm, this: ClassInstanceRef<T>) -> Result<ClassInstanceRef<TreeMapEntry>> {
         let next: ClassInstanceRef<TreeMapEntry> = jvm
             .get_field(
                 this.as_class_instance(),
@@ -158,7 +151,7 @@ impl TreeMapPrivateEntryIterator {
         }
         let successor = TreeMap::successor(jvm, next.clone()).await?;
         jvm.put_field(
-            &mut this,
+            this.as_class_instance(),
             "java/util/TreeMap$PrivateEntryIterator",
             "next",
             "Ljava/util/TreeMap$Entry;",
@@ -166,7 +159,7 @@ impl TreeMapPrivateEntryIterator {
         )
         .await?;
         jvm.put_field(
-            &mut this,
+            this.as_class_instance(),
             "java/util/TreeMap$PrivateEntryIterator",
             "lastReturned",
             "Ljava/util/TreeMap$Entry;",

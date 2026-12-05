@@ -87,7 +87,7 @@ impl HashMap {
     async fn init_with_capacity_and_load_factor(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         capacity: i32,
         load_factor: f32,
     ) -> Result<()> {
@@ -107,26 +107,26 @@ impl HashMap {
         let _: () = jvm.invoke_special(&this, "java/util/AbstractMap", "<init>", "()V", ()).await?;
 
         let table: ClassInstanceRef<Array<HashMapEntry>> = jvm.instantiate_array("Ljava/util/HashMap$Entry;", capacity as usize).await?.into();
-        jvm.put_field(&mut this, "java/util/HashMap", "table", "[Ljava/util/HashMap$Entry;", table)
+        jvm.put_field(&this, "java/util/HashMap", "table", "[Ljava/util/HashMap$Entry;", table)
             .await?;
-        jvm.put_field(&mut this, "java/util/HashMap", "size", "I", 0).await?;
+        jvm.put_field(&this, "java/util/HashMap", "size", "I", 0).await?;
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/HashMap",
             "threshold",
             "I",
             Self::threshold_for_capacity(capacity, load_factor),
         )
         .await?;
-        jvm.put_field(&mut this, "java/util/HashMap", "loadFactor", "F", load_factor).await?;
-        jvm.put_field(&mut this, "java/util/HashMap", "modCount", "I", 0).await?;
+        jvm.put_field(&this, "java/util/HashMap", "loadFactor", "F", load_factor).await?;
+        jvm.put_field(&this, "java/util/HashMap", "modCount", "I", 0).await?;
         let _: () = jvm.invoke_virtual(&this, "java/util/HashMap", "initializeMap", "()V", ()).await?;
 
         Ok(())
     }
 
     #[method(constructor, descriptor = "(Ljava/util/Map;)V", public)]
-    async fn init_from_map(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, map: ClassInstanceRef<Object>) -> Result<()> {
+    async fn init_from_map(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, map: ClassInstanceRef<Object>) -> Result<()> {
         tracing::debug!("java.util.HashMap::<init>({this:?}, {map:?})");
 
         if map.is_null() {
@@ -151,7 +151,7 @@ impl HashMap {
             let value: ClassInstanceRef<Object> = jvm
                 .invoke_virtual(&entry, &entry.class_definition().name(), "getValue", "()Ljava/lang/Object;", ())
                 .await?;
-            Self::put_for_create(jvm, &mut this, key, value).await?;
+            Self::put_for_create(jvm, &this, key, value).await?;
         }
 
         Ok(())
@@ -221,14 +221,14 @@ impl HashMap {
     async fn put(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         key: ClassInstanceRef<Object>,
         value: ClassInstanceRef<Object>,
     ) -> Result<ClassInstanceRef<Object>> {
         tracing::debug!("java.util.HashMap::put({this:?}, {key:?}, {value:?})");
 
         let key_hash = Self::object_hash_or_zero(jvm, &key).await?;
-        Self::ensure_table_for_insert(jvm, &mut this).await?;
+        Self::ensure_table_for_insert(jvm, &this).await?;
 
         let table: ClassInstanceRef<Array<HashMapEntry>> = jvm.get_field(&this, "java/util/HashMap", "table", "[Ljava/util/HashMap$Entry;").await?;
         let table_len = jvm.array_length(&table).await?;
@@ -241,7 +241,7 @@ impl HashMap {
                 let entry_key: ClassInstanceRef<Object> = jvm.get_field(&entry, "java/util/HashMap$Entry", "key", "Ljava/lang/Object;").await?;
                 if Self::keys_equal(jvm, &key, &entry_key).await? {
                     let old_value: ClassInstanceRef<Object> = jvm.get_field(&entry, "java/util/HashMap$Entry", "value", "Ljava/lang/Object;").await?;
-                    jvm.put_field(&mut entry, "java/util/HashMap$Entry", "value", "Ljava/lang/Object;", value)
+                    jvm.put_field(&entry, "java/util/HashMap$Entry", "value", "Ljava/lang/Object;", value)
                         .await?;
                     let _: () = jvm
                         .invoke_virtual(&entry, "java/util/HashMap$Entry", "onAccess", "(Ljava/util/HashMap;)V", (this.clone(),))
@@ -280,14 +280,13 @@ impl HashMap {
     async fn remove(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         key: ClassInstanceRef<Object>,
     ) -> Result<ClassInstanceRef<Object>> {
         tracing::debug!("java.util.HashMap::remove({this:?}, {key:?})");
 
         let key_hash = Self::object_hash_or_zero(jvm, &key).await?;
-        let mut table: ClassInstanceRef<Array<HashMapEntry>> =
-            jvm.get_field(&this, "java/util/HashMap", "table", "[Ljava/util/HashMap$Entry;").await?;
+        let table: ClassInstanceRef<Array<HashMapEntry>> = jvm.get_field(&this, "java/util/HashMap", "table", "[Ljava/util/HashMap$Entry;").await?;
         let table_len = jvm.array_length(&table).await?;
         if table_len == 0 {
             return Ok(None.into());
@@ -305,16 +304,10 @@ impl HashMap {
                         .get_field(&entry, "java/util/HashMap$Entry", "next", "Ljava/util/HashMap$Entry;")
                         .await?;
                     if previous.is_null() {
-                        jvm.store_array(&mut table, bucket_index, core::iter::once(next.clone())).await?;
+                        jvm.store_array(&table, bucket_index, core::iter::once(next.clone())).await?;
                     } else {
-                        jvm.put_field(
-                            &mut previous,
-                            "java/util/HashMap$Entry",
-                            "next",
-                            "Ljava/util/HashMap$Entry;",
-                            next.clone(),
-                        )
-                        .await?;
+                        jvm.put_field(&previous, "java/util/HashMap$Entry", "next", "Ljava/util/HashMap$Entry;", next.clone())
+                            .await?;
                     }
 
                     let old_value: ClassInstanceRef<Object> = jvm.get_field(&entry, "java/util/HashMap$Entry", "value", "Ljava/lang/Object;").await?;
@@ -322,13 +315,13 @@ impl HashMap {
                         .invoke_virtual(&entry, "java/util/HashMap$Entry", "onRemoval", "(Ljava/util/HashMap;)V", (this.clone(),))
                         .await?;
                     let null_entry: ClassInstanceRef<HashMapEntry> = None.into();
-                    jvm.put_field(&mut entry, "java/util/HashMap$Entry", "next", "Ljava/util/HashMap$Entry;", null_entry)
+                    jvm.put_field(&entry, "java/util/HashMap$Entry", "next", "Ljava/util/HashMap$Entry;", null_entry)
                         .await?;
 
                     let size: i32 = jvm.get_field(&this, "java/util/HashMap", "size", "I").await?;
-                    jvm.put_field(&mut this, "java/util/HashMap", "size", "I", size - 1).await?;
+                    jvm.put_field(&this, "java/util/HashMap", "size", "I", size - 1).await?;
                     let mod_count: i32 = jvm.get_field(&this, "java/util/HashMap", "modCount", "I").await?;
-                    jvm.put_field(&mut this, "java/util/HashMap", "modCount", "I", mod_count.wrapping_add(1))
+                    jvm.put_field(&this, "java/util/HashMap", "modCount", "I", mod_count.wrapping_add(1))
                         .await?;
 
                     return Ok(old_value);
@@ -345,19 +338,18 @@ impl HashMap {
     }
 
     #[method(public)]
-    async fn clear(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn clear(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.util.HashMap::clear({this:?})");
 
-        let mut table: ClassInstanceRef<Array<HashMapEntry>> =
-            jvm.get_field(&this, "java/util/HashMap", "table", "[Ljava/util/HashMap$Entry;").await?;
+        let table: ClassInstanceRef<Array<HashMapEntry>> = jvm.get_field(&this, "java/util/HashMap", "table", "[Ljava/util/HashMap$Entry;").await?;
         let table_len = jvm.array_length(&table).await?;
         if table_len > 0 {
             let nulls: Vec<ClassInstanceRef<HashMapEntry>> = (0..table_len).map(|_| None.into()).collect();
-            jvm.store_array(&mut table, 0, nulls).await?;
+            jvm.store_array(&table, 0, nulls).await?;
         }
-        jvm.put_field(&mut this, "java/util/HashMap", "size", "I", 0).await?;
+        jvm.put_field(&this, "java/util/HashMap", "size", "I", 0).await?;
         let mod_count: i32 = jvm.get_field(&this, "java/util/HashMap", "modCount", "I").await?;
-        jvm.put_field(&mut this, "java/util/HashMap", "modCount", "I", mod_count.wrapping_add(1))
+        jvm.put_field(&this, "java/util/HashMap", "modCount", "I", mod_count.wrapping_add(1))
             .await?;
 
         Ok(())
@@ -372,14 +364,13 @@ impl HashMap {
     async fn store_new_entry(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         hash: i32,
         key: ClassInstanceRef<Object>,
         value: ClassInstanceRef<Object>,
         bucket_index: i32,
     ) -> Result<()> {
-        let mut table: ClassInstanceRef<Array<HashMapEntry>> =
-            jvm.get_field(&this, "java/util/HashMap", "table", "[Ljava/util/HashMap$Entry;").await?;
+        let table: ClassInstanceRef<Array<HashMapEntry>> = jvm.get_field(&this, "java/util/HashMap", "table", "[Ljava/util/HashMap$Entry;").await?;
         let existing = Self::load_bucket(jvm, &table, bucket_index as usize).await?;
         let entry: ClassInstanceRef<HashMapEntry> = jvm
             .new_class(
@@ -389,16 +380,16 @@ impl HashMap {
             )
             .await?
             .into();
-        jvm.store_array(&mut table, bucket_index as usize, core::iter::once(entry)).await?;
+        jvm.store_array(&table, bucket_index as usize, core::iter::once(entry)).await?;
         let size: i32 = jvm.get_field(&this, "java/util/HashMap", "size", "I").await?;
-        jvm.put_field(&mut this, "java/util/HashMap", "size", "I", size + 1).await
+        jvm.put_field(&this, "java/util/HashMap", "size", "I", size + 1).await
     }
 
     #[method]
     async fn insert_new_entry(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         hash: i32,
         key: ClassInstanceRef<Object>,
         value: ClassInstanceRef<Object>,
@@ -406,7 +397,7 @@ impl HashMap {
     ) -> Result<()> {
         let size: i32 = jvm.get_field(&this, "java/util/HashMap", "size", "I").await?;
         let mod_count: i32 = jvm.get_field(&this, "java/util/HashMap", "modCount", "I").await?;
-        jvm.put_field(&mut this, "java/util/HashMap", "modCount", "I", mod_count.wrapping_add(1))
+        jvm.put_field(&this, "java/util/HashMap", "modCount", "I", mod_count.wrapping_add(1))
             .await?;
         let _: () = jvm
             .invoke_virtual(
@@ -419,7 +410,7 @@ impl HashMap {
             .await?;
         let threshold: i32 = jvm.get_field(&this, "java/util/HashMap", "threshold", "I").await?;
         if size >= threshold {
-            Self::rehash(jvm, &mut this).await?;
+            Self::rehash(jvm, &this).await?;
         }
 
         Ok(())
@@ -500,7 +491,7 @@ impl HashMap {
 
     pub(super) async fn put_for_create(
         jvm: &Jvm,
-        this: &mut ClassInstanceRef<Self>,
+        this: &ClassInstanceRef<Self>,
         key: ClassInstanceRef<Object>,
         value: ClassInstanceRef<Object>,
     ) -> Result<()> {
@@ -518,7 +509,7 @@ impl HashMap {
         .await
     }
 
-    async fn ensure_table_for_insert(jvm: &Jvm, this: &mut ClassInstanceRef<Self>) -> Result<()> {
+    async fn ensure_table_for_insert(jvm: &Jvm, this: &ClassInstanceRef<Self>) -> Result<()> {
         let table: ClassInstanceRef<Array<HashMapEntry>> = jvm.get_field(this, "java/util/HashMap", "table", "[Ljava/util/HashMap$Entry;").await?;
         if jvm.array_length(&table).await? > 0 {
             return Ok(());
@@ -541,13 +532,13 @@ impl HashMap {
         Ok(())
     }
 
-    pub(super) async fn rehash(jvm: &Jvm, this: &mut ClassInstanceRef<Self>) -> Result<()> {
+    pub(super) async fn rehash(jvm: &Jvm, this: &ClassInstanceRef<Self>) -> Result<()> {
         let old_table: ClassInstanceRef<Array<HashMapEntry>> =
             jvm.get_field(this, "java/util/HashMap", "table", "[Ljava/util/HashMap$Entry;").await?;
         let old_capacity = jvm.array_length(&old_table).await?;
         let new_capacity = old_capacity * 2 + 1;
 
-        let mut new_table: ClassInstanceRef<Array<HashMapEntry>> = jvm.instantiate_array("Ljava/util/HashMap$Entry;", new_capacity).await?.into();
+        let new_table: ClassInstanceRef<Array<HashMapEntry>> = jvm.instantiate_array("Ljava/util/HashMap$Entry;", new_capacity).await?.into();
         for bucket_index in 0..old_capacity {
             let mut entry = Self::load_bucket(jvm, &old_table, bucket_index).await?;
             while !entry.is_null() {
@@ -558,9 +549,9 @@ impl HashMap {
                 let new_index = Self::bucket_index(entry_hash, new_capacity);
 
                 let existing = Self::load_bucket(jvm, &new_table, new_index).await?;
-                jvm.put_field(&mut entry, "java/util/HashMap$Entry", "next", "Ljava/util/HashMap$Entry;", existing)
+                jvm.put_field(&entry, "java/util/HashMap$Entry", "next", "Ljava/util/HashMap$Entry;", existing)
                     .await?;
-                jvm.store_array(&mut new_table, new_index, core::iter::once(entry)).await?;
+                jvm.store_array(&new_table, new_index, core::iter::once(entry)).await?;
 
                 entry = next;
             }
@@ -640,9 +631,9 @@ impl HashMap {
             }
         }
 
-        let mut snapshot: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", elements.len()).await?.into();
+        let snapshot: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", elements.len()).await?.into();
         if !elements.is_empty() {
-            jvm.store_array(&mut snapshot, 0, elements).await?;
+            jvm.store_array(&snapshot, 0, elements).await?;
         }
 
         Ok(snapshot)

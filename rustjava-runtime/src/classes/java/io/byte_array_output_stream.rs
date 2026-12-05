@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, vec};
+use alloc::{sync::Arc, vec};
 
 use jvm::{Array, ClassInstance, ClassInstanceRef, Jvm, Result};
 use jvm_class_proto::{java_class, java_methods};
@@ -31,7 +31,7 @@ impl ByteArrayOutputStream {
     }
 
     #[method(constructor, public)]
-    async fn init_with_size(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, size: i32) -> Result<()> {
+    async fn init_with_size(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, size: i32) -> Result<()> {
         tracing::debug!("java.io.ByteArrayOutputStream::<init>({this:?}, {size:?})");
 
         if size < 0 {
@@ -42,8 +42,8 @@ impl ByteArrayOutputStream {
 
         let array = jvm.instantiate_array("B", size as usize).await?;
 
-        jvm.put_field(&mut this, "java/io/ByteArrayOutputStream", "buf", "[B", array).await?;
-        jvm.put_field(&mut this, "java/io/ByteArrayOutputStream", "count", "I", 0).await?;
+        jvm.put_field(&this, "java/io/ByteArrayOutputStream", "buf", "[B", array).await?;
+        jvm.put_field(&this, "java/io/ByteArrayOutputStream", "count", "I", 0).await?;
 
         Ok(())
     }
@@ -52,7 +52,7 @@ impl ByteArrayOutputStream {
     async fn write_bytes(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         bytes: ClassInstanceRef<Array<i8>>,
         off: i32,
         len: i32,
@@ -68,25 +68,25 @@ impl ByteArrayOutputStream {
         }
 
         let count: i32 = jvm.get_field(&this, "java/io/ByteArrayOutputStream", "count", "I").await?;
-        Self::ensure_capacity(jvm, &mut this, (count + len) as usize).await?;
-        let mut buf = jvm.get_field(&this, "java/io/ByteArrayOutputStream", "buf", "[B").await?;
+        Self::ensure_capacity(jvm, &this, (count + len) as usize).await?;
+        let buf: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/io/ByteArrayOutputStream", "buf", "[B").await?;
         let mut values = vec![0; len as usize];
-        jvm.array_raw_buffer(&bytes).await?.read(off as usize, &mut values)?;
-        jvm.array_raw_buffer_mut(&mut buf).await?.write(count as usize, &values)?;
-        jvm.put_field(&mut this, "java/io/ByteArrayOutputStream", "count", "I", count + len).await
+        bytes.as_array_instance().unwrap().read(off as usize, &mut values)?;
+        buf.as_array_instance().unwrap().write(count as usize, &values)?;
+        jvm.put_field(&this, "java/io/ByteArrayOutputStream", "count", "I", count + len).await
     }
 
     #[method(public, synchronized)]
-    async fn write(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, b: i32) -> Result<()> {
+    async fn write(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, b: i32) -> Result<()> {
         tracing::debug!("java.io.ByteArrayOutputStream::write({this:?}, {b:?})");
 
         let count: i32 = jvm.get_field(&this, "java/io/ByteArrayOutputStream", "count", "I").await?;
-        Self::ensure_capacity(jvm, &mut this, (count + 1) as _).await?;
+        Self::ensure_capacity(jvm, &this, (count + 1) as _).await?;
 
-        let mut buf = jvm.get_field(&this, "java/io/ByteArrayOutputStream", "buf", "[B").await?;
-        jvm.store_array(&mut buf, count as _, vec![b as i8]).await?;
+        let buf: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/io/ByteArrayOutputStream", "buf", "[B").await?;
+        jvm.store_array(&buf, count as _, vec![b as i8]).await?;
 
-        jvm.put_field(&mut this, "java/io/ByteArrayOutputStream", "count", "I", count + 1).await?;
+        jvm.put_field(&this, "java/io/ByteArrayOutputStream", "count", "I", count + 1).await?;
 
         Ok(())
     }
@@ -173,10 +173,10 @@ impl ByteArrayOutputStream {
     }
 
     #[method(public, synchronized)]
-    async fn reset(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn reset(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.io.ByteArrayOutputStream::reset({this:?})");
 
-        jvm.put_field(&mut this, "java/io/ByteArrayOutputStream", "count", "I", 0).await?;
+        jvm.put_field(&this, "java/io/ByteArrayOutputStream", "count", "I", 0).await?;
 
         Ok(())
     }
@@ -188,8 +188,8 @@ impl ByteArrayOutputStream {
         Ok(())
     }
 
-    async fn ensure_capacity(jvm: &Jvm, this: &mut ClassInstanceRef<Self>, capacity: usize) -> Result<()> {
-        let old_buf: Box<dyn ClassInstance> = jvm.get_field(this, "java/io/ByteArrayOutputStream", "buf", "[B").await?;
+    async fn ensure_capacity(jvm: &Jvm, this: &ClassInstanceRef<Self>, capacity: usize) -> Result<()> {
+        let old_buf: Arc<dyn ClassInstance> = jvm.get_field(this, "java/io/ByteArrayOutputStream", "buf", "[B").await?;
         let current_capacity = jvm.array_length(&old_buf).await?;
 
         if current_capacity < capacity {

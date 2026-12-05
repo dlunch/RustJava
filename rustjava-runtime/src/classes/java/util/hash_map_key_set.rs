@@ -15,11 +15,11 @@ pub struct HashMapKeySet {
 #[java_methods]
 impl HashMapKeySet {
     #[method(constructor)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, map: ClassInstanceRef<HashMap>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, map: ClassInstanceRef<HashMap>) -> Result<()> {
         tracing::debug!("java.util.HashMap$KeySet::<init>({this:?}, {map:?})");
 
         let _: () = jvm.invoke_special(&this, "java/util/AbstractSet", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/HashMap$KeySet", "map", "Ljava/util/HashMap;", map)
+        jvm.put_field(&this, "java/util/HashMap$KeySet", "map", "Ljava/util/HashMap;", map)
             .await?;
 
         Ok(())

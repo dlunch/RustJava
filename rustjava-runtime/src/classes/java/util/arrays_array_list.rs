@@ -17,9 +17,9 @@ pub struct ArraysArrayList {
 #[java_methods]
 impl ArraysArrayList {
     #[method(constructor)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, array: ClassInstanceRef<Array<Object>>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, array: ClassInstanceRef<Array<Object>>) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/util/AbstractList", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/Arrays$ArrayList", "a", "[Ljava/lang/Object;", array)
+        jvm.put_field(&this, "java/util/Arrays$ArrayList", "a", "[Ljava/lang/Object;", array)
             .await
     }
 
@@ -47,7 +47,7 @@ impl ArraysArrayList {
         index: i32,
         element: ClassInstanceRef<Object>,
     ) -> Result<ClassInstanceRef<Object>> {
-        let mut array: ClassInstanceRef<Array<Object>> = jvm.get_field(&this, "java/util/Arrays$ArrayList", "a", "[Ljava/lang/Object;").await?;
+        let array: ClassInstanceRef<Array<Object>> = jvm.get_field(&this, "java/util/Arrays$ArrayList", "a", "[Ljava/lang/Object;").await?;
         let length = jvm.array_length(&array).await?;
         if index < 0 || index as usize >= length {
             return Err(jvm.exception("java/lang/IndexOutOfBoundsException", "index").await);
@@ -56,7 +56,7 @@ impl ArraysArrayList {
             return Err(jvm.exception("java/lang/ArrayStoreException", &element.class_definition().name()).await);
         }
         let previous = jvm.load_array(&array, index as usize, 1).await?.remove(0);
-        jvm.store_array(&mut array, index as usize, core::iter::once(element)).await?;
+        jvm.store_array(&array, index as usize, core::iter::once(element)).await?;
         Ok(previous)
     }
 

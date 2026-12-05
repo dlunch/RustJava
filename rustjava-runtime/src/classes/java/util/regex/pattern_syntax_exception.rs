@@ -37,7 +37,7 @@ impl PatternSyntaxException {
     async fn init(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         description: ClassInstanceRef<String>,
         pattern: ClassInstanceRef<String>,
         index: i32,
@@ -47,24 +47,11 @@ impl PatternSyntaxException {
         let _: () = jvm
             .invoke_special(&this, "java/lang/IllegalArgumentException", "<init>", "()V", ())
             .await?;
-        jvm.put_field(
-            &mut this,
-            "java/util/regex/PatternSyntaxException",
-            "desc",
-            "Ljava/lang/String;",
-            description,
-        )
-        .await?;
-        jvm.put_field(
-            &mut this,
-            "java/util/regex/PatternSyntaxException",
-            "pattern",
-            "Ljava/lang/String;",
-            pattern,
-        )
-        .await?;
-        jvm.put_field(&mut this, "java/util/regex/PatternSyntaxException", "index", "I", index)
-            .await
+        jvm.put_field(&this, "java/util/regex/PatternSyntaxException", "desc", "Ljava/lang/String;", description)
+            .await?;
+        jvm.put_field(&this, "java/util/regex/PatternSyntaxException", "pattern", "Ljava/lang/String;", pattern)
+            .await?;
+        jvm.put_field(&this, "java/util/regex/PatternSyntaxException", "index", "I", index).await
     }
 
     #[method(public)]

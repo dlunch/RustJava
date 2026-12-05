@@ -14,11 +14,11 @@ pub struct Reference {
 #[java_methods]
 impl Reference {
     #[method(constructor)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, referent: ClassInstanceRef<Object>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, referent: ClassInstanceRef<Object>) -> Result<()> {
         tracing::debug!("java.lang.ref.Reference::<init>({this:?}, {referent:?})");
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/lang/ref/Reference", "referent", "Ljava/lang/Object;", referent)
+        jvm.put_field(&this, "java/lang/ref/Reference", "referent", "Ljava/lang/Object;", referent)
             .await?;
 
         Ok(())
@@ -32,11 +32,11 @@ impl Reference {
     }
 
     #[method(public)]
-    async fn clear(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn clear(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.lang.ref.Reference::clear({this:?})");
 
         jvm.put_field(
-            &mut this,
+            &this,
             "java/lang/ref/Reference",
             "referent",
             "Ljava/lang/Object;",

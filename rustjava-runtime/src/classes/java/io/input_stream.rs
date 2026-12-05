@@ -36,7 +36,7 @@ impl InputStream {
         jvm: &Jvm,
         _: &mut RuntimeContext,
         this: ClassInstanceRef<Self>,
-        mut b: ClassInstanceRef<Array<i8>>,
+        b: ClassInstanceRef<Array<i8>>,
         off: i32,
         len: i32,
     ) -> Result<i32> {
@@ -57,7 +57,7 @@ impl InputStream {
         if first == -1 {
             return Ok(-1);
         }
-        jvm.store_array(&mut b, off as usize, [first as i8]).await?;
+        jvm.store_array(&b, off as usize, [first as i8]).await?;
 
         let mut count = 1;
         while count < len {
@@ -65,7 +65,7 @@ impl InputStream {
             if value == -1 {
                 break;
             }
-            jvm.store_array(&mut b, (off + count) as usize, [value as i8]).await?;
+            jvm.store_array(&b, (off + count) as usize, [value as i8]).await?;
             count += 1;
         }
 

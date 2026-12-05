@@ -40,7 +40,7 @@ impl Matcher {
     async fn init(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         pattern: ClassInstanceRef<Pattern>,
         input: ClassInstanceRef<CharSequence>,
     ) -> Result<()> {
@@ -57,23 +57,17 @@ impl Matcher {
         let flags: i32 = jvm.get_field(&pattern, "java/util/regex/Pattern", "flags", "I").await?;
         let source_text = JavaLangString::to_rust_string(jvm, &source).await?;
         let regex = Pattern::build_regex(jvm, &source_text, &source, flags, false).await?;
-        let mut groups = jvm.instantiate_array("I", regex.captures_len() * 2).await?;
-        jvm.store_array(&mut groups, 0, vec![-1i32; regex.captures_len() * 2]).await?;
+        let groups = jvm.instantiate_array("I", regex.captures_len() * 2).await?;
+        jvm.store_array(&groups, 0, vec![-1i32; regex.captures_len() * 2]).await?;
 
-        jvm.put_field(
-            &mut this,
-            "java/util/regex/Matcher",
-            "parentPattern",
-            "Ljava/util/regex/Pattern;",
-            pattern,
-        )
-        .await?;
-        jvm.put_field(&mut this, "java/util/regex/Matcher", "text", "Ljava/lang/CharSequence;", input)
+        jvm.put_field(&this, "java/util/regex/Matcher", "parentPattern", "Ljava/util/regex/Pattern;", pattern)
             .await?;
-        jvm.put_field(&mut this, "java/util/regex/Matcher", "groups", "[I", groups).await?;
-        jvm.put_field(&mut this, "java/util/regex/Matcher", "searchPosition", "I", 0).await?;
-        jvm.put_field(&mut this, "java/util/regex/Matcher", "appendPosition", "I", 0).await?;
-        jvm.put_field(&mut this, "java/util/regex/Matcher", "hasMatch", "Z", false).await
+        jvm.put_field(&this, "java/util/regex/Matcher", "text", "Ljava/lang/CharSequence;", input)
+            .await?;
+        jvm.put_field(&this, "java/util/regex/Matcher", "groups", "[I", groups).await?;
+        jvm.put_field(&this, "java/util/regex/Matcher", "searchPosition", "I", 0).await?;
+        jvm.put_field(&this, "java/util/regex/Matcher", "appendPosition", "I", 0).await?;
+        jvm.put_field(&this, "java/util/regex/Matcher", "hasMatch", "Z", false).await
     }
 
     #[method(public)]
@@ -85,15 +79,15 @@ impl Matcher {
     }
 
     #[method(public)]
-    async fn reset(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Self>> {
+    async fn reset(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Self>> {
         tracing::debug!("java.util.regex.Matcher::reset({this:?})");
 
-        let mut groups: ClassInstanceRef<Array<i32>> = jvm.get_field(&this, "java/util/regex/Matcher", "groups", "[I").await?;
+        let groups: ClassInstanceRef<Array<i32>> = jvm.get_field(&this, "java/util/regex/Matcher", "groups", "[I").await?;
         let length = jvm.array_length(&groups).await?;
-        jvm.store_array(&mut groups, 0, vec![-1i32; length]).await?;
-        jvm.put_field(&mut this, "java/util/regex/Matcher", "searchPosition", "I", 0).await?;
-        jvm.put_field(&mut this, "java/util/regex/Matcher", "appendPosition", "I", 0).await?;
-        jvm.put_field(&mut this, "java/util/regex/Matcher", "hasMatch", "Z", false).await?;
+        jvm.store_array(&groups, 0, vec![-1i32; length]).await?;
+        jvm.put_field(&this, "java/util/regex/Matcher", "searchPosition", "I", 0).await?;
+        jvm.put_field(&this, "java/util/regex/Matcher", "appendPosition", "I", 0).await?;
+        jvm.put_field(&this, "java/util/regex/Matcher", "hasMatch", "Z", false).await?;
         Ok(this)
     }
 
@@ -101,7 +95,7 @@ impl Matcher {
     async fn reset_with_input(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         input: ClassInstanceRef<CharSequence>,
     ) -> Result<ClassInstanceRef<Self>> {
         tracing::debug!("java.util.regex.Matcher::reset({this:?}, {input:?})");
@@ -110,33 +104,33 @@ impl Matcher {
             return Err(jvm.exception("java/lang/NullPointerException", "input is null").await);
         }
 
-        jvm.put_field(&mut this, "java/util/regex/Matcher", "text", "Ljava/lang/CharSequence;", input)
+        jvm.put_field(&this, "java/util/regex/Matcher", "text", "Ljava/lang/CharSequence;", input)
             .await?;
-        let mut groups: ClassInstanceRef<Array<i32>> = jvm.get_field(&this, "java/util/regex/Matcher", "groups", "[I").await?;
+        let groups: ClassInstanceRef<Array<i32>> = jvm.get_field(&this, "java/util/regex/Matcher", "groups", "[I").await?;
         let length = jvm.array_length(&groups).await?;
-        jvm.store_array(&mut groups, 0, vec![-1i32; length]).await?;
-        jvm.put_field(&mut this, "java/util/regex/Matcher", "searchPosition", "I", 0).await?;
-        jvm.put_field(&mut this, "java/util/regex/Matcher", "appendPosition", "I", 0).await?;
-        jvm.put_field(&mut this, "java/util/regex/Matcher", "hasMatch", "Z", false).await?;
+        jvm.store_array(&groups, 0, vec![-1i32; length]).await?;
+        jvm.put_field(&this, "java/util/regex/Matcher", "searchPosition", "I", 0).await?;
+        jvm.put_field(&this, "java/util/regex/Matcher", "appendPosition", "I", 0).await?;
+        jvm.put_field(&this, "java/util/regex/Matcher", "hasMatch", "Z", false).await?;
         Ok(this)
     }
 
     #[method(public)]
-    async fn matches(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<bool> {
+    async fn matches(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<bool> {
         tracing::debug!("java.util.regex.Matcher::matches({this:?})");
 
-        Self::execute_match(jvm, &mut this, MatchMode::Full).await
+        Self::execute_match(jvm, &this, MatchMode::Full).await
     }
 
     #[method(public)]
-    async fn looking_at(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<bool> {
+    async fn looking_at(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<bool> {
         tracing::debug!("java.util.regex.Matcher::lookingAt({this:?})");
 
-        Self::execute_match(jvm, &mut this, MatchMode::Prefix).await
+        Self::execute_match(jvm, &this, MatchMode::Prefix).await
     }
 
     #[method(public)]
-    async fn find(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<bool> {
+    async fn find(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<bool> {
         tracing::debug!("java.util.regex.Matcher::find({this:?})");
 
         let search_position: i32 = jvm.get_field(&this, "java/util/regex/Matcher", "searchPosition", "I").await?;
@@ -150,17 +144,17 @@ impl Matcher {
             let range: Vec<i32> = jvm.load_array(&groups, 0, 2).await?;
             if range[0] == range[1] && range[1] == search_position {
                 let length = jvm.array_length(&groups).await?;
-                let mut groups = groups;
-                jvm.store_array(&mut groups, 0, vec![-1i32; length]).await?;
-                jvm.put_field(&mut this, "java/util/regex/Matcher", "searchPosition", "I", -1).await?;
-                jvm.put_field(&mut this, "java/util/regex/Matcher", "hasMatch", "Z", false).await?;
+                let groups = groups;
+                jvm.store_array(&groups, 0, vec![-1i32; length]).await?;
+                jvm.put_field(&this, "java/util/regex/Matcher", "searchPosition", "I", -1).await?;
+                jvm.put_field(&this, "java/util/regex/Matcher", "hasMatch", "Z", false).await?;
                 return Ok(false);
             }
         }
 
         Self::execute_match(
             jvm,
-            &mut this,
+            &this,
             MatchMode::Find {
                 start: search_position,
                 reset: false,
@@ -170,7 +164,7 @@ impl Matcher {
     }
 
     #[method(name = "find", public)]
-    async fn find_from(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, start: i32) -> Result<bool> {
+    async fn find_from(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, start: i32) -> Result<bool> {
         tracing::debug!("java.util.regex.Matcher::find({this:?}, {start})");
 
         if start < 0 {
@@ -184,7 +178,7 @@ impl Matcher {
             return Err(jvm.exception("java/lang/IndexOutOfBoundsException", "Illegal start index").await);
         }
 
-        Self::execute_match(jvm, &mut this, MatchMode::Find { start, reset: true }).await
+        Self::execute_match(jvm, &this, MatchMode::Find { start, reset: true }).await
     }
 
     #[method(public)]
@@ -276,7 +270,7 @@ impl Matcher {
     async fn append_replacement(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         buffer: ClassInstanceRef<StringBuffer>,
         replacement: ClassInstanceRef<String>,
     ) -> Result<ClassInstanceRef<Self>> {
@@ -329,7 +323,7 @@ impl Matcher {
                 (expanded,),
             )
             .await?;
-        jvm.put_field(&mut this, "java/util/regex/Matcher", "appendPosition", "I", match_range[1])
+        jvm.put_field(&this, "java/util/regex/Matcher", "appendPosition", "I", match_range[1])
             .await?;
         Ok(this)
     }
@@ -559,11 +553,11 @@ impl Matcher {
         Ok(expanded)
     }
 
-    async fn execute_match(jvm: &Jvm, this: &mut ClassInstanceRef<Self>, mode: MatchMode) -> Result<bool> {
+    async fn execute_match(jvm: &Jvm, this: &ClassInstanceRef<Self>, mode: MatchMode) -> Result<bool> {
         if let MatchMode::Find { start, reset: true } = mode {
-            let mut groups: ClassInstanceRef<Array<i32>> = jvm.get_field(this, "java/util/regex/Matcher", "groups", "[I").await?;
+            let groups: ClassInstanceRef<Array<i32>> = jvm.get_field(this, "java/util/regex/Matcher", "groups", "[I").await?;
             let length = jvm.array_length(&groups).await?;
-            jvm.store_array(&mut groups, 0, vec![-1i32; length]).await?;
+            jvm.store_array(&groups, 0, vec![-1i32; length]).await?;
             jvm.put_field(this, "java/util/regex/Matcher", "searchPosition", "I", start).await?;
             jvm.put_field(this, "java/util/regex/Matcher", "appendPosition", "I", 0).await?;
             jvm.put_field(this, "java/util/regex/Matcher", "hasMatch", "Z", false).await?;
@@ -579,9 +573,9 @@ impl Matcher {
         if let MatchMode::Find { start, .. } = mode
             && start as usize > utf16.len()
         {
-            let mut groups: ClassInstanceRef<Array<i32>> = jvm.get_field(this, "java/util/regex/Matcher", "groups", "[I").await?;
+            let groups: ClassInstanceRef<Array<i32>> = jvm.get_field(this, "java/util/regex/Matcher", "groups", "[I").await?;
             let length = jvm.array_length(&groups).await?;
-            jvm.store_array(&mut groups, 0, vec![-1i32; length]).await?;
+            jvm.store_array(&groups, 0, vec![-1i32; length]).await?;
             jvm.put_field(this, "java/util/regex/Matcher", "searchPosition", "I", -1).await?;
             jvm.put_field(this, "java/util/regex/Matcher", "hasMatch", "Z", false).await?;
             return Ok(false);
@@ -605,9 +599,9 @@ impl Matcher {
             MatchMode::Find { start, .. } => regex.captures_at(&rust, Self::utf16_to_byte(&rust, start as usize)),
         };
         let Some(captures) = captures else {
-            let mut groups: ClassInstanceRef<Array<i32>> = jvm.get_field(this, "java/util/regex/Matcher", "groups", "[I").await?;
+            let groups: ClassInstanceRef<Array<i32>> = jvm.get_field(this, "java/util/regex/Matcher", "groups", "[I").await?;
             let length = jvm.array_length(&groups).await?;
-            jvm.store_array(&mut groups, 0, vec![-1i32; length]).await?;
+            jvm.store_array(&groups, 0, vec![-1i32; length]).await?;
             jvm.put_field(
                 this,
                 "java/util/regex/Matcher",
@@ -634,8 +628,8 @@ impl Matcher {
                 }
             })
             .collect::<Vec<_>>();
-        let mut groups: ClassInstanceRef<Array<i32>> = jvm.get_field(this, "java/util/regex/Matcher", "groups", "[I").await?;
-        jvm.store_array(&mut groups, 0, ranges).await?;
+        let groups: ClassInstanceRef<Array<i32>> = jvm.get_field(this, "java/util/regex/Matcher", "groups", "[I").await?;
+        jvm.store_array(&groups, 0, ranges).await?;
 
         let end = Self::byte_to_utf16(&rust, byte_range.1) as i32;
         let search_position = if byte_range.0 == byte_range.1 && byte_range.1 < rust.len() {

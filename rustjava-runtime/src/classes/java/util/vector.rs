@@ -1,7 +1,7 @@
 use alloc::{
-    boxed::Box,
     format,
     string::{String as RustString, ToString},
+    sync::Arc,
     vec::Vec,
 };
 
@@ -53,7 +53,7 @@ impl Vector {
     async fn init_with_capacity_increment(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         capacity: i32,
         capacity_increment: i32,
     ) -> Result<()> {
@@ -68,10 +68,10 @@ impl Vector {
         let _: () = jvm.invoke_special(&this, "java/util/AbstractList", "<init>", "()V", ()).await?;
 
         let element_data = jvm.instantiate_array("Ljava/lang/Object;", capacity as _).await?;
-        jvm.put_field(&mut this, "java/util/Vector", "elementData", "[Ljava/lang/Object;", element_data)
+        jvm.put_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;", element_data)
             .await?;
-        jvm.put_field(&mut this, "java/util/Vector", "elementCount", "I", 0).await?;
-        jvm.put_field(&mut this, "java/util/Vector", "capacityIncrement", "I", capacity_increment)
+        jvm.put_field(&this, "java/util/Vector", "elementCount", "I", 0).await?;
+        jvm.put_field(&this, "java/util/Vector", "capacityIncrement", "I", capacity_increment)
             .await?;
 
         Ok(())
@@ -102,17 +102,12 @@ impl Vector {
 
     #[method(public, synchronized)]
     async fn capacity(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<i32> {
-        let element_data: Box<dyn ClassInstance> = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
+        let element_data: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
         Ok(jvm.array_length(&element_data).await? as i32)
     }
 
     #[method(public, synchronized)]
-    async fn copy_into(
-        jvm: &Jvm,
-        _: &mut RuntimeContext,
-        this: ClassInstanceRef<Self>,
-        mut destination: ClassInstanceRef<Array<Object>>,
-    ) -> Result<()> {
+    async fn copy_into(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, destination: ClassInstanceRef<Array<Object>>) -> Result<()> {
         tracing::debug!("java.util.Vector::copyInto({this:?}, {destination:?})");
 
         if destination.is_null() {
@@ -120,9 +115,9 @@ impl Vector {
         }
 
         let element_count: i32 = jvm.get_field(&this, "java/util/Vector", "elementCount", "I").await?;
-        let element_data: Box<dyn ClassInstance> = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
+        let element_data: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
         let elements: Vec<ClassInstanceRef<Object>> = jvm.load_array(&element_data, 0, element_count as usize).await?;
-        jvm.store_array(&mut destination, 0, elements).await
+        jvm.store_array(&destination, 0, elements).await
     }
 
     #[method(descriptor = "()Ljava/util/Enumeration;", public)]
@@ -139,25 +134,24 @@ impl Vector {
     }
 
     #[method(name = "ensureCapacity", public, synchronized)]
-    async fn ensure_capacity_api(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, min_capacity: i32) -> Result<()> {
+    async fn ensure_capacity_api(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, min_capacity: i32) -> Result<()> {
         tracing::debug!("java.util.Vector::ensureCapacity({this:?}, {min_capacity:?})");
 
         if min_capacity > 0 {
-            Self::ensure_capacity(jvm, &mut this, min_capacity as usize).await?;
+            Self::ensure_capacity(jvm, &this, min_capacity as usize).await?;
         }
 
         Ok(())
     }
 
     #[method(public, synchronized)]
-    async fn add(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, element: ClassInstanceRef<Object>) -> Result<bool> {
+    async fn add(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, element: ClassInstanceRef<Object>) -> Result<bool> {
         tracing::debug!("java.util.Vector::add({this:?}, {element:?})");
 
         let element_count: i32 = jvm.get_field(&this, "java/util/Vector", "elementCount", "I").await?;
-        let mut element_data = Self::ensure_capacity(jvm, &mut this, (element_count + 1) as _).await?;
-        jvm.store_array(&mut element_data, element_count as _, core::iter::once(element)).await?;
-        jvm.put_field(&mut this, "java/util/Vector", "elementCount", "I", element_count + 1)
-            .await?;
+        let element_data = Self::ensure_capacity(jvm, &this, (element_count + 1) as _).await?;
+        jvm.store_array(&element_data, element_count as _, core::iter::once(element)).await?;
+        jvm.put_field(&this, "java/util/Vector", "elementCount", "I", element_count + 1).await?;
 
         Ok(true)
     }
@@ -178,14 +172,13 @@ impl Vector {
     }
 
     #[method(public, synchronized)]
-    async fn add_element(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, element: ClassInstanceRef<Object>) -> Result<()> {
+    async fn add_element(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, element: ClassInstanceRef<Object>) -> Result<()> {
         tracing::debug!("java.util.Vector::addElement({this:?}, {element:?})");
 
         let element_count: i32 = jvm.get_field(&this, "java/util/Vector", "elementCount", "I").await?;
-        let mut element_data = Self::ensure_capacity(jvm, &mut this, (element_count + 1) as _).await?;
-        jvm.store_array(&mut element_data, element_count as _, core::iter::once(element)).await?;
-        jvm.put_field(&mut this, "java/util/Vector", "elementCount", "I", element_count + 1)
-            .await?;
+        let element_data = Self::ensure_capacity(jvm, &this, (element_count + 1) as _).await?;
+        jvm.store_array(&element_data, element_count as _, core::iter::once(element)).await?;
+        jvm.put_field(&this, "java/util/Vector", "elementCount", "I", element_count + 1).await?;
 
         Ok(())
     }
@@ -194,7 +187,7 @@ impl Vector {
     async fn insert_element_at(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         element: ClassInstanceRef<Object>,
         index: i32,
     ) -> Result<()> {
@@ -206,17 +199,16 @@ impl Vector {
                 .exception("java/lang/ArrayIndexOutOfBoundsException", &format!("{index} > {element_count}"))
                 .await);
         }
-        let mut element_data = Self::ensure_capacity(jvm, &mut this, (element_count + 1) as _).await?;
+        let element_data = Self::ensure_capacity(jvm, &this, (element_count + 1) as _).await?;
 
         let num_to_move = element_count - index;
         if num_to_move > 0 {
             let to_shift: Vec<ClassInstanceRef<Object>> = jvm.load_array(&element_data, index as _, num_to_move as _).await?;
-            jvm.store_array(&mut element_data, (index + 1) as _, to_shift).await?;
+            jvm.store_array(&element_data, (index + 1) as _, to_shift).await?;
         }
 
-        jvm.store_array(&mut element_data, index as _, core::iter::once(element)).await?;
-        jvm.put_field(&mut this, "java/util/Vector", "elementCount", "I", element_count + 1)
-            .await?;
+        jvm.store_array(&element_data, index as _, core::iter::once(element)).await?;
+        jvm.put_field(&this, "java/util/Vector", "elementCount", "I", element_count + 1).await?;
 
         Ok(())
     }
@@ -232,7 +224,7 @@ impl Vector {
                 .await);
         }
 
-        let element_data: Box<dyn ClassInstance> = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
+        let element_data: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
         let element: ClassInstanceRef<Object> = jvm.load_array(&element_data, index as _, 1).await?.into_iter().next().unwrap();
 
         Ok(element)
@@ -263,9 +255,9 @@ impl Vector {
                 .await);
         }
 
-        let mut element_data = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
+        let element_data: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
         let old_element: ClassInstanceRef<Object> = jvm.load_array(&element_data, index as _, 1).await?.into_iter().next().unwrap();
-        jvm.store_array(&mut element_data, index as _, core::iter::once(element)).await?;
+        jvm.store_array(&element_data, index as _, core::iter::once(element)).await?;
 
         Ok(old_element)
     }
@@ -287,7 +279,7 @@ impl Vector {
     }
 
     #[method(public, synchronized)]
-    async fn remove(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, index: i32) -> Result<ClassInstanceRef<Object>> {
+    async fn remove(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, index: i32) -> Result<ClassInstanceRef<Object>> {
         tracing::debug!("java.util.Vector::remove({this:?}, {index:?})");
 
         let element_count: i32 = jvm.get_field(&this, "java/util/Vector", "elementCount", "I").await?;
@@ -297,20 +289,19 @@ impl Vector {
                 .await);
         }
 
-        let mut element_data = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
+        let element_data: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
         let removed: ClassInstanceRef<Object> = jvm.load_array(&element_data, index as _, 1).await?.into_iter().next().unwrap();
 
         let num_to_move = element_count - index - 1;
         if num_to_move > 0 {
             let to_shift: Vec<ClassInstanceRef<Object>> = jvm.load_array(&element_data, (index + 1) as _, num_to_move as _).await?;
-            jvm.store_array(&mut element_data, index as _, to_shift).await?;
+            jvm.store_array(&element_data, index as _, to_shift).await?;
         }
 
         let null_ref: ClassInstanceRef<Object> = None.into();
-        jvm.store_array(&mut element_data, (element_count - 1) as _, core::iter::once(null_ref))
+        jvm.store_array(&element_data, (element_count - 1) as _, core::iter::once(null_ref))
             .await?;
-        jvm.put_field(&mut this, "java/util/Vector", "elementCount", "I", element_count - 1)
-            .await?;
+        jvm.put_field(&this, "java/util/Vector", "elementCount", "I", element_count - 1).await?;
 
         Ok(removed)
     }
@@ -324,24 +315,24 @@ impl Vector {
     }
 
     #[method(public, synchronized)]
-    async fn remove_all_elements(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn remove_all_elements(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.util.Vector::removeAllElements({this:?})");
 
         let element_count: i32 = jvm.get_field(&this, "java/util/Vector", "elementCount", "I").await?;
-        let mut element_data = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
+        let element_data: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
 
         let nulls: Vec<ClassInstanceRef<Object>> = (0..element_count).map(|_| None.into()).collect();
         if !nulls.is_empty() {
-            jvm.store_array(&mut element_data, 0, nulls).await?;
+            jvm.store_array(&element_data, 0, nulls).await?;
         }
 
-        jvm.put_field(&mut this, "java/util/Vector", "elementCount", "I", 0).await?;
+        jvm.put_field(&this, "java/util/Vector", "elementCount", "I", 0).await?;
 
         Ok(())
     }
 
     #[method(public, synchronized)]
-    async fn remove_element_at(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, index: i32) -> Result<()> {
+    async fn remove_element_at(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, index: i32) -> Result<()> {
         tracing::debug!("java.util.Vector::removeElementAt({this:?}, {index:?})");
 
         let element_count: i32 = jvm.get_field(&this, "java/util/Vector", "elementCount", "I").await?;
@@ -351,19 +342,18 @@ impl Vector {
                 .await);
         }
 
-        let mut element_data = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
+        let element_data: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
 
         let num_to_move = element_count - index - 1;
         if num_to_move > 0 {
             let to_shift: Vec<ClassInstanceRef<Object>> = jvm.load_array(&element_data, (index + 1) as _, num_to_move as _).await?;
-            jvm.store_array(&mut element_data, index as _, to_shift).await?;
+            jvm.store_array(&element_data, index as _, to_shift).await?;
         }
 
         let null_ref: ClassInstanceRef<Object> = None.into();
-        jvm.store_array(&mut element_data, (element_count - 1) as _, core::iter::once(null_ref))
+        jvm.store_array(&element_data, (element_count - 1) as _, core::iter::once(null_ref))
             .await?;
-        jvm.put_field(&mut this, "java/util/Vector", "elementCount", "I", element_count - 1)
-            .await?;
+        jvm.put_field(&this, "java/util/Vector", "elementCount", "I", element_count - 1).await?;
 
         Ok(())
     }
@@ -391,7 +381,7 @@ impl Vector {
         }
 
         let element_count: i32 = jvm.get_field(&this, "java/util/Vector", "elementCount", "I").await?;
-        let element_data: Box<dyn ClassInstance> = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
+        let element_data: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
 
         for i in index..element_count {
             let item: ClassInstanceRef<Object> = jvm.load_array(&element_data, i as _, 1).await?.into_iter().next().unwrap();
@@ -460,7 +450,7 @@ impl Vector {
                 .await);
         }
 
-        let element_data: Box<dyn ClassInstance> = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
+        let element_data: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
 
         for i in (0..=index).rev() {
             let item: ClassInstanceRef<Object> = jvm.load_array(&element_data, i as _, 1).await?.into_iter().next().unwrap();
@@ -491,7 +481,7 @@ impl Vector {
             return Err(jvm.exception("java/util/NoSuchElementException", "Vector is empty").await);
         }
 
-        let element_data: Box<dyn ClassInstance> = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
+        let element_data: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
         let element: ClassInstanceRef<Object> = jvm.load_array(&element_data, 0, 1).await?.into_iter().next().unwrap();
 
         Ok(element)
@@ -506,7 +496,7 @@ impl Vector {
             return Err(jvm.exception("java/util/NoSuchElementException", "Vector is empty").await);
         }
 
-        let element_data: Box<dyn ClassInstance> = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
+        let element_data: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
         Ok(jvm
             .load_array::<ClassInstanceRef<Object>>(&element_data, (element_count - 1) as usize, 1)
             .await?
@@ -536,7 +526,7 @@ impl Vector {
     }
 
     #[method(public, synchronized)]
-    async fn set_size(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, new_size: i32) -> Result<()> {
+    async fn set_size(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, new_size: i32) -> Result<()> {
         tracing::debug!("java.util.Vector::setSize({this:?}, {new_size:?})");
 
         if new_size < 0 {
@@ -545,13 +535,13 @@ impl Vector {
 
         let element_count: i32 = jvm.get_field(&this, "java/util/Vector", "elementCount", "I").await?;
         if new_size > element_count {
-            Self::ensure_capacity(jvm, &mut this, new_size as usize).await?;
+            Self::ensure_capacity(jvm, &this, new_size as usize).await?;
         } else if new_size < element_count {
-            let mut element_data = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
+            let element_data: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
             let nulls: Vec<ClassInstanceRef<Object>> = (new_size..element_count).map(|_| None.into()).collect();
-            jvm.store_array(&mut element_data, new_size as usize, nulls).await?;
+            jvm.store_array(&element_data, new_size as usize, nulls).await?;
         }
-        jvm.put_field(&mut this, "java/util/Vector", "elementCount", "I", new_size).await
+        jvm.put_field(&this, "java/util/Vector", "elementCount", "I", new_size).await
     }
 
     #[method(public, synchronized)]
@@ -704,18 +694,18 @@ impl Vector {
     }
 
     #[method(public, synchronized)]
-    async fn trim_to_size(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn trim_to_size(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.util.Vector::trimToSize({this:?})");
 
         let element_count: i32 = jvm.get_field(&this, "java/util/Vector", "elementCount", "I").await?;
-        let element_data: Box<dyn ClassInstance> = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
+        let element_data: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
         let current_capacity = jvm.array_length(&element_data).await?;
 
         if (element_count as usize) < current_capacity {
             let elements: Vec<ClassInstanceRef<Object>> = jvm.load_array(&element_data, 0, element_count as _).await?;
-            let mut new_element_data = jvm.instantiate_array("Ljava/lang/Object;", element_count as _).await?;
-            jvm.store_array(&mut new_element_data, 0, elements).await?;
-            jvm.put_field(&mut this, "java/util/Vector", "elementData", "[Ljava/lang/Object;", new_element_data)
+            let new_element_data = jvm.instantiate_array("Ljava/lang/Object;", element_count as _).await?;
+            jvm.store_array(&new_element_data, 0, elements).await?;
+            jvm.put_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;", new_element_data)
                 .await?;
         }
 
@@ -727,7 +717,7 @@ impl Vector {
         tracing::debug!("java.util.Vector::toString({this:?})");
 
         let element_count: i32 = jvm.get_field(&this, "java/util/Vector", "elementCount", "I").await?;
-        let element_data: Box<dyn ClassInstance> = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
+        let element_data: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
         let elements: Vec<ClassInstanceRef<Object>> = jvm.load_array(&element_data, 0, element_count as usize).await?;
         let mut result = RustString::from("[");
         for (index, element) in elements.into_iter().enumerate() {
@@ -751,7 +741,7 @@ impl Vector {
         Ok(JavaLangString::from_rust_string(jvm, &result).await?.into())
     }
 
-    async fn ensure_capacity(jvm: &Jvm, this: &mut ClassInstanceRef<Self>, min_capacity: usize) -> Result<ClassInstanceRef<Array<Object>>> {
+    async fn ensure_capacity(jvm: &Jvm, this: &ClassInstanceRef<Self>, min_capacity: usize) -> Result<ClassInstanceRef<Array<Object>>> {
         let element_data: ClassInstanceRef<Array<Object>> = jvm.get_field(this, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
         let current_capacity = jvm.array_length(&element_data).await?;
 
@@ -767,8 +757,8 @@ impl Vector {
             let element_count: i32 = jvm.get_field(this, "java/util/Vector", "elementCount", "I").await?;
             let old_elements: Vec<ClassInstanceRef<Object>> = jvm.load_array(&element_data, 0, element_count as _).await?;
 
-            let mut new_element_data = jvm.instantiate_array("Ljava/lang/Object;", new_capacity).await?;
-            jvm.store_array(&mut new_element_data, 0, old_elements).await?;
+            let new_element_data = jvm.instantiate_array("Ljava/lang/Object;", new_capacity).await?;
+            jvm.store_array(&new_element_data, 0, old_elements).await?;
             jvm.put_field(this, "java/util/Vector", "elementData", "[Ljava/lang/Object;", new_element_data.clone())
                 .await?;
             return Ok(new_element_data.into());
@@ -801,9 +791,9 @@ impl Vector {
 
         let len = len as usize;
         let elements: Vec<ClassInstanceRef<Object>> = if len == 0 { Vec::new() } else { jvm.load_array(source, 0, len).await? };
-        let mut copy: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", len).await?.into();
+        let copy: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", len).await?.into();
         if !elements.is_empty() {
-            jvm.store_array(&mut copy, 0, elements).await?;
+            jvm.store_array(&copy, 0, elements).await?;
         }
 
         Ok(copy)

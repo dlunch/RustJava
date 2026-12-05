@@ -15,11 +15,11 @@ pub struct HashtableValues {
 #[java_methods]
 impl HashtableValues {
     #[method(constructor)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, map: ClassInstanceRef<Hashtable>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, map: ClassInstanceRef<Hashtable>) -> Result<()> {
         tracing::debug!("java.util.Hashtable$Values::<init>({this:?}, {map:?})");
 
         let _: () = jvm.invoke_special(&this, "java/util/AbstractCollection", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/Hashtable$Values", "map", "Ljava/util/Hashtable;", map)
+        jvm.put_field(&this, "java/util/Hashtable$Values", "map", "Ljava/util/Hashtable;", map)
             .await?;
 
         Ok(())

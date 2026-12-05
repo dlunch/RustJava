@@ -19,13 +19,13 @@ pub struct CollectionsUnmodifiableCollection {
 #[java_methods]
 impl CollectionsUnmodifiableCollection {
     #[method(constructor, descriptor = "(Ljava/util/Collection;)V")]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, collection: ClassInstanceRef<Object>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, collection: ClassInstanceRef<Object>) -> Result<()> {
         if collection.is_null() {
             return Err(jvm.exception("java/lang/NullPointerException", "collection").await);
         }
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/Collections$UnmodifiableCollection",
             "c",
             "Ljava/util/Collection;",
