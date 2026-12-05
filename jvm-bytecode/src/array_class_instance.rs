@@ -208,8 +208,8 @@ impl ArrayRawBuffer for ArrayRawBufferImpl {
     fn read(&self, offset: usize, buffer: &mut [u8]) -> Result<()> {
         match &*self.inner.elements.read() {
             ArrayElements::Primitive(x) => {
-                let element_size = ArrayClassInstanceImpl::primitive_element_size(&self.inner.element_type);
-                let values_raw = &x[offset * element_size..offset * element_size + buffer.len() * element_size];
+                let start = offset * ArrayClassInstanceImpl::primitive_element_size(&self.inner.element_type);
+                let values_raw = &x[start..start + buffer.len()];
 
                 buffer.copy_from_slice(values_raw);
             }
@@ -225,9 +225,9 @@ impl ArrayRawBuffer for ArrayRawBufferImpl {
 impl ArrayRawBufferMut for ArrayRawBufferImpl {
     fn write(&mut self, offset: usize, buffer: &[u8]) -> Result<()> {
         if let ArrayElements::Primitive(x) = &mut *self.inner.elements.write() {
-            let element_size = ArrayClassInstanceImpl::primitive_element_size(&self.inner.element_type);
+            let start = offset * ArrayClassInstanceImpl::primitive_element_size(&self.inner.element_type);
 
-            x[offset * element_size..offset * element_size + buffer.len() * element_size].copy_from_slice(buffer);
+            x[start..start + buffer.len()].copy_from_slice(buffer);
         } else {
             panic!("Expected primitive array");
         }
