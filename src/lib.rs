@@ -2,7 +2,7 @@ extern crate alloc;
 
 mod runtime;
 
-use std::{env, io::Write, path::Path};
+use std::{env, io::Write, path::Path, sync::Arc};
 
 use jvm::{ClassInstance, JavaError, JavaValue, Jvm, Result, runtime::JavaLangString};
 use rustjava_runtime::{Runtime, get_bootstrap_class_loader};
@@ -53,7 +53,7 @@ async fn create_jvm<T>(stdout: T, start_type: &StartType<'_>, class_path: &[&Pat
 where
     T: Sync + Send + Write + 'static,
 {
-    let runtime = Box::new(RuntimeImpl::new(stdout)) as Box<dyn Runtime>;
+    let runtime = Arc::new(RuntimeImpl::new(stdout));
 
     let bootstrap_class_loader = get_bootstrap_class_loader(runtime.clone());
 

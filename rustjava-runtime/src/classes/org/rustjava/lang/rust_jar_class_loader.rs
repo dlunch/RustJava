@@ -75,7 +75,7 @@ impl RustJarClassLoader {
                 continue;
             }
 
-            if let Some(class) = runtime.find_rustjar_class(jvm, &class_path, &name).await? {
+            if let Some(class) = runtime.clone().find_rustjar_class(jvm, &class_path, &name).await? {
                 let class = jvm.register_class(class, Some(this.clone().into())).await?;
                 return Ok(class.into());
             }

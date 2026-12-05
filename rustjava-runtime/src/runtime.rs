@@ -1,9 +1,7 @@
 mod io;
 
-use alloc::boxed::Box;
+use alloc::{boxed::Box, sync::Arc};
 use core::time::Duration;
-
-use dyn_clone::{DynClone, clone_trait_object};
 
 use jvm::{ClassDefinition, Jvm, Result as JvmResult};
 
@@ -15,7 +13,7 @@ pub trait SpawnCallback: Sync + Send {
 }
 
 #[async_trait::async_trait]
-pub trait Runtime: Sync + Send + DynClone {
+pub trait Runtime: Sync + Send {
     async fn sleep(&self, duration: Duration);
     async fn r#yield(&self);
     fn spawn(&self, jvm: &Jvm, callback: Box<dyn SpawnCallback>);
@@ -34,9 +32,7 @@ pub trait Runtime: Sync + Send + DynClone {
     async fn unlink(&self, path: &str) -> IOResult<()>;
     async fn metadata(&self, path: &str) -> IOResult<FileStat>;
 
-    async fn find_rustjar_class(&self, jvm: &Jvm, classpath: &str, class: &str) -> JvmResult<Option<Box<dyn ClassDefinition>>>;
+    async fn find_rustjar_class(self: Arc<Self>, jvm: &Jvm, classpath: &str, class: &str) -> JvmResult<Option<Box<dyn ClassDefinition>>>;
     async fn define_class(&self, jvm: &Jvm, data: &[u8]) -> JvmResult<Box<dyn ClassDefinition>>;
     async fn define_array_class(&self, jvm: &Jvm, element_type_name: &str) -> JvmResult<Box<dyn ClassDefinition>>;
 }
-
-clone_trait_object!(Runtime);
