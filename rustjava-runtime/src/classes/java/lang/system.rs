@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, format, string::String as RustString, vec::Vec};
+use alloc::{boxed::Box, format, string::String as RustString, vec, vec::Vec};
 
 use jvm::{ClassInstance, ClassInstanceRef, JavaValue, Jvm, Result, runtime::JavaLangString};
 use jvm_class_proto::{java_class, java_methods};
@@ -118,6 +118,19 @@ impl System {
             return Err(jvm.exception("java/lang/ArrayIndexOutOfBoundsException", "arraycopy range").await);
         }
         // Snapshot the source so overlapping ranges work in either direction.
+        let element_size = match src_type {
+            JavaType::Boolean | JavaType::Byte => Some(1),
+            JavaType::Char | JavaType::Short => Some(2),
+            JavaType::Int | JavaType::Float => Some(4),
+            JavaType::Long | JavaType::Double => Some(8),
+            _ => None,
+        };
+        if let Some(element_size) = element_size {
+            let mut bytes = vec![0; count * element_size];
+            source.raw_buffer()?.read(src_pos as usize, &mut bytes)?;
+            return jvm.array_raw_buffer_mut(&mut dest).await?.write(dest_pos as usize, &bytes);
+        }
+
         let values: Vec<JavaValue> = jvm.load_array(&src, src_pos as usize, count).await?;
         if check_elements
             && let Some(index) = values
