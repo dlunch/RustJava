@@ -19,7 +19,7 @@ pub struct ArrayListItr {
 #[java_methods]
 impl ArrayListItr {
     #[method(constructor, descriptor = "(Ljava/util/List;I)V")]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, list: ClassInstanceRef<Object>, index: i32) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, list: ClassInstanceRef<Object>, index: i32) -> Result<()> {
         tracing::debug!("java.util.ArrayList$Itr::<init>({this:?}, {list:?}, {index:?})");
 
         let size: i32 = jvm.invoke_virtual(&list, &list.class_definition().name(), "size", "()I", ()).await?;
@@ -27,10 +27,9 @@ impl ArrayListItr {
             return Err(jvm.exception("java/lang/IndexOutOfBoundsException", "list iterator index").await);
         }
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/ArrayList$Itr", "list", "Ljava/util/List;", list)
-            .await?;
-        jvm.put_field(&mut this, "java/util/ArrayList$Itr", "cursor", "I", index).await?;
-        jvm.put_field(&mut this, "java/util/ArrayList$Itr", "lastReturned", "I", -1).await
+        jvm.put_field(&this, "java/util/ArrayList$Itr", "list", "Ljava/util/List;", list).await?;
+        jvm.put_field(&this, "java/util/ArrayList$Itr", "cursor", "I", index).await?;
+        jvm.put_field(&this, "java/util/ArrayList$Itr", "lastReturned", "I", -1).await
     }
 
     #[method(public)]
@@ -42,7 +41,7 @@ impl ArrayListItr {
     }
 
     #[method(public)]
-    async fn next(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
+    async fn next(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
         let list: ClassInstanceRef<Object> = jvm.get_field(&this, "java/util/ArrayList$Itr", "list", "Ljava/util/List;").await?;
         let cursor: i32 = jvm.get_field(&this, "java/util/ArrayList$Itr", "cursor", "I").await?;
         let size: i32 = jvm.invoke_virtual(&list, &list.class_definition().name(), "size", "()I", ()).await?;
@@ -52,13 +51,13 @@ impl ArrayListItr {
         let element = jvm
             .invoke_virtual(&list, &list.class_definition().name(), "get", "(I)Ljava/lang/Object;", (cursor,))
             .await?;
-        jvm.put_field(&mut this, "java/util/ArrayList$Itr", "cursor", "I", cursor + 1).await?;
-        jvm.put_field(&mut this, "java/util/ArrayList$Itr", "lastReturned", "I", cursor).await?;
+        jvm.put_field(&this, "java/util/ArrayList$Itr", "cursor", "I", cursor + 1).await?;
+        jvm.put_field(&this, "java/util/ArrayList$Itr", "lastReturned", "I", cursor).await?;
         Ok(element)
     }
 
     #[method(public)]
-    async fn remove(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn remove(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         let last_returned: i32 = jvm.get_field(&this, "java/util/ArrayList$Itr", "lastReturned", "I").await?;
         if last_returned < 0 {
             return Err(jvm.exception("java/lang/IllegalStateException", "iterator state").await);
@@ -75,9 +74,9 @@ impl ArrayListItr {
             .await?;
         let cursor: i32 = jvm.get_field(&this, "java/util/ArrayList$Itr", "cursor", "I").await?;
         if last_returned < cursor {
-            jvm.put_field(&mut this, "java/util/ArrayList$Itr", "cursor", "I", cursor - 1).await?;
+            jvm.put_field(&this, "java/util/ArrayList$Itr", "cursor", "I", cursor - 1).await?;
         }
-        jvm.put_field(&mut this, "java/util/ArrayList$Itr", "lastReturned", "I", -1).await
+        jvm.put_field(&this, "java/util/ArrayList$Itr", "lastReturned", "I", -1).await
     }
 }
 
@@ -102,7 +101,7 @@ impl ArrayListListItr {
     }
 
     #[method(public)]
-    async fn previous(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
+    async fn previous(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
         let cursor: i32 = jvm.get_field(&this, "java/util/ArrayList$Itr", "cursor", "I").await?;
         if cursor <= 0 {
             return Err(jvm.exception("java/util/NoSuchElementException", "ArrayList iterator exhausted").await);
@@ -112,8 +111,8 @@ impl ArrayListListItr {
         let element = jvm
             .invoke_virtual(&list, &list.class_definition().name(), "get", "(I)Ljava/lang/Object;", (index,))
             .await?;
-        jvm.put_field(&mut this, "java/util/ArrayList$Itr", "cursor", "I", index).await?;
-        jvm.put_field(&mut this, "java/util/ArrayList$Itr", "lastReturned", "I", index).await?;
+        jvm.put_field(&this, "java/util/ArrayList$Itr", "cursor", "I", index).await?;
+        jvm.put_field(&this, "java/util/ArrayList$Itr", "lastReturned", "I", index).await?;
         Ok(element)
     }
 
@@ -147,13 +146,13 @@ impl ArrayListListItr {
     }
 
     #[method(public)]
-    async fn add(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, element: ClassInstanceRef<Object>) -> Result<()> {
+    async fn add(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, element: ClassInstanceRef<Object>) -> Result<()> {
         let cursor: i32 = jvm.get_field(&this, "java/util/ArrayList$Itr", "cursor", "I").await?;
         let list: ClassInstanceRef<Object> = jvm.get_field(&this, "java/util/ArrayList$Itr", "list", "Ljava/util/List;").await?;
         let _: () = jvm
             .invoke_virtual(&list, &list.class_definition().name(), "add", "(ILjava/lang/Object;)V", (cursor, element))
             .await?;
-        jvm.put_field(&mut this, "java/util/ArrayList$Itr", "cursor", "I", cursor + 1).await?;
-        jvm.put_field(&mut this, "java/util/ArrayList$Itr", "lastReturned", "I", -1).await
+        jvm.put_field(&this, "java/util/ArrayList$Itr", "cursor", "I", cursor + 1).await?;
+        jvm.put_field(&this, "java/util/ArrayList$Itr", "lastReturned", "I", -1).await
     }
 }

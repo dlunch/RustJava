@@ -22,11 +22,11 @@ pub struct FieldPosition {
 #[java_methods]
 impl FieldPosition {
     #[method(constructor, public)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, field: i32) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, field: i32) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/text/FieldPosition", "field", "I", field).await?;
-        jvm.put_field(&mut this, "java/text/FieldPosition", "beginIndex", "I", 0).await?;
-        jvm.put_field(&mut this, "java/text/FieldPosition", "endIndex", "I", 0).await
+        jvm.put_field(&this, "java/text/FieldPosition", "field", "I", field).await?;
+        jvm.put_field(&this, "java/text/FieldPosition", "beginIndex", "I", 0).await?;
+        jvm.put_field(&this, "java/text/FieldPosition", "endIndex", "I", 0).await
     }
 
     #[method(public)]
@@ -45,13 +45,13 @@ impl FieldPosition {
     }
 
     #[method(public)]
-    async fn set_begin_index(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, value: i32) -> Result<()> {
-        jvm.put_field(&mut this, "java/text/FieldPosition", "beginIndex", "I", value).await
+    async fn set_begin_index(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: i32) -> Result<()> {
+        jvm.put_field(&this, "java/text/FieldPosition", "beginIndex", "I", value).await
     }
 
     #[method(public)]
-    async fn set_end_index(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, value: i32) -> Result<()> {
-        jvm.put_field(&mut this, "java/text/FieldPosition", "endIndex", "I", value).await
+    async fn set_end_index(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: i32) -> Result<()> {
+        jvm.put_field(&this, "java/text/FieldPosition", "endIndex", "I", value).await
     }
 
     #[method(public)]

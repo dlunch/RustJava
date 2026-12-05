@@ -25,11 +25,11 @@ pub struct LinkedList {
 #[java_methods]
 impl LinkedList {
     #[method(constructor, public)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/util/AbstractList", "<init>", "()V", ()).await?;
         let null_object: ClassInstanceRef<Object> = None.into();
         let null_entry: ClassInstanceRef<LinkedListEntry> = None.into();
-        let mut header: ClassInstanceRef<LinkedListEntry> = jvm
+        let header: ClassInstanceRef<LinkedListEntry> = jvm
             .new_class(
                 "java/util/LinkedList$Entry",
                 "(Ljava/lang/Object;Ljava/util/LinkedList$Entry;Ljava/util/LinkedList$Entry;)V",
@@ -38,26 +38,20 @@ impl LinkedList {
             .await?
             .into();
         let header_next = header.clone();
-        jvm.put_field(
-            &mut header,
-            "java/util/LinkedList$Entry",
-            "next",
-            "Ljava/util/LinkedList$Entry;",
-            header_next,
-        )
-        .await?;
+        jvm.put_field(&header, "java/util/LinkedList$Entry", "next", "Ljava/util/LinkedList$Entry;", header_next)
+            .await?;
         let header_previous = header.clone();
         jvm.put_field(
-            &mut header,
+            &header,
             "java/util/LinkedList$Entry",
             "previous",
             "Ljava/util/LinkedList$Entry;",
             header_previous,
         )
         .await?;
-        jvm.put_field(&mut this, "java/util/LinkedList", "header", "Ljava/util/LinkedList$Entry;", header)
+        jvm.put_field(&this, "java/util/LinkedList", "header", "Ljava/util/LinkedList$Entry;", header)
             .await?;
-        jvm.put_field(&mut this, "java/util/LinkedList", "size", "I", 0).await
+        jvm.put_field(&this, "java/util/LinkedList", "size", "I", 0).await
     }
 
     #[method(constructor, descriptor = "(Ljava/util/Collection;)V", public)]
@@ -171,11 +165,11 @@ impl LinkedList {
         index: i32,
         element: ClassInstanceRef<Object>,
     ) -> Result<ClassInstanceRef<Object>> {
-        let mut entry = Self::entry_at(jvm, &this, index).await?;
+        let entry = Self::entry_at(jvm, &this, index).await?;
         let old = jvm
             .get_field(&entry, "java/util/LinkedList$Entry", "element", "Ljava/lang/Object;")
             .await?;
-        jvm.put_field(&mut entry, "java/util/LinkedList$Entry", "element", "Ljava/lang/Object;", element)
+        jvm.put_field(&entry, "java/util/LinkedList$Entry", "element", "Ljava/lang/Object;", element)
             .await?;
         Ok(old)
     }
@@ -345,9 +339,9 @@ impl LinkedList {
         jvm: &Jvm,
         this: &ClassInstanceRef<Self>,
         element: ClassInstanceRef<Object>,
-        mut successor: ClassInstanceRef<LinkedListEntry>,
+        successor: ClassInstanceRef<LinkedListEntry>,
     ) -> Result<()> {
-        let mut predecessor: ClassInstanceRef<LinkedListEntry> = jvm
+        let predecessor: ClassInstanceRef<LinkedListEntry> = jvm
             .get_field(&successor, "java/util/LinkedList$Entry", "previous", "Ljava/util/LinkedList$Entry;")
             .await?;
         let entry: ClassInstanceRef<LinkedListEntry> = jvm
@@ -359,7 +353,7 @@ impl LinkedList {
             .await?
             .into();
         jvm.put_field(
-            &mut predecessor,
+            &predecessor,
             "java/util/LinkedList$Entry",
             "next",
             "Ljava/util/LinkedList$Entry;",
@@ -367,7 +361,7 @@ impl LinkedList {
         )
         .await?;
         jvm.put_field(
-            &mut successor,
+            &successor,
             "java/util/LinkedList$Entry",
             "previous",
             "Ljava/util/LinkedList$Entry;",
@@ -375,47 +369,37 @@ impl LinkedList {
         )
         .await?;
         let size: i32 = jvm.get_field(this, "java/util/LinkedList", "size", "I").await?;
-        let mut list = this.clone();
-        jvm.put_field(&mut list, "java/util/LinkedList", "size", "I", size + 1).await?;
+        let list = this.clone();
+        jvm.put_field(&list, "java/util/LinkedList", "size", "I", size + 1).await?;
         Ok(())
     }
 
-    async fn remove_entry(
-        jvm: &Jvm,
-        this: &ClassInstanceRef<Self>,
-        mut entry: ClassInstanceRef<LinkedListEntry>,
-    ) -> Result<ClassInstanceRef<Object>> {
-        let mut previous: ClassInstanceRef<LinkedListEntry> = jvm
+    async fn remove_entry(jvm: &Jvm, this: &ClassInstanceRef<Self>, entry: ClassInstanceRef<LinkedListEntry>) -> Result<ClassInstanceRef<Object>> {
+        let previous: ClassInstanceRef<LinkedListEntry> = jvm
             .get_field(&entry, "java/util/LinkedList$Entry", "previous", "Ljava/util/LinkedList$Entry;")
             .await?;
-        let mut next: ClassInstanceRef<LinkedListEntry> = jvm
+        let next: ClassInstanceRef<LinkedListEntry> = jvm
             .get_field(&entry, "java/util/LinkedList$Entry", "next", "Ljava/util/LinkedList$Entry;")
             .await?;
         jvm.put_field(
-            &mut previous,
+            &previous,
             "java/util/LinkedList$Entry",
             "next",
             "Ljava/util/LinkedList$Entry;",
             next.clone(),
         )
         .await?;
-        jvm.put_field(
-            &mut next,
-            "java/util/LinkedList$Entry",
-            "previous",
-            "Ljava/util/LinkedList$Entry;",
-            previous,
-        )
-        .await?;
+        jvm.put_field(&next, "java/util/LinkedList$Entry", "previous", "Ljava/util/LinkedList$Entry;", previous)
+            .await?;
         let element = jvm
             .get_field(&entry, "java/util/LinkedList$Entry", "element", "Ljava/lang/Object;")
             .await?;
         let null_object: ClassInstanceRef<Object> = None.into();
         let null_entry: ClassInstanceRef<LinkedListEntry> = None.into();
-        jvm.put_field(&mut entry, "java/util/LinkedList$Entry", "element", "Ljava/lang/Object;", null_object)
+        jvm.put_field(&entry, "java/util/LinkedList$Entry", "element", "Ljava/lang/Object;", null_object)
             .await?;
         jvm.put_field(
-            &mut entry,
+            &entry,
             "java/util/LinkedList$Entry",
             "next",
             "Ljava/util/LinkedList$Entry;",
@@ -423,7 +407,7 @@ impl LinkedList {
         )
         .await?;
         jvm.put_field(
-            &mut entry,
+            &entry,
             "java/util/LinkedList$Entry",
             "previous",
             "Ljava/util/LinkedList$Entry;",
@@ -431,8 +415,8 @@ impl LinkedList {
         )
         .await?;
         let size: i32 = jvm.get_field(this, "java/util/LinkedList", "size", "I").await?;
-        let mut list = this.clone();
-        jvm.put_field(&mut list, "java/util/LinkedList", "size", "I", size - 1).await?;
+        let list = this.clone();
+        jvm.put_field(&list, "java/util/LinkedList", "size", "I", size - 1).await?;
         Ok(element)
     }
 }

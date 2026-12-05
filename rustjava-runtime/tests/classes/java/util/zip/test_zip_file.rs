@@ -37,7 +37,7 @@ async fn test_zip_entry() -> Result<()> {
     }
 
     let entry_name = JavaLangString::from_rust_string(&jvm, "test.txt").await?;
-    let entry: Box<dyn ClassInstance> = jvm
+    let entry: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &zip,
             &zip.class_definition().name(),
@@ -49,7 +49,7 @@ async fn test_zip_entry() -> Result<()> {
 
     let size: i64 = jvm.invoke_virtual(&entry, &entry.class_definition().name(), "getSize", "()J", ()).await?;
 
-    let is: Box<dyn ClassInstance> = jvm
+    let is: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &zip,
             &zip.class_definition().name(),
@@ -65,7 +65,7 @@ async fn test_zip_entry() -> Result<()> {
         .await?;
 
     let mut data = vec![0; size as _];
-    jvm.array_raw_buffer(&buf).await?.read(0, &mut data).unwrap();
+    buf.as_array_instance().unwrap().read(0, &mut data).unwrap();
     assert_eq!(data, b"test content\n".to_vec());
 
     Ok(())

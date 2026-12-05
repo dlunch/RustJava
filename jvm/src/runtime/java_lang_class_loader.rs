@@ -1,13 +1,13 @@
-use alloc::boxed::Box;
+use alloc::sync::Arc;
 
-use crate::{AsClassInstance, Result, class_instance::ClassInstance, jvm::Jvm};
+use crate::{Result, class_instance::ClassInstance, jvm::Jvm};
 
 use super::JavaLangString;
 
 pub struct JavaLangClassLoader;
 
 impl JavaLangClassLoader {
-    pub async fn get_system_class_loader(jvm: &Jvm) -> Result<Box<dyn ClassInstance>> {
+    pub async fn get_system_class_loader(jvm: &Jvm) -> Result<Arc<dyn ClassInstance>> {
         let system_class_loader = jvm
             .invoke_static("java/lang/ClassLoader", "getSystemClassLoader", "()Ljava/lang/ClassLoader;", ())
             .await?;
@@ -15,11 +15,11 @@ impl JavaLangClassLoader {
         Ok(system_class_loader)
     }
 
-    pub async fn load_class(jvm: &Jvm, this: &(impl AsClassInstance + Sync + ?Sized), class_name: &str) -> Result<Option<Box<dyn ClassInstance>>> {
+    pub async fn load_class(jvm: &Jvm, this: &Arc<dyn ClassInstance>, class_name: &str) -> Result<Option<Arc<dyn ClassInstance>>> {
         let binary_name = class_name.replace('/', ".");
         let java_class_name = JavaLangString::from_rust_string(jvm, &binary_name).await?;
 
-        let java_class: Option<Box<dyn ClassInstance>> = jvm
+        let java_class: Option<Arc<dyn ClassInstance>> = jvm
             .invoke_virtual(
                 this,
                 "java/lang/ClassLoader",
@@ -32,14 +32,10 @@ impl JavaLangClassLoader {
         Ok(java_class)
     }
 
-    pub async fn get_resource_as_stream(
-        jvm: &Jvm,
-        this: &(impl AsClassInstance + Sync + ?Sized),
-        name: &str,
-    ) -> Result<Option<Box<dyn ClassInstance>>> {
+    pub async fn get_resource_as_stream(jvm: &Jvm, this: &Arc<dyn ClassInstance>, name: &str) -> Result<Option<Arc<dyn ClassInstance>>> {
         let java_name = JavaLangString::from_rust_string(jvm, name).await?;
 
-        let java_resource: Option<Box<dyn ClassInstance>> = jvm
+        let java_resource: Option<Arc<dyn ClassInstance>> = jvm
             .invoke_virtual(
                 this,
                 "java/lang/ClassLoader",

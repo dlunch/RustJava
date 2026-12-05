@@ -27,14 +27,14 @@ pub struct Handler {
 #[java_methods]
 impl Handler {
     #[method(constructor, protected)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.util.logging.Handler::<init>({this:?})");
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
         let level: ClassInstanceRef<Level> = jvm
             .get_static_field("java/util/logging/Level", "ALL", "Ljava/util/logging/Level;")
             .await?;
-        jvm.put_field(&mut this, "java/util/logging/Handler", "level", "Ljava/util/logging/Level;", level)
+        jvm.put_field(&this, "java/util/logging/Handler", "level", "Ljava/util/logging/Level;", level)
             .await
     }
 
@@ -134,38 +134,33 @@ impl Handler {
     }
 
     #[method(public)]
-    async fn set_encoding(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, encoding: ClassInstanceRef<String>) -> Result<()> {
+    async fn set_encoding(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, encoding: ClassInstanceRef<String>) -> Result<()> {
         tracing::debug!("java.util.logging.Handler::setEncoding({this:?}, {encoding:?})");
 
         if !encoding.is_null() {
             OutputStreamWriter::validate_encoding(jvm, &encoding).await?;
         }
-        jvm.put_field(&mut this, "java/util/logging/Handler", "encoding", "Ljava/lang/String;", encoding)
+        jvm.put_field(&this, "java/util/logging/Handler", "encoding", "Ljava/lang/String;", encoding)
             .await
     }
 
     #[method(public)]
-    async fn set_filter(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, filter: ClassInstanceRef<Filter>) -> Result<()> {
+    async fn set_filter(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, filter: ClassInstanceRef<Filter>) -> Result<()> {
         tracing::debug!("java.util.logging.Handler::setFilter({this:?}, {filter:?})");
 
-        jvm.put_field(&mut this, "java/util/logging/Handler", "filter", "Ljava/util/logging/Filter;", filter)
+        jvm.put_field(&this, "java/util/logging/Handler", "filter", "Ljava/util/logging/Filter;", filter)
             .await
     }
 
     #[method(public)]
-    async fn set_formatter(
-        jvm: &Jvm,
-        _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
-        formatter: ClassInstanceRef<Formatter>,
-    ) -> Result<()> {
+    async fn set_formatter(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, formatter: ClassInstanceRef<Formatter>) -> Result<()> {
         tracing::debug!("java.util.logging.Handler::setFormatter({this:?}, {formatter:?})");
 
         if formatter.is_null() {
             return Err(jvm.exception("java/lang/NullPointerException", "formatter").await);
         }
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/logging/Handler",
             "formatter",
             "Ljava/util/logging/Formatter;",
@@ -175,13 +170,13 @@ impl Handler {
     }
 
     #[method(public)]
-    async fn set_level(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, level: ClassInstanceRef<Level>) -> Result<()> {
+    async fn set_level(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, level: ClassInstanceRef<Level>) -> Result<()> {
         tracing::debug!("java.util.logging.Handler::setLevel({this:?}, {level:?})");
 
         if level.is_null() {
             return Err(jvm.exception("java/lang/NullPointerException", "level").await);
         }
-        jvm.put_field(&mut this, "java/util/logging/Handler", "level", "Ljava/util/logging/Level;", level)
+        jvm.put_field(&this, "java/util/logging/Handler", "level", "Ljava/util/logging/Level;", level)
             .await
     }
 }

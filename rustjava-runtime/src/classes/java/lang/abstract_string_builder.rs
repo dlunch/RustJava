@@ -27,14 +27,14 @@ impl AbstractStringBuilder {
     }
 
     #[method(constructor)]
-    async fn init_with_capacity(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, capacity: i32) -> Result<()> {
+    async fn init_with_capacity(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, capacity: i32) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
         if capacity < 0 {
             return Err(jvm.exception("java/lang/NegativeArraySizeException", &capacity.to_string()).await);
         }
         let value = jvm.instantiate_array("C", capacity as usize).await?;
-        jvm.put_field(&mut this, "java/lang/AbstractStringBuilder", "value", "[C", value).await?;
-        jvm.put_field(&mut this, "java/lang/AbstractStringBuilder", "count", "I", 0).await
+        jvm.put_field(&this, "java/lang/AbstractStringBuilder", "value", "[C", value).await?;
+        jvm.put_field(&this, "java/lang/AbstractStringBuilder", "count", "I", 0).await
     }
 
     async fn characters(jvm: &Jvm, this: &ClassInstanceRef<Self>) -> Result<Vec<JavaChar>> {
@@ -43,23 +43,23 @@ impl AbstractStringBuilder {
         jvm.load_array(&value, 0, count as usize).await
     }
 
-    async fn replace_characters(jvm: &Jvm, this: &mut ClassInstanceRef<Self>, characters: Vec<JavaChar>) -> Result<()> {
+    async fn replace_characters(jvm: &Jvm, this: &ClassInstanceRef<Self>, characters: Vec<JavaChar>) -> Result<()> {
         let value: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(this, "java/lang/AbstractStringBuilder", "value", "[C").await?;
         let old_capacity = jvm.array_length(&value).await?;
         if characters.len() > old_capacity {
             let new_capacity = characters.len().max(old_capacity.saturating_mul(2).saturating_add(2));
-            let mut new_value = jvm.instantiate_array("C", new_capacity).await?;
-            jvm.store_array(&mut new_value, 0, characters.clone()).await?;
+            let new_value = jvm.instantiate_array("C", new_capacity).await?;
+            jvm.store_array(&new_value, 0, characters.clone()).await?;
             jvm.put_field(this, "java/lang/AbstractStringBuilder", "value", "[C", new_value).await?;
         } else if !characters.is_empty() {
-            let mut value = value;
-            jvm.store_array(&mut value, 0, characters.clone()).await?;
+            let value = value;
+            jvm.store_array(&value, 0, characters.clone()).await?;
         }
         jvm.put_field(this, "java/lang/AbstractStringBuilder", "count", "I", characters.len() as i32)
             .await
     }
 
-    async fn insert_characters(jvm: &Jvm, this: &mut ClassInstanceRef<Self>, offset: i32, inserted: Vec<JavaChar>) -> Result<()> {
+    async fn insert_characters(jvm: &Jvm, this: &ClassInstanceRef<Self>, offset: i32, inserted: Vec<JavaChar>) -> Result<()> {
         let mut characters = Self::characters(jvm, this).await?;
         if offset < 0 || offset as usize > characters.len() {
             return Err(jvm
@@ -105,7 +105,7 @@ impl AbstractStringBuilder {
     }
 
     #[method(public)]
-    async fn ensure_capacity(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, minimum_capacity: i32) -> Result<()> {
+    async fn ensure_capacity(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, minimum_capacity: i32) -> Result<()> {
         if minimum_capacity <= 0 {
             return Ok(());
         }
@@ -116,28 +116,27 @@ impl AbstractStringBuilder {
         }
         let new_capacity = minimum_capacity.max(old_capacity.saturating_mul(2).saturating_add(2));
         let characters = Self::characters(jvm, &this).await?;
-        let mut new_value = jvm.instantiate_array("C", new_capacity as usize).await?;
-        jvm.store_array(&mut new_value, 0, characters).await?;
-        jvm.put_field(&mut this, "java/lang/AbstractStringBuilder", "value", "[C", new_value)
-            .await
+        let new_value = jvm.instantiate_array("C", new_capacity as usize).await?;
+        jvm.store_array(&new_value, 0, characters).await?;
+        jvm.put_field(&this, "java/lang/AbstractStringBuilder", "value", "[C", new_value).await
     }
 
     #[method(public)]
-    async fn trim_to_size(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn trim_to_size(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         let characters = Self::characters(jvm, &this).await?;
-        let mut value = jvm.instantiate_array("C", characters.len()).await?;
-        jvm.store_array(&mut value, 0, characters).await?;
-        jvm.put_field(&mut this, "java/lang/AbstractStringBuilder", "value", "[C", value).await
+        let value = jvm.instantiate_array("C", characters.len()).await?;
+        jvm.store_array(&value, 0, characters).await?;
+        jvm.put_field(&this, "java/lang/AbstractStringBuilder", "value", "[C", value).await
     }
 
     #[method(public)]
-    async fn set_length(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, new_length: i32) -> Result<()> {
+    async fn set_length(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, new_length: i32) -> Result<()> {
         if new_length < 0 {
             return Err(jvm.exception("java/lang/StringIndexOutOfBoundsException", &new_length.to_string()).await);
         }
         let mut characters = Self::characters(jvm, &this).await?;
         characters.resize(new_length as usize, 0);
-        Self::replace_characters(jvm, &mut this, characters).await
+        Self::replace_characters(jvm, &this, characters).await
     }
 
     #[method(public)]
@@ -257,7 +256,7 @@ impl AbstractStringBuilder {
         this: ClassInstanceRef<Self>,
         source_begin: i32,
         source_end: i32,
-        mut destination: ClassInstanceRef<Array<JavaChar>>,
+        destination: ClassInstanceRef<Array<JavaChar>>,
         destination_begin: i32,
     ) -> Result<()> {
         let characters = Self::characters(jvm, &this).await?;
@@ -275,7 +274,7 @@ impl AbstractStringBuilder {
                 .await);
         }
         jvm.store_array(
-            &mut destination,
+            &destination,
             destination_begin as usize,
             characters[source_begin as usize..source_end as usize].to_vec(),
         )
@@ -283,13 +282,13 @@ impl AbstractStringBuilder {
     }
 
     #[method(public)]
-    async fn set_char_at(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, index: i32, character: JavaChar) -> Result<()> {
+    async fn set_char_at(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, index: i32, character: JavaChar) -> Result<()> {
         let mut characters = Self::characters(jvm, &this).await?;
         if index < 0 || index as usize >= characters.len() {
             return Err(jvm.exception("java/lang/StringIndexOutOfBoundsException", &index.to_string()).await);
         }
         characters[index as usize] = character;
-        Self::replace_characters(jvm, &mut this, characters).await
+        Self::replace_characters(jvm, &this, characters).await
     }
 
     #[method(name = "append", public)]
@@ -319,7 +318,7 @@ impl AbstractStringBuilder {
     async fn append_string(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         string: ClassInstanceRef<String>,
     ) -> Result<ClassInstanceRef<Self>> {
         let mut characters = Self::characters(jvm, &this).await?;
@@ -328,7 +327,7 @@ impl AbstractStringBuilder {
         } else {
             characters.extend(JavaLangString::to_utf16(jvm, &string).await?);
         }
-        Self::replace_characters(jvm, &mut this, characters).await?;
+        Self::replace_characters(jvm, &this, characters).await?;
         Ok(this)
     }
 
@@ -366,12 +365,12 @@ impl AbstractStringBuilder {
     async fn append_char_sequence(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         sequence: ClassInstanceRef<CharSequence>,
     ) -> Result<ClassInstanceRef<Self>> {
         let mut characters = Self::characters(jvm, &this).await?;
         characters.extend(Self::char_sequence_characters(jvm, &sequence).await?);
-        Self::replace_characters(jvm, &mut this, characters).await?;
+        Self::replace_characters(jvm, &this, characters).await?;
         Ok(this)
     }
 
@@ -386,7 +385,7 @@ impl AbstractStringBuilder {
     async fn append_char_sequence_range(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         sequence: ClassInstanceRef<CharSequence>,
         start: i32,
         end: i32,
@@ -397,7 +396,7 @@ impl AbstractStringBuilder {
         }
         let mut characters = Self::characters(jvm, &this).await?;
         characters.extend_from_slice(&source[start as usize..end as usize]);
-        Self::replace_characters(jvm, &mut this, characters).await?;
+        Self::replace_characters(jvm, &this, characters).await?;
         Ok(this)
     }
 
@@ -426,7 +425,7 @@ impl AbstractStringBuilder {
     async fn append_char_array_range(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         array: ClassInstanceRef<Array<JavaChar>>,
         offset: i32,
         length: i32,
@@ -440,7 +439,7 @@ impl AbstractStringBuilder {
         }
         let mut characters = Self::characters(jvm, &this).await?;
         characters.extend(jvm.load_array::<JavaChar>(&array, offset as usize, length as usize).await?);
-        Self::replace_characters(jvm, &mut this, characters).await?;
+        Self::replace_characters(jvm, &this, characters).await?;
         Ok(this)
     }
 
@@ -459,10 +458,10 @@ impl AbstractStringBuilder {
 
     #[method(name = "append", public)]
     #[method(name = "append", descriptor = "(C)Ljava/lang/Appendable;", public, bridge, synthetic)]
-    async fn append_char(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, value: JavaChar) -> Result<ClassInstanceRef<Self>> {
+    async fn append_char(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: JavaChar) -> Result<ClassInstanceRef<Self>> {
         let mut characters = Self::characters(jvm, &this).await?;
         characters.push(value);
-        Self::replace_characters(jvm, &mut this, characters).await?;
+        Self::replace_characters(jvm, &this, characters).await?;
         Ok(this)
     }
 
@@ -523,12 +522,7 @@ impl AbstractStringBuilder {
     }
 
     #[method(public)]
-    async fn append_code_point(
-        jvm: &Jvm,
-        _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
-        code_point: i32,
-    ) -> Result<ClassInstanceRef<Self>> {
+    async fn append_code_point(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, code_point: i32) -> Result<ClassInstanceRef<Self>> {
         if !(0..=0x10ffff).contains(&code_point) {
             return Err(jvm.exception("java/lang/IllegalArgumentException", "invalid code point").await);
         }
@@ -540,30 +534,30 @@ impl AbstractStringBuilder {
             characters.push((0xd800 + (value >> 10)) as JavaChar);
             characters.push((0xdc00 + (value & 0x3ff)) as JavaChar);
         }
-        Self::replace_characters(jvm, &mut this, characters).await?;
+        Self::replace_characters(jvm, &this, characters).await?;
         Ok(this)
     }
 
     #[method(public)]
-    async fn delete(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, start: i32, end: i32) -> Result<ClassInstanceRef<Self>> {
+    async fn delete(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, start: i32, end: i32) -> Result<ClassInstanceRef<Self>> {
         let mut characters = Self::characters(jvm, &this).await?;
         let end = end.min(characters.len() as i32);
         if start < 0 || start > end {
             return Err(jvm.exception("java/lang/StringIndexOutOfBoundsException", "invalid delete range").await);
         }
         characters.drain(start as usize..end as usize);
-        Self::replace_characters(jvm, &mut this, characters).await?;
+        Self::replace_characters(jvm, &this, characters).await?;
         Ok(this)
     }
 
     #[method(public)]
-    async fn delete_char_at(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, index: i32) -> Result<ClassInstanceRef<Self>> {
+    async fn delete_char_at(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, index: i32) -> Result<ClassInstanceRef<Self>> {
         let mut characters = Self::characters(jvm, &this).await?;
         if index < 0 || index as usize >= characters.len() {
             return Err(jvm.exception("java/lang/StringIndexOutOfBoundsException", &index.to_string()).await);
         }
         characters.remove(index as usize);
-        Self::replace_characters(jvm, &mut this, characters).await?;
+        Self::replace_characters(jvm, &this, characters).await?;
         Ok(this)
     }
 
@@ -571,7 +565,7 @@ impl AbstractStringBuilder {
     async fn replace(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         start: i32,
         end: i32,
         string: ClassInstanceRef<String>,
@@ -585,7 +579,7 @@ impl AbstractStringBuilder {
             return Err(jvm.exception("java/lang/NullPointerException", "str is null").await);
         }
         characters.splice(start as usize..end as usize, JavaLangString::to_utf16(jvm, &string).await?);
-        Self::replace_characters(jvm, &mut this, characters).await?;
+        Self::replace_characters(jvm, &this, characters).await?;
         Ok(this)
     }
 
@@ -643,7 +637,7 @@ impl AbstractStringBuilder {
     async fn insert_char_array_range(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         offset: i32,
         array: ClassInstanceRef<Array<JavaChar>>,
         source_offset: i32,
@@ -657,7 +651,7 @@ impl AbstractStringBuilder {
             return Err(jvm.exception("java/lang/IndexOutOfBoundsException", "invalid char array range").await);
         }
         let inserted = jvm.load_array(&array, source_offset as usize, length as usize).await?;
-        Self::insert_characters(jvm, &mut this, offset, inserted).await?;
+        Self::insert_characters(jvm, &this, offset, inserted).await?;
         Ok(this)
     }
 
@@ -689,7 +683,7 @@ impl AbstractStringBuilder {
     async fn insert_string(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         offset: i32,
         string: ClassInstanceRef<String>,
     ) -> Result<ClassInstanceRef<Self>> {
@@ -698,7 +692,7 @@ impl AbstractStringBuilder {
         } else {
             JavaLangString::to_utf16(jvm, &string).await?
         };
-        Self::insert_characters(jvm, &mut this, offset, inserted).await?;
+        Self::insert_characters(jvm, &this, offset, inserted).await?;
         Ok(this)
     }
 
@@ -728,12 +722,12 @@ impl AbstractStringBuilder {
     async fn insert_char_sequence(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         offset: i32,
         sequence: ClassInstanceRef<CharSequence>,
     ) -> Result<ClassInstanceRef<Self>> {
         let inserted = Self::char_sequence_characters(jvm, &sequence).await?;
-        Self::insert_characters(jvm, &mut this, offset, inserted).await?;
+        Self::insert_characters(jvm, &this, offset, inserted).await?;
         Ok(this)
     }
 
@@ -741,7 +735,7 @@ impl AbstractStringBuilder {
     async fn insert_char_sequence_range(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         offset: i32,
         sequence: ClassInstanceRef<CharSequence>,
         start: i32,
@@ -751,7 +745,7 @@ impl AbstractStringBuilder {
         if start < 0 || end > source.len() as i32 || start > end {
             return Err(jvm.exception("java/lang/IndexOutOfBoundsException", "invalid CharSequence range").await);
         }
-        Self::insert_characters(jvm, &mut this, offset, source[start as usize..end as usize].to_vec()).await?;
+        Self::insert_characters(jvm, &this, offset, source[start as usize..end as usize].to_vec()).await?;
         Ok(this)
     }
 
@@ -778,11 +772,11 @@ impl AbstractStringBuilder {
     async fn insert_char(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         offset: i32,
         value: JavaChar,
     ) -> Result<ClassInstanceRef<Self>> {
-        Self::insert_characters(jvm, &mut this, offset, vec![value]).await?;
+        Self::insert_characters(jvm, &this, offset, vec![value]).await?;
         Ok(this)
     }
 
@@ -928,7 +922,7 @@ impl AbstractStringBuilder {
     }
 
     #[method(public)]
-    async fn reverse(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Self>> {
+    async fn reverse(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Self>> {
         let mut characters = Self::characters(jvm, &this).await?;
         characters.reverse();
         let mut index = 0;
@@ -940,7 +934,7 @@ impl AbstractStringBuilder {
                 index += 1;
             }
         }
-        Self::replace_characters(jvm, &mut this, characters).await?;
+        Self::replace_characters(jvm, &this, characters).await?;
         Ok(this)
     }
 }

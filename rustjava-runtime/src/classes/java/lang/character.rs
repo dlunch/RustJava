@@ -134,9 +134,9 @@ impl Character {
     }
 
     #[method(constructor, public)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, value: JavaChar) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: JavaChar) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/lang/Character", "value", "C", value).await
+        jvm.put_field(&this, "java/lang/Character", "value", "C", value).await
     }
 
     #[method(public)]

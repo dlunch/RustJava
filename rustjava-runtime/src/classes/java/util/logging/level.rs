@@ -140,7 +140,7 @@ impl Level {
     }
 
     #[method(constructor, protected)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, name: ClassInstanceRef<String>, value: i32) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, name: ClassInstanceRef<String>, value: i32) -> Result<()> {
         tracing::debug!("java.util.logging.Level::<init>({this:?}, {name:?}, {value})");
 
         if name.is_null() {
@@ -148,9 +148,9 @@ impl Level {
         }
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/logging/Level", "name", "Ljava/lang/String;", name)
+        jvm.put_field(&this, "java/util/logging/Level", "name", "Ljava/lang/String;", name)
             .await?;
-        jvm.put_field(&mut this, "java/util/logging/Level", "value", "I", value).await
+        jvm.put_field(&this, "java/util/logging/Level", "value", "I", value).await
     }
 
     #[method(public, static)]

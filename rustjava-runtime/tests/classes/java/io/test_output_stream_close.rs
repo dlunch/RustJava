@@ -32,23 +32,23 @@ impl CloseProbeOutputStream {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, flush_mode: i32, close_mode: i32) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, flush_mode: i32, close_mode: i32) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/io/OutputStream", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "CloseProbeOutputStream", "flushMode", "I", flush_mode).await?;
-        jvm.put_field(&mut this, "CloseProbeOutputStream", "closeMode", "I", close_mode).await?;
-        jvm.put_field(&mut this, "CloseProbeOutputStream", "bytesWritten", "I", 0).await?;
-        jvm.put_field(&mut this, "CloseProbeOutputStream", "flushCalls", "I", 0).await?;
-        jvm.put_field(&mut this, "CloseProbeOutputStream", "closeCalls", "I", 0).await
+        jvm.put_field(&this, "CloseProbeOutputStream", "flushMode", "I", flush_mode).await?;
+        jvm.put_field(&this, "CloseProbeOutputStream", "closeMode", "I", close_mode).await?;
+        jvm.put_field(&this, "CloseProbeOutputStream", "bytesWritten", "I", 0).await?;
+        jvm.put_field(&this, "CloseProbeOutputStream", "flushCalls", "I", 0).await?;
+        jvm.put_field(&this, "CloseProbeOutputStream", "closeCalls", "I", 0).await
     }
 
-    async fn write(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, _: i32) -> Result<()> {
+    async fn write(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, _: i32) -> Result<()> {
         let count: i32 = jvm.get_field(&this, "CloseProbeOutputStream", "bytesWritten", "I").await?;
-        jvm.put_field(&mut this, "CloseProbeOutputStream", "bytesWritten", "I", count + 1).await
+        jvm.put_field(&this, "CloseProbeOutputStream", "bytesWritten", "I", count + 1).await
     }
 
-    async fn flush(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn flush(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         let calls: i32 = jvm.get_field(&this, "CloseProbeOutputStream", "flushCalls", "I").await?;
-        jvm.put_field(&mut this, "CloseProbeOutputStream", "flushCalls", "I", calls + 1).await?;
+        jvm.put_field(&this, "CloseProbeOutputStream", "flushCalls", "I", calls + 1).await?;
         match jvm.get_field::<i32>(&this, "CloseProbeOutputStream", "flushMode", "I").await? {
             1 => Err(jvm.exception("java/io/IOException", "flush failed").await),
             2 => Err(jvm.exception("java/lang/IllegalStateException", "flush failed").await),
@@ -56,9 +56,9 @@ impl CloseProbeOutputStream {
         }
     }
 
-    async fn close(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn close(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         let calls: i32 = jvm.get_field(&this, "CloseProbeOutputStream", "closeCalls", "I").await?;
-        jvm.put_field(&mut this, "CloseProbeOutputStream", "closeCalls", "I", calls + 1).await?;
+        jvm.put_field(&this, "CloseProbeOutputStream", "closeCalls", "I", calls + 1).await?;
         match jvm.get_field::<i32>(&this, "CloseProbeOutputStream", "closeMode", "I").await? {
             1 => Err(jvm.exception("java/io/IOException", "close failed").await),
             2 => Err(jvm.exception("java/lang/IllegalStateException", "close failed").await),
@@ -90,7 +90,7 @@ impl FlushOverrideBufferedOutputStream {
     async fn init(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         out: ClassInstanceRef<OutputStream>,
         size: i32,
         flush_mode: i32,
@@ -98,14 +98,14 @@ impl FlushOverrideBufferedOutputStream {
         let _: () = jvm
             .invoke_special(&this, "java/io/BufferedOutputStream", "<init>", "(Ljava/io/OutputStream;I)V", (out, size))
             .await?;
-        jvm.put_field(&mut this, "FlushOverrideBufferedOutputStream", "flushMode", "I", flush_mode)
+        jvm.put_field(&this, "FlushOverrideBufferedOutputStream", "flushMode", "I", flush_mode)
             .await?;
-        jvm.put_field(&mut this, "FlushOverrideBufferedOutputStream", "flushCalls", "I", 0).await
+        jvm.put_field(&this, "FlushOverrideBufferedOutputStream", "flushCalls", "I", 0).await
     }
 
-    async fn flush(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn flush(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         let calls: i32 = jvm.get_field(&this, "FlushOverrideBufferedOutputStream", "flushCalls", "I").await?;
-        jvm.put_field(&mut this, "FlushOverrideBufferedOutputStream", "flushCalls", "I", calls + 1)
+        jvm.put_field(&this, "FlushOverrideBufferedOutputStream", "flushCalls", "I", calls + 1)
             .await?;
         match jvm.get_field::<i32>(&this, "FlushOverrideBufferedOutputStream", "flushMode", "I").await? {
             1 => Err(jvm.exception("java/io/IOException", "override flush failed").await),

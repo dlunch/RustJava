@@ -89,7 +89,7 @@ impl Formatter {
     async fn init_with_appendable_locale(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         appendable: ClassInstanceRef<Appendable>,
         locale: ClassInstanceRef<Locale>,
     ) -> Result<()> {
@@ -99,11 +99,11 @@ impl Formatter {
         } else {
             appendable
         };
-        jvm.put_field(&mut this, "java/util/Formatter", "a", "Ljava/lang/Appendable;", appendable)
+        jvm.put_field(&this, "java/util/Formatter", "a", "Ljava/lang/Appendable;", appendable)
             .await?;
-        jvm.put_field(&mut this, "java/util/Formatter", "l", "Ljava/util/Locale;", locale).await?;
+        jvm.put_field(&this, "java/util/Formatter", "l", "Ljava/util/Locale;", locale).await?;
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/Formatter",
             "lastException",
             "Ljava/io/IOException;",
@@ -352,7 +352,7 @@ impl Formatter {
     }
 
     #[method(public)]
-    async fn flush(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn flush(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         let appendable: ClassInstanceRef<Appendable> = jvm
             .invoke_virtual(&this, "java/util/Formatter", "out", "()Ljava/lang/Appendable;", ())
             .await?;
@@ -366,7 +366,7 @@ impl Formatter {
             Ok(()) => Ok(()),
             Err(JavaError::JavaException(exception)) if jvm.is_instance(&*exception, "java/io/IOException") => {
                 jvm.put_field(
-                    &mut this,
+                    &this,
                     "java/util/Formatter",
                     "lastException",
                     "Ljava/io/IOException;",
@@ -379,7 +379,7 @@ impl Formatter {
     }
 
     #[method(public)]
-    async fn close(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn close(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         let appendable: ClassInstanceRef<Appendable> = jvm.get_field(&this, "java/util/Formatter", "a", "Ljava/lang/Appendable;").await?;
         if appendable.is_null() {
             return Ok(());
@@ -391,7 +391,7 @@ impl Formatter {
             Ok(())
         };
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/Formatter",
             "a",
             "Ljava/lang/Appendable;",
@@ -402,7 +402,7 @@ impl Formatter {
             Ok(()) => Ok(()),
             Err(JavaError::JavaException(exception)) if jvm.is_instance(&*exception, "java/io/IOException") => {
                 jvm.put_field(
-                    &mut this,
+                    &this,
                     "java/util/Formatter",
                     "lastException",
                     "Ljava/io/IOException;",
@@ -420,7 +420,7 @@ impl Formatter {
             .await
     }
 
-    async fn append_output(jvm: &Jvm, this: &mut ClassInstanceRef<Self>, characters: Vec<JavaChar>) -> Result<()> {
+    async fn append_output(jvm: &Jvm, this: &ClassInstanceRef<Self>, characters: Vec<JavaChar>) -> Result<()> {
         if characters.is_empty() {
             return Ok(());
         }
@@ -476,7 +476,7 @@ impl Formatter {
     async fn format_with_locale(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         locale: ClassInstanceRef<Locale>,
         format: ClassInstanceRef<String>,
         arguments: ClassInstanceRef<Array<Object>>,
@@ -506,7 +506,7 @@ impl Formatter {
                     continue;
                 }
                 if !validation_only {
-                    Self::append_output(jvm, &mut this, characters[literal_start..cursor].to_vec()).await?;
+                    Self::append_output(jvm, &this, characters[literal_start..cursor].to_vec()).await?;
                 }
                 let specifier_start = cursor;
                 cursor += 1;
@@ -647,7 +647,7 @@ impl Formatter {
                     }
                     if !validation_only {
                         let output = Self::apply_width(jvm, vec!['%' as JavaChar], &specifier, ' ' as JavaChar).await?;
-                        Self::append_output(jvm, &mut this, output).await?;
+                        Self::append_output(jvm, &this, output).await?;
                     }
                     literal_start = cursor;
                     continue;
@@ -681,7 +681,7 @@ impl Formatter {
                         } else {
                             JavaLangString::to_utf16(jvm, &separator).await?
                         };
-                        Self::append_output(jvm, &mut this, line).await?;
+                        Self::append_output(jvm, &this, line).await?;
                     }
                     literal_start = cursor;
                     continue;
@@ -729,12 +729,12 @@ impl Formatter {
                     }
                 };
                 if let Some(output) = Self::format_argument(jvm, &this, &locale, &specifier, argument).await? {
-                    Self::append_output(jvm, &mut this, output).await?;
+                    Self::append_output(jvm, &this, output).await?;
                 }
                 literal_start = cursor;
             }
             if !validation_only {
-                Self::append_output(jvm, &mut this, characters[literal_start..].to_vec()).await?;
+                Self::append_output(jvm, &this, characters[literal_start..].to_vec()).await?;
             }
         }
         Ok(this)

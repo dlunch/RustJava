@@ -33,20 +33,14 @@ impl ExceptionInInitializerError {
     }
 
     #[method(constructor, public)]
-    async fn init_with_cause(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, cause: ClassInstanceRef<Throwable>) -> Result<()> {
+    async fn init_with_cause(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, cause: ClassInstanceRef<Throwable>) -> Result<()> {
         tracing::debug!("java.lang.ExceptionInInitializerError::<init>({this:?}, {cause:?})");
 
         // unlike Throwable(Throwable), this keeps detailMessage null so toString is just the class name
         let _: () = jvm.invoke_special(&this, "java/lang/LinkageError", "<init>", "()V", ()).await?;
 
-        jvm.put_field(
-            &mut this,
-            "java/lang/ExceptionInInitializerError",
-            "cause",
-            "Ljava/lang/Throwable;",
-            cause,
-        )
-        .await?;
+        jvm.put_field(&this, "java/lang/ExceptionInInitializerError", "cause", "Ljava/lang/Throwable;", cause)
+            .await?;
 
         Ok(())
     }

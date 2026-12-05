@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, format, vec::Vec};
+use alloc::{format, sync::Arc, vec::Vec};
 
 use jvm::{
     Array, ClassInstance, ClassInstanceRef, Jvm, Result,
@@ -32,7 +32,7 @@ impl URLClassLoader {
     async fn init(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         urls: ClassInstanceRef<Array<URL>>,
         parent: ClassInstanceRef<ClassLoader>,
     ) -> Result<()> {
@@ -50,8 +50,7 @@ impl URLClassLoader {
             .invoke_special(&this, "java/lang/ClassLoader", "<init>", "(Ljava/lang/ClassLoader;)V", (parent,))
             .await?;
 
-        jvm.put_field(&mut this, "java/net/URLClassLoader", "urls", "[Ljava/net/URL;", urls)
-            .await?;
+        jvm.put_field(&this, "java/net/URLClassLoader", "urls", "[Ljava/net/URL;", urls).await?;
 
         Ok(())
     }
@@ -87,7 +86,7 @@ impl URLClassLoader {
             return Ok(None.into());
         }
 
-        let stream: Box<dyn ClassInstance> = jvm
+        let stream: Arc<dyn ClassInstance> = jvm
             .invoke_virtual(&resource, "java/net/URL", "openStream", "()Ljava/io/InputStream;", ())
             .await?;
         let bytes = JavaIoInputStream::read_until_end(jvm, &stream).await;
@@ -96,8 +95,8 @@ impl URLClassLoader {
         closed?;
 
         let length = bytes.len() as i32;
-        let mut bytes_java = jvm.instantiate_array("B", bytes.len()).await?;
-        jvm.array_raw_buffer_mut(&mut bytes_java).await?.write(0, &bytes)?;
+        let bytes_java = jvm.instantiate_array("B", bytes.len()).await?;
+        bytes_java.as_array_instance().unwrap().write(0, &bytes)?;
 
         let class = jvm
             .invoke_virtual(
@@ -131,12 +130,12 @@ impl URLClassLoader {
             return Ok(None.into());
         }
 
-        let urls: Box<dyn ClassInstance> = jvm.get_field(&this, "java/net/URLClassLoader", "urls", "[Ljava/net/URL;").await?;
+        let urls: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/net/URLClassLoader", "urls", "[Ljava/net/URL;").await?;
         let urls: Vec<ClassInstanceRef<URL>> = jvm.load_array(&urls, 0, jvm.array_length(&urls).await? as _).await?;
 
         for url in urls {
             let file: ClassInstanceRef<String> = jvm.invoke_virtual(&url, "java/net/URL", "getFile", "()Ljava/lang/String;", ()).await?;
-            let path: Box<dyn ClassInstance> = jvm
+            let path: Arc<dyn ClassInstance> = jvm
                 .invoke_static(
                     "org/rustjava/net/URLPath",
                     "decode",
@@ -187,7 +186,7 @@ impl URLClassLoader {
             } else {
                 // treat as jar
                 let entry = JavaLangString::from_rust_string(jvm, &name_str).await?;
-                let entry: Box<dyn ClassInstance> = jvm
+                let entry: Arc<dyn ClassInstance> = jvm
                     .invoke_static("org/rustjava/net/URLPath", "encode", "(Ljava/lang/String;)Ljava/lang/String;", (entry,))
                     .await?;
                 let entry = JavaLangString::to_rust_string(jvm, &entry).await?;

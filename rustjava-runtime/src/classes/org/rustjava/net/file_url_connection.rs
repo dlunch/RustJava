@@ -22,7 +22,7 @@ impl FileURLConnection {
     async fn init(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         url: ClassInstanceRef<URL>,
         file: ClassInstanceRef<File>,
     ) -> Result<()> {
@@ -32,7 +32,7 @@ impl FileURLConnection {
             .invoke_special(&this, "java/net/URLConnection", "<init>", "(Ljava/net/URL;)V", (url,))
             .await?;
 
-        jvm.put_field(&mut this, "org/rustjava/net/FileURLConnection", "file", "Ljava/io/File;", file)
+        jvm.put_field(&this, "org/rustjava/net/FileURLConnection", "file", "Ljava/io/File;", file)
             .await?;
 
         Ok(())

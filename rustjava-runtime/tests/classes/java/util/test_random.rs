@@ -125,7 +125,7 @@ async fn rng_01_boolean_and_bytes_match_jdk_seed_oracle() -> Result<()> {
     );
 
     let bytes_random = jvm.new_class("java/util/Random", "(J)V", (42i64,)).await?;
-    let mut bytes: ClassInstanceRef<Array<i8>> = jvm.instantiate_array("B", 10).await?.into();
+    let bytes: ClassInstanceRef<Array<i8>> = jvm.instantiate_array("B", 10).await?.into();
     let _: () = jvm
         .invoke_virtual(
             &bytes_random,
@@ -145,7 +145,7 @@ async fn rng_01_boolean_and_bytes_match_jdk_seed_oracle() -> Result<()> {
         205897768
     );
 
-    jvm.store_array(&mut bytes, 0, [0i8; 10]).await?;
+    jvm.store_array(&bytes, 0, [0i8; 10]).await?;
     let _: () = jvm
         .invoke_virtual(&bytes_random, &bytes_random.class_definition().name(), "setSeed", "(J)V", (42i64,))
         .await?;

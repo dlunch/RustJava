@@ -14,14 +14,14 @@ pub struct HashtableEnumerator {
 #[java_methods]
 impl HashtableEnumerator {
     #[method(constructor)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, elements: ClassInstanceRef<Array<Object>>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, elements: ClassInstanceRef<Array<Object>>) -> Result<()> {
         tracing::debug!("java.util.Hashtable$Enumerator::<init>({this:?}, {elements:?})");
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
 
-        jvm.put_field(&mut this, "java/util/Hashtable$Enumerator", "elements", "[Ljava/lang/Object;", elements)
+        jvm.put_field(&this, "java/util/Hashtable$Enumerator", "elements", "[Ljava/lang/Object;", elements)
             .await?;
-        jvm.put_field(&mut this, "java/util/Hashtable$Enumerator", "index", "I", 0).await?;
+        jvm.put_field(&this, "java/util/Hashtable$Enumerator", "index", "I", 0).await?;
 
         Ok(())
     }
@@ -52,7 +52,7 @@ impl HashtableEnumerator {
     }
 
     #[method(public)]
-    async fn next(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
+    async fn next(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
         tracing::debug!("java.util.Hashtable$Enumerator::next({this:?})");
 
         let elements: ClassInstanceRef<Array<Object>> = jvm
@@ -67,8 +67,7 @@ impl HashtableEnumerator {
         let Some(element) = values.pop() else {
             return Err(jvm.exception("java/util/NoSuchElementException", "Hashtable iterator exhausted").await);
         };
-        jvm.put_field(&mut this, "java/util/Hashtable$Enumerator", "index", "I", index + 1)
-            .await?;
+        jvm.put_field(&this, "java/util/Hashtable$Enumerator", "index", "I", index + 1).await?;
 
         Ok(element)
     }

@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use jvm::{ClassInstance, ClassInstanceRef, JavaError, Result, runtime::JavaLangString};
 use rustjava_runtime::classes::java::lang::{Float, String};
 
@@ -322,7 +324,7 @@ async fn test_float_constants_type_and_predicates() -> Result<()> {
             .await?
     );
 
-    let typ: Box<dyn ClassInstance> = jvm.get_static_field("java/lang/Float", "TYPE", "Ljava/lang/Class;").await?;
+    let typ: Arc<dyn ClassInstance> = jvm.get_static_field("java/lang/Float", "TYPE", "Ljava/lang/Class;").await?;
     let name: ClassInstanceRef<String> = jvm
         .invoke_virtual(&typ, &typ.class_definition().name(), "getName", "()Ljava/lang/String;", ())
         .await?;

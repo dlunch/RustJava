@@ -58,7 +58,7 @@ impl BufferedReader {
     async fn init_with_size(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         r#in: ClassInstanceRef<Reader>,
         size: i32,
     ) -> Result<()> {
@@ -76,14 +76,14 @@ impl BufferedReader {
             .await?;
 
         let cb = jvm.instantiate_array("C", size as usize).await?;
-        jvm.put_field(&mut this, "java/io/BufferedReader", "in", "Ljava/io/Reader;", r#in).await?;
-        jvm.put_field(&mut this, "java/io/BufferedReader", "cb", "[C", cb).await?;
-        jvm.put_field(&mut this, "java/io/BufferedReader", "nChars", "I", 0).await?;
-        jvm.put_field(&mut this, "java/io/BufferedReader", "nextChar", "I", 0).await?;
-        jvm.put_field(&mut this, "java/io/BufferedReader", "markedChar", "I", UNMARKED).await?;
-        jvm.put_field(&mut this, "java/io/BufferedReader", "readAheadLimit", "I", 0).await?;
-        jvm.put_field(&mut this, "java/io/BufferedReader", "skipLF", "Z", false).await?;
-        jvm.put_field(&mut this, "java/io/BufferedReader", "markedSkipLF", "Z", false).await?;
+        jvm.put_field(&this, "java/io/BufferedReader", "in", "Ljava/io/Reader;", r#in).await?;
+        jvm.put_field(&this, "java/io/BufferedReader", "cb", "[C", cb).await?;
+        jvm.put_field(&this, "java/io/BufferedReader", "nChars", "I", 0).await?;
+        jvm.put_field(&this, "java/io/BufferedReader", "nextChar", "I", 0).await?;
+        jvm.put_field(&this, "java/io/BufferedReader", "markedChar", "I", UNMARKED).await?;
+        jvm.put_field(&this, "java/io/BufferedReader", "readAheadLimit", "I", 0).await?;
+        jvm.put_field(&this, "java/io/BufferedReader", "skipLF", "Z", false).await?;
+        jvm.put_field(&this, "java/io/BufferedReader", "markedSkipLF", "Z", false).await?;
         Ok(())
     }
 
@@ -106,7 +106,7 @@ impl BufferedReader {
         }
     }
 
-    async fn fill(jvm: &Jvm, this: &mut ClassInstanceRef<Self>) -> Result<i32> {
+    async fn fill(jvm: &Jvm, this: &ClassInstanceRef<Self>) -> Result<i32> {
         let r#in: ClassInstanceRef<Reader> = jvm.get_field(this, "java/io/BufferedReader", "in", "Ljava/io/Reader;").await?;
         if r#in.is_null() {
             return Err(jvm.exception("java/io/IOException", "stream is closed").await);
@@ -186,7 +186,7 @@ impl BufferedReader {
         Self::with_lock(jvm, &lock, Self::read_char_locked(jvm, this)).await
     }
 
-    async fn read_char_locked(jvm: &Jvm, mut this: ClassInstanceRef<Self>) -> Result<i32> {
+    async fn read_char_locked(jvm: &Jvm, this: ClassInstanceRef<Self>) -> Result<i32> {
         tracing::debug!("java.io.BufferedReader::read({this:?})");
 
         let r#in: ClassInstanceRef<Reader> = jvm.get_field(&this, "java/io/BufferedReader", "in", "Ljava/io/Reader;").await?;
@@ -198,7 +198,7 @@ impl BufferedReader {
             let mut next_char: i32 = jvm.get_field(&this, "java/io/BufferedReader", "nextChar", "I").await?;
             let mut n_chars: i32 = jvm.get_field(&this, "java/io/BufferedReader", "nChars", "I").await?;
             if next_char >= n_chars {
-                if Self::fill(jvm, &mut this).await? <= 0 {
+                if Self::fill(jvm, &this).await? <= 0 {
                     return Ok(-1);
                 }
                 next_char = jvm.get_field(&this, "java/io/BufferedReader", "nextChar", "I").await?;
@@ -206,11 +206,11 @@ impl BufferedReader {
             }
 
             if jvm.get_field::<bool>(&this, "java/io/BufferedReader", "skipLF", "Z").await? {
-                jvm.put_field(&mut this, "java/io/BufferedReader", "skipLF", "Z", false).await?;
+                jvm.put_field(&this, "java/io/BufferedReader", "skipLF", "Z", false).await?;
                 let cb: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(&this, "java/io/BufferedReader", "cb", "[C").await?;
                 if jvm.load_array::<JavaChar>(&cb, next_char as usize, 1).await?[0] == '\n' as JavaChar {
                     next_char += 1;
-                    jvm.put_field(&mut this, "java/io/BufferedReader", "nextChar", "I", next_char).await?;
+                    jvm.put_field(&this, "java/io/BufferedReader", "nextChar", "I", next_char).await?;
                     if next_char >= n_chars {
                         continue;
                     }
@@ -219,7 +219,7 @@ impl BufferedReader {
 
             let cb: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(&this, "java/io/BufferedReader", "cb", "[C").await?;
             let value = jvm.load_array::<JavaChar>(&cb, next_char as usize, 1).await?[0];
-            jvm.put_field(&mut this, "java/io/BufferedReader", "nextChar", "I", next_char + 1).await?;
+            jvm.put_field(&this, "java/io/BufferedReader", "nextChar", "I", next_char + 1).await?;
             return Ok(value as i32);
         }
     }
@@ -239,7 +239,7 @@ impl BufferedReader {
 
     async fn read_locked(
         jvm: &Jvm,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         target: ClassInstanceRef<Array<JavaChar>>,
         offset: i32,
         length: i32,
@@ -270,7 +270,7 @@ impl BufferedReader {
                 if total > 0 && !jvm.invoke_virtual::<_, bool>(&r#in, "java/io/Reader", "ready", "()Z", ()).await? {
                     break;
                 }
-                if Self::fill(jvm, &mut this).await? <= 0 {
+                if Self::fill(jvm, &this).await? <= 0 {
                     break;
                 }
                 next_char = jvm.get_field(&this, "java/io/BufferedReader", "nextChar", "I").await?;
@@ -278,11 +278,11 @@ impl BufferedReader {
             }
 
             if jvm.get_field::<bool>(&this, "java/io/BufferedReader", "skipLF", "Z").await? {
-                jvm.put_field(&mut this, "java/io/BufferedReader", "skipLF", "Z", false).await?;
+                jvm.put_field(&this, "java/io/BufferedReader", "skipLF", "Z", false).await?;
                 let cb: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(&this, "java/io/BufferedReader", "cb", "[C").await?;
                 if jvm.load_array::<JavaChar>(&cb, next_char as usize, 1).await?[0] == '\n' as JavaChar {
                     next_char += 1;
-                    jvm.put_field(&mut this, "java/io/BufferedReader", "nextChar", "I", next_char).await?;
+                    jvm.put_field(&this, "java/io/BufferedReader", "nextChar", "I", next_char).await?;
                     if next_char >= n_chars {
                         continue;
                     }
@@ -300,8 +300,7 @@ impl BufferedReader {
                 )
                 .await?;
             total += count;
-            jvm.put_field(&mut this, "java/io/BufferedReader", "nextChar", "I", next_char + count)
-                .await?;
+            jvm.put_field(&this, "java/io/BufferedReader", "nextChar", "I", next_char + count).await?;
         }
 
         if total == 0 { Ok(-1) } else { Ok(total) }
@@ -313,7 +312,7 @@ impl BufferedReader {
         Self::with_lock(jvm, &lock, Self::read_line_locked(jvm, this)).await
     }
 
-    async fn read_line_locked(jvm: &Jvm, mut this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<String>> {
+    async fn read_line_locked(jvm: &Jvm, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<String>> {
         tracing::debug!("java.io.BufferedReader::readLine({this:?})");
 
         let r#in: ClassInstanceRef<Reader> = jvm.get_field(&this, "java/io/BufferedReader", "in", "Ljava/io/Reader;").await?;
@@ -322,14 +321,14 @@ impl BufferedReader {
         }
 
         let mut omit_lf: bool = jvm.get_field(&this, "java/io/BufferedReader", "skipLF", "Z").await?;
-        jvm.put_field(&mut this, "java/io/BufferedReader", "skipLF", "Z", false).await?;
+        jvm.put_field(&this, "java/io/BufferedReader", "skipLF", "Z", false).await?;
         let mut line = Vec::new();
 
         loop {
             let mut next_char: i32 = jvm.get_field(&this, "java/io/BufferedReader", "nextChar", "I").await?;
             let mut n_chars: i32 = jvm.get_field(&this, "java/io/BufferedReader", "nChars", "I").await?;
             if next_char >= n_chars {
-                if Self::fill(jvm, &mut this).await? <= 0 {
+                if Self::fill(jvm, &this).await? <= 0 {
                     if line.is_empty() {
                         return Ok(None.into());
                     }
@@ -345,7 +344,7 @@ impl BufferedReader {
                 omit_lf = false;
                 if jvm.load_array::<JavaChar>(&cb, next_char as usize, 1).await?[0] == '\n' as JavaChar {
                     next_char += 1;
-                    jvm.put_field(&mut this, "java/io/BufferedReader", "nextChar", "I", next_char).await?;
+                    jvm.put_field(&this, "java/io/BufferedReader", "nextChar", "I", next_char).await?;
                     if next_char >= n_chars {
                         continue;
                     }
@@ -356,17 +355,17 @@ impl BufferedReader {
             if let Some(index) = buffered.iter().position(|value| *value == '\n' as JavaChar || *value == '\r' as JavaChar) {
                 line.extend_from_slice(&buffered[..index]);
                 let terminator = buffered[index];
-                jvm.put_field(&mut this, "java/io/BufferedReader", "nextChar", "I", next_char + index as i32 + 1)
+                jvm.put_field(&this, "java/io/BufferedReader", "nextChar", "I", next_char + index as i32 + 1)
                     .await?;
                 if terminator == '\r' as JavaChar {
-                    jvm.put_field(&mut this, "java/io/BufferedReader", "skipLF", "Z", true).await?;
+                    jvm.put_field(&this, "java/io/BufferedReader", "skipLF", "Z", true).await?;
                 }
 
                 return Ok(JavaLangString::from_utf16(jvm, line).await?.into());
             }
 
             line.extend(buffered);
-            jvm.put_field(&mut this, "java/io/BufferedReader", "nextChar", "I", n_chars).await?;
+            jvm.put_field(&this, "java/io/BufferedReader", "nextChar", "I", n_chars).await?;
         }
     }
 
@@ -376,7 +375,7 @@ impl BufferedReader {
         Self::with_lock(jvm, &lock, Self::skip_locked(jvm, this, count)).await
     }
 
-    async fn skip_locked(jvm: &Jvm, mut this: ClassInstanceRef<Self>, count: i64) -> Result<i64> {
+    async fn skip_locked(jvm: &Jvm, this: ClassInstanceRef<Self>, count: i64) -> Result<i64> {
         tracing::debug!("java.io.BufferedReader::skip({this:?}, {count})");
 
         let r#in: ClassInstanceRef<Reader> = jvm.get_field(&this, "java/io/BufferedReader", "in", "Ljava/io/Reader;").await?;
@@ -392,7 +391,7 @@ impl BufferedReader {
             let mut next_char: i32 = jvm.get_field(&this, "java/io/BufferedReader", "nextChar", "I").await?;
             let mut n_chars: i32 = jvm.get_field(&this, "java/io/BufferedReader", "nChars", "I").await?;
             if next_char >= n_chars {
-                if Self::fill(jvm, &mut this).await? <= 0 {
+                if Self::fill(jvm, &this).await? <= 0 {
                     break;
                 }
                 next_char = jvm.get_field(&this, "java/io/BufferedReader", "nextChar", "I").await?;
@@ -400,11 +399,11 @@ impl BufferedReader {
             }
 
             if jvm.get_field::<bool>(&this, "java/io/BufferedReader", "skipLF", "Z").await? {
-                jvm.put_field(&mut this, "java/io/BufferedReader", "skipLF", "Z", false).await?;
+                jvm.put_field(&this, "java/io/BufferedReader", "skipLF", "Z", false).await?;
                 let cb: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(&this, "java/io/BufferedReader", "cb", "[C").await?;
                 if jvm.load_array::<JavaChar>(&cb, next_char as usize, 1).await?[0] == '\n' as JavaChar {
                     next_char += 1;
-                    jvm.put_field(&mut this, "java/io/BufferedReader", "nextChar", "I", next_char).await?;
+                    jvm.put_field(&this, "java/io/BufferedReader", "nextChar", "I", next_char).await?;
                     if next_char >= n_chars {
                         continue;
                     }
@@ -413,7 +412,7 @@ impl BufferedReader {
 
             let skipped = min(remaining, (n_chars - next_char) as i64);
             remaining -= skipped;
-            jvm.put_field(&mut this, "java/io/BufferedReader", "nextChar", "I", next_char + skipped as i32)
+            jvm.put_field(&this, "java/io/BufferedReader", "nextChar", "I", next_char + skipped as i32)
                 .await?;
         }
 
@@ -426,7 +425,7 @@ impl BufferedReader {
         Self::with_lock(jvm, &lock, Self::ready_locked(jvm, this)).await
     }
 
-    async fn ready_locked(jvm: &Jvm, mut this: ClassInstanceRef<Self>) -> Result<bool> {
+    async fn ready_locked(jvm: &Jvm, this: ClassInstanceRef<Self>) -> Result<bool> {
         tracing::debug!("java.io.BufferedReader::ready({this:?})");
 
         let r#in: ClassInstanceRef<Reader> = jvm.get_field(&this, "java/io/BufferedReader", "in", "Ljava/io/Reader;").await?;
@@ -438,7 +437,7 @@ impl BufferedReader {
         let mut n_chars: i32 = jvm.get_field(&this, "java/io/BufferedReader", "nChars", "I").await?;
         if jvm.get_field::<bool>(&this, "java/io/BufferedReader", "skipLF", "Z").await? {
             if next_char >= n_chars && jvm.invoke_virtual::<_, bool>(&r#in, "java/io/Reader", "ready", "()Z", ()).await? {
-                let _ = Self::fill(jvm, &mut this).await?;
+                let _ = Self::fill(jvm, &this).await?;
                 next_char = jvm.get_field(&this, "java/io/BufferedReader", "nextChar", "I").await?;
                 n_chars = jvm.get_field(&this, "java/io/BufferedReader", "nChars", "I").await?;
             }
@@ -447,9 +446,9 @@ impl BufferedReader {
                 let cb: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(&this, "java/io/BufferedReader", "cb", "[C").await?;
                 if jvm.load_array::<JavaChar>(&cb, next_char as usize, 1).await?[0] == '\n' as JavaChar {
                     next_char += 1;
-                    jvm.put_field(&mut this, "java/io/BufferedReader", "nextChar", "I", next_char).await?;
+                    jvm.put_field(&this, "java/io/BufferedReader", "nextChar", "I", next_char).await?;
                 }
-                jvm.put_field(&mut this, "java/io/BufferedReader", "skipLF", "Z", false).await?;
+                jvm.put_field(&this, "java/io/BufferedReader", "skipLF", "Z", false).await?;
             }
         }
 
@@ -471,7 +470,7 @@ impl BufferedReader {
         Self::with_lock(jvm, &lock, Self::mark_locked(jvm, this, read_ahead_limit)).await
     }
 
-    async fn mark_locked(jvm: &Jvm, mut this: ClassInstanceRef<Self>, read_ahead_limit: i32) -> Result<()> {
+    async fn mark_locked(jvm: &Jvm, this: ClassInstanceRef<Self>, read_ahead_limit: i32) -> Result<()> {
         tracing::debug!("java.io.BufferedReader::mark({this:?}, {read_ahead_limit})");
 
         let r#in: ClassInstanceRef<Reader> = jvm.get_field(&this, "java/io/BufferedReader", "in", "Ljava/io/Reader;").await?;
@@ -484,10 +483,10 @@ impl BufferedReader {
 
         let next_char: i32 = jvm.get_field(&this, "java/io/BufferedReader", "nextChar", "I").await?;
         let skip_lf: bool = jvm.get_field(&this, "java/io/BufferedReader", "skipLF", "Z").await?;
-        jvm.put_field(&mut this, "java/io/BufferedReader", "readAheadLimit", "I", read_ahead_limit)
+        jvm.put_field(&this, "java/io/BufferedReader", "readAheadLimit", "I", read_ahead_limit)
             .await?;
-        jvm.put_field(&mut this, "java/io/BufferedReader", "markedChar", "I", next_char).await?;
-        jvm.put_field(&mut this, "java/io/BufferedReader", "markedSkipLF", "Z", skip_lf).await?;
+        jvm.put_field(&this, "java/io/BufferedReader", "markedChar", "I", next_char).await?;
+        jvm.put_field(&this, "java/io/BufferedReader", "markedSkipLF", "Z", skip_lf).await?;
         Ok(())
     }
 
@@ -497,7 +496,7 @@ impl BufferedReader {
         Self::with_lock(jvm, &lock, Self::reset_locked(jvm, this)).await
     }
 
-    async fn reset_locked(jvm: &Jvm, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn reset_locked(jvm: &Jvm, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.io.BufferedReader::reset({this:?})");
 
         let r#in: ClassInstanceRef<Reader> = jvm.get_field(&this, "java/io/BufferedReader", "in", "Ljava/io/Reader;").await?;
@@ -516,8 +515,8 @@ impl BufferedReader {
         }
 
         let marked_skip_lf: bool = jvm.get_field(&this, "java/io/BufferedReader", "markedSkipLF", "Z").await?;
-        jvm.put_field(&mut this, "java/io/BufferedReader", "nextChar", "I", marked_char).await?;
-        jvm.put_field(&mut this, "java/io/BufferedReader", "skipLF", "Z", marked_skip_lf).await?;
+        jvm.put_field(&this, "java/io/BufferedReader", "nextChar", "I", marked_char).await?;
+        jvm.put_field(&this, "java/io/BufferedReader", "skipLF", "Z", marked_skip_lf).await?;
         Ok(())
     }
 
@@ -527,7 +526,7 @@ impl BufferedReader {
         Self::with_lock(jvm, &lock, Self::close_locked(jvm, this)).await
     }
 
-    async fn close_locked(jvm: &Jvm, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn close_locked(jvm: &Jvm, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.io.BufferedReader::close({this:?})");
 
         let r#in: ClassInstanceRef<Reader> = jvm.get_field(&this, "java/io/BufferedReader", "in", "Ljava/io/Reader;").await?;
@@ -537,10 +536,9 @@ impl BufferedReader {
 
         let result = jvm.invoke_virtual(&r#in, "java/io/Reader", "close", "()V", ()).await;
         let closed: ClassInstanceRef<Reader> = None.into();
-        jvm.put_field(&mut this, "java/io/BufferedReader", "in", "Ljava/io/Reader;", closed)
-            .await?;
+        jvm.put_field(&this, "java/io/BufferedReader", "in", "Ljava/io/Reader;", closed).await?;
         let released: ClassInstanceRef<Array<JavaChar>> = None.into();
-        jvm.put_field(&mut this, "java/io/BufferedReader", "cb", "[C", released).await?;
+        jvm.put_field(&this, "java/io/BufferedReader", "cb", "[C", released).await?;
         result
     }
 }

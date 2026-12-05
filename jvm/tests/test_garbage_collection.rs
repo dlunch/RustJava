@@ -59,7 +59,7 @@ async fn external_roots_trace_children_and_failed_discovery_does_not_sweep() -> 
     assert_eq!(jvm.collect_garbage()?, 2);
 
     let _frame = jvm.push_native_frame(&[]);
-    let runtime: Box<dyn ClassInstance> = jvm.invoke_static("java/lang/Runtime", "getRuntime", "()Ljava/lang/Runtime;", ()).await?;
+    let runtime: Arc<dyn ClassInstance> = jvm.invoke_static("java/lang/Runtime", "getRuntime", "()Ljava/lang/Runtime;", ()).await?;
     *roots.lock().unwrap() = None;
     for result in [
         jvm.invoke_static::<_, ()>("java/lang/System", "gc", "()V", ()).await,
@@ -169,7 +169,7 @@ async fn synchronized_entry_roots_arguments_while_waiting_for_the_monitor() -> J
     call.await?;
     {
         let _frame = jvm.push_native_frame(&[]);
-        let element: Box<dyn ClassInstance> = jvm
+        let element: Arc<dyn ClassInstance> = jvm
             .invoke_virtual(&vector, "java/util/Vector", "elementAt", "(I)Ljava/lang/Object;", (0,))
             .await?;
         assert_eq!(JavaLangString::to_rust_string(&jvm, &element).await?, "pending argument");
@@ -332,9 +332,9 @@ async fn global_references_are_independent_garbage_collection_roots() -> JvmResu
     struct Object;
 
     let frame = jvm.push_native_frame(&[]);
-    let mut object: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
+    let object: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
     let references = [object.clone(), object.clone()];
-    jvm.store_array(&mut object, 0, references).await?;
+    jvm.store_array(&object, 0, references).await?;
     let first = jvm.new_global_ref(&object).unwrap();
     let second = jvm.new_global_ref(&object).unwrap();
     drop(frame);
@@ -363,9 +363,9 @@ async fn array_load_result_is_a_local_reference() -> JvmResult<()> {
     jvm.collect_garbage()?;
 
     let frame = jvm.push_native_frame(&[]);
-    let mut array: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 1).await?.into();
+    let array: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 1).await?.into();
     let object: ClassInstanceRef<Object> = jvm.new_class("java/lang/Object", "()V", ()).await?.into();
-    jvm.store_array(&mut array, 0, [object]).await?;
+    jvm.store_array(&array, 0, [object]).await?;
     let array = jvm.new_global_ref(&array).unwrap();
     drop(frame);
 
@@ -373,8 +373,8 @@ async fn array_load_result_is_a_local_reference() -> JvmResult<()> {
 
     let frame = jvm.push_native_frame(&[]);
     let _: Vec<ClassInstanceRef<Object>> = jvm.load_array(&array, 0, 1).await?;
-    let mut mutable_array = (*array).clone();
-    jvm.store_array(&mut mutable_array, 0, [ClassInstanceRef::<Object>::new(None)]).await?;
+    let mutable_array = (*array).clone();
+    jvm.store_array(&mutable_array, 0, [ClassInstanceRef::<Object>::new(None)]).await?;
     assert_eq!(jvm.collect_garbage()?, 0);
     drop(frame);
 
@@ -410,9 +410,9 @@ async fn field_and_method_results_are_local_references() -> JvmResult<()> {
 
     let frame = jvm.push_native_frame(&[]);
     let _: ClassInstanceRef<Array<Object>> = jvm.get_field(&vector, "java/util/Vector", "elementData", "[Ljava/lang/Object;").await?;
-    let mut mutable_vector = (*vector).clone();
+    let mutable_vector = (*vector).clone();
     jvm.put_field(
-        &mut mutable_vector,
+        &mutable_vector,
         "java/util/Vector",
         "elementData",
         "[Ljava/lang/Object;",

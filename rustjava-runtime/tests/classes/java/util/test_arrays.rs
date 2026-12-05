@@ -29,11 +29,11 @@ impl ArraysSortValue {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, key: i32, id: i32, fail: bool) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, key: i32, id: i32, fail: bool) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "ArraysSortValue", "key", "I", key).await?;
-        jvm.put_field(&mut this, "ArraysSortValue", "id", "I", id).await?;
-        jvm.put_field(&mut this, "ArraysSortValue", "fail", "Z", fail).await
+        jvm.put_field(&this, "ArraysSortValue", "key", "I", key).await?;
+        jvm.put_field(&this, "ArraysSortValue", "id", "I", id).await?;
+        jvm.put_field(&this, "ArraysSortValue", "fail", "Z", fail).await
     }
 
     async fn compare_to(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, other: ClassInstanceRef<Object>) -> Result<i32> {
@@ -80,10 +80,10 @@ impl ArraysComparator {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, reverse: bool, fail: bool) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, reverse: bool, fail: bool) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "ArraysComparator", "reverse", "Z", reverse).await?;
-        jvm.put_field(&mut this, "ArraysComparator", "fail", "Z", fail).await
+        jvm.put_field(&this, "ArraysComparator", "reverse", "Z", reverse).await?;
+        jvm.put_field(&this, "ArraysComparator", "fail", "Z", fail).await
     }
 
     async fn compare(
@@ -128,9 +128,9 @@ impl ArraysEqualsProbe {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, result: bool) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, result: bool) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "ArraysEqualsProbe", "result", "Z", result).await
+        jvm.put_field(&this, "ArraysEqualsProbe", "result", "Z", result).await
     }
 
     async fn equals(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, _: ClassInstanceRef<Object>) -> Result<bool> {
@@ -255,41 +255,41 @@ async fn test_arr_00_exact_descriptors_access_and_registration() -> Result<()> {
 async fn test_arr_01_all_primitive_sort_overloads_and_ranges() -> Result<()> {
     let jvm = test_jvm().await?;
 
-    let mut bytes: ClassInstanceRef<Array<i8>> = jvm.instantiate_array("B", 3).await?.into();
-    jvm.store_array(&mut bytes, 0, [3i8, -1, 2]).await?;
+    let bytes: ClassInstanceRef<Array<i8>> = jvm.instantiate_array("B", 3).await?.into();
+    jvm.store_array(&bytes, 0, [3i8, -1, 2]).await?;
     jvm.invoke_static::<_, ()>("java/util/Arrays", "sort", "([B)V", (bytes.clone(),)).await?;
     assert_eq!(jvm.load_array::<i8>(&bytes, 0, 3).await?, [-1, 2, 3]);
 
-    let mut chars: ClassInstanceRef<Array<JavaChar>> = jvm.instantiate_array("C", 4).await?.into();
-    jvm.store_array(&mut chars, 0, [9 as JavaChar, 4 as JavaChar, 2 as JavaChar, 8 as JavaChar])
+    let chars: ClassInstanceRef<Array<JavaChar>> = jvm.instantiate_array("C", 4).await?.into();
+    jvm.store_array(&chars, 0, [9 as JavaChar, 4 as JavaChar, 2 as JavaChar, 8 as JavaChar])
         .await?;
     jvm.invoke_static::<_, ()>("java/util/Arrays", "sort", "([CII)V", (chars.clone(), 1, 3))
         .await?;
     assert_eq!(jvm.load_array::<JavaChar>(&chars, 0, 4).await?, [9, 2, 4, 8]);
 
-    let mut shorts: ClassInstanceRef<Array<i16>> = jvm.instantiate_array("S", 3).await?.into();
-    jvm.store_array(&mut shorts, 0, [2i16, -4, 1]).await?;
+    let shorts: ClassInstanceRef<Array<i16>> = jvm.instantiate_array("S", 3).await?.into();
+    jvm.store_array(&shorts, 0, [2i16, -4, 1]).await?;
     jvm.invoke_static::<_, ()>("java/util/Arrays", "sort", "([S)V", (shorts.clone(),)).await?;
     assert_eq!(jvm.load_array::<i16>(&shorts, 0, 3).await?, [-4, 1, 2]);
 
-    let mut ints: ClassInstanceRef<Array<i32>> = jvm.instantiate_array("I", 5).await?.into();
-    jvm.store_array(&mut ints, 0, [9, 4, 3, 2, 8]).await?;
+    let ints: ClassInstanceRef<Array<i32>> = jvm.instantiate_array("I", 5).await?.into();
+    jvm.store_array(&ints, 0, [9, 4, 3, 2, 8]).await?;
     jvm.invoke_static::<_, ()>("java/util/Arrays", "sort", "([III)V", (ints.clone(), 1, 4))
         .await?;
     assert_eq!(jvm.load_array::<i32>(&ints, 0, 5).await?, [9, 2, 3, 4, 8]);
 
-    let mut longs: ClassInstanceRef<Array<i64>> = jvm.instantiate_array("J", 3).await?.into();
-    jvm.store_array(&mut longs, 0, [i64::MAX, i64::MIN, 0]).await?;
+    let longs: ClassInstanceRef<Array<i64>> = jvm.instantiate_array("J", 3).await?.into();
+    jvm.store_array(&longs, 0, [i64::MAX, i64::MIN, 0]).await?;
     jvm.invoke_static::<_, ()>("java/util/Arrays", "sort", "([J)V", (longs.clone(),)).await?;
     assert_eq!(jvm.load_array::<i64>(&longs, 0, 3).await?, [i64::MIN, 0, i64::MAX]);
 
-    let mut floats: ClassInstanceRef<Array<f32>> = jvm.instantiate_array("F", 3).await?.into();
-    jvm.store_array(&mut floats, 0, [2.0f32, -1.0f32, 1.0f32]).await?;
+    let floats: ClassInstanceRef<Array<f32>> = jvm.instantiate_array("F", 3).await?.into();
+    jvm.store_array(&floats, 0, [2.0f32, -1.0f32, 1.0f32]).await?;
     jvm.invoke_static::<_, ()>("java/util/Arrays", "sort", "([F)V", (floats.clone(),)).await?;
     assert_eq!(jvm.load_array::<f32>(&floats, 0, 3).await?, [-1.0, 1.0, 2.0]);
 
-    let mut doubles: ClassInstanceRef<Array<f64>> = jvm.instantiate_array("D", 4).await?.into();
-    jvm.store_array(&mut doubles, 0, [9.0, 2.0, 1.0, 8.0]).await?;
+    let doubles: ClassInstanceRef<Array<f64>> = jvm.instantiate_array("D", 4).await?.into();
+    jvm.store_array(&doubles, 0, [9.0, 2.0, 1.0, 8.0]).await?;
     jvm.invoke_static::<_, ()>("java/util/Arrays", "sort", "([DII)V", (doubles.clone(), 1, 3))
         .await?;
     assert_eq!(jvm.load_array::<f64>(&doubles, 0, 4).await?, [9.0, 1.0, 2.0, 8.0]);
@@ -331,13 +331,9 @@ async fn test_arr_01_float_double_total_order() -> Result<()> {
     let jvm = test_jvm().await?;
     let nan_a = f32::from_bits(0x7fc0_0001);
     let nan_b = f32::from_bits(0xffc0_1234);
-    let mut floats: ClassInstanceRef<Array<f32>> = jvm.instantiate_array("F", 9).await?.into();
-    jvm.store_array(
-        &mut floats,
-        0,
-        [nan_a, 0.0, f32::INFINITY, -0.0, -1.0, nan_b, f32::NEG_INFINITY, 1.0, 4.0],
-    )
-    .await?;
+    let floats: ClassInstanceRef<Array<f32>> = jvm.instantiate_array("F", 9).await?.into();
+    jvm.store_array(&floats, 0, [nan_a, 0.0, f32::INFINITY, -0.0, -1.0, nan_b, f32::NEG_INFINITY, 1.0, 4.0])
+        .await?;
     jvm.invoke_static::<_, ()>("java/util/Arrays", "sort", "([F)V", (floats.clone(),)).await?;
     let sorted = jvm.load_array::<f32>(&floats, 0, 9).await?;
     assert_eq!(sorted[..7], [f32::NEG_INFINITY, -1.0, -0.0, 0.0, 1.0, 4.0, f32::INFINITY]);
@@ -347,8 +343,8 @@ async fn test_arr_01_float_double_total_order() -> Result<()> {
 
     let nan_a = f64::from_bits(0x7ff8_0000_0000_0001);
     let nan_b = f64::from_bits(0xfff8_0000_0000_1234);
-    let mut doubles: ClassInstanceRef<Array<f64>> = jvm.instantiate_array("D", 7).await?.into();
-    jvm.store_array(&mut doubles, 0, [nan_a, 0.0, f64::INFINITY, -0.0, nan_b, f64::NEG_INFINITY, 1.0])
+    let doubles: ClassInstanceRef<Array<f64>> = jvm.instantiate_array("D", 7).await?.into();
+    jvm.store_array(&doubles, 0, [nan_a, 0.0, f64::INFINITY, -0.0, nan_b, f64::NEG_INFINITY, 1.0])
         .await?;
     jvm.invoke_static::<_, ()>("java/util/Arrays", "sort", "([D)V", (doubles.clone(),))
         .await?;
@@ -370,8 +366,8 @@ async fn test_arr_02_object_sort_is_stable_and_supports_all_modes() -> Result<()
         jvm.new_class("ArraysSortValue", "(IIZ)V", (2, 2, false)).await?,
         jvm.new_class("ArraysSortValue", "(IIZ)V", (1, 3, false)).await?,
     ];
-    let mut array: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 4).await?.into();
-    jvm.store_array(&mut array, 0, values).await?;
+    let array: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 4).await?.into();
+    jvm.store_array(&array, 0, values).await?;
     jvm.invoke_static::<_, ()>("java/util/Arrays", "sort", "([Ljava/lang/Object;)V", (array.clone(),))
         .await?;
     let sorted = jvm.load_array::<ClassInstanceRef<Object>>(&array, 0, 4).await?;
@@ -385,8 +381,8 @@ async fn test_arr_02_object_sort_is_stable_and_supports_all_modes() -> Result<()
     let low = jvm.new_class("ArraysSortValue", "(IIZ)V", (1, 11, false)).await?;
     let high = jvm.new_class("ArraysSortValue", "(IIZ)V", (3, 12, false)).await?;
     let outside_right = jvm.new_class("ArraysSortValue", "(IIZ)V", (-99, 13, false)).await?;
-    let mut range: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 4).await?.into();
-    jvm.store_array(&mut range, 0, [outside_left.clone(), low, high, outside_right.clone()])
+    let range: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 4).await?.into();
+    jvm.store_array(&range, 0, [outside_left.clone(), low, high, outside_right.clone()])
         .await?;
     let reverse = jvm.new_class("ArraysComparator", "(ZZ)V", (true, false)).await?;
     jvm.invoke_static::<_, ()>(
@@ -428,8 +424,8 @@ async fn test_arr_02_comparison_exceptions_do_not_partially_write() -> Result<()
     let first = jvm.new_class("ArraysSortValue", "(IIZ)V", (2, 1, false)).await?;
     let failing = jvm.new_class("ArraysSortValue", "(IIZ)V", (1, 2, true)).await?;
     let last = jvm.new_class("ArraysSortValue", "(IIZ)V", (0, 3, false)).await?;
-    let mut natural: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 3).await?.into();
-    jvm.store_array(&mut natural, 0, [first.clone(), failing.clone(), last.clone()]).await?;
+    let natural: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 3).await?.into();
+    jvm.store_array(&natural, 0, [first.clone(), failing.clone(), last.clone()]).await?;
     let result: Result<()> = jvm
         .invoke_static("java/util/Arrays", "sort", "([Ljava/lang/Object;)V", (natural.clone(),))
         .await;
@@ -443,8 +439,8 @@ async fn test_arr_02_comparison_exceptions_do_not_partially_write() -> Result<()
         [first.identity(), failing.identity(), last.identity()]
     );
 
-    let mut compared: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 3).await?.into();
-    jvm.store_array(&mut compared, 0, [last.clone(), first.clone(), failing.clone()]).await?;
+    let compared: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 3).await?.into();
+    jvm.store_array(&compared, 0, [last.clone(), first.clone(), failing.clone()]).await?;
     let comparator = jvm.new_class("ArraysComparator", "(ZZ)V", (false, true)).await?;
     let result: Result<()> = jvm
         .invoke_static(
@@ -466,9 +462,8 @@ async fn test_arr_02_comparison_exceptions_do_not_partially_write() -> Result<()
 
     let first_object = jvm.new_class("java/lang/Object", "()V", ()).await?;
     let second_object = jvm.new_class("java/lang/Object", "()V", ()).await?;
-    let mut non_comparable: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
-    jvm.store_array(&mut non_comparable, 0, [first_object.clone(), second_object.clone()])
-        .await?;
+    let non_comparable: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
+    jvm.store_array(&non_comparable, 0, [first_object.clone(), second_object.clone()]).await?;
     let result: Result<()> = jvm
         .invoke_static("java/util/Arrays", "sort", "([Ljava/lang/Object;)V", (non_comparable.clone(),))
         .await;
@@ -487,29 +482,29 @@ async fn test_arr_02_comparison_exceptions_do_not_partially_write() -> Result<()
 async fn test_arr_03_04_binary_search_insertion_points_and_object_modes() -> Result<()> {
     let jvm = arrays_object_test_jvm().await?;
 
-    let mut bytes: ClassInstanceRef<Array<i8>> = jvm.instantiate_array("B", 3).await?.into();
-    jvm.store_array(&mut bytes, 0, [-2i8, 0, 5]).await?;
+    let bytes: ClassInstanceRef<Array<i8>> = jvm.instantiate_array("B", 3).await?.into();
+    jvm.store_array(&bytes, 0, [-2i8, 0, 5]).await?;
     assert_eq!(
         jvm.invoke_static::<_, i32>("java/util/Arrays", "binarySearch", "([BB)I", (bytes, 5i8))
             .await?,
         2
     );
-    let mut chars: ClassInstanceRef<Array<JavaChar>> = jvm.instantiate_array("C", 2).await?.into();
-    jvm.store_array(&mut chars, 0, [1 as JavaChar, 3 as JavaChar]).await?;
+    let chars: ClassInstanceRef<Array<JavaChar>> = jvm.instantiate_array("C", 2).await?.into();
+    jvm.store_array(&chars, 0, [1 as JavaChar, 3 as JavaChar]).await?;
     assert_eq!(
         jvm.invoke_static::<_, i32>("java/util/Arrays", "binarySearch", "([CC)I", (chars, 2 as JavaChar))
             .await?,
         -2
     );
-    let mut shorts: ClassInstanceRef<Array<i16>> = jvm.instantiate_array("S", 2).await?.into();
-    jvm.store_array(&mut shorts, 0, [-1i16, 7]).await?;
+    let shorts: ClassInstanceRef<Array<i16>> = jvm.instantiate_array("S", 2).await?.into();
+    jvm.store_array(&shorts, 0, [-1i16, 7]).await?;
     assert_eq!(
         jvm.invoke_static::<_, i32>("java/util/Arrays", "binarySearch", "([SS)I", (shorts, -1i16))
             .await?,
         0
     );
-    let mut ints: ClassInstanceRef<Array<i32>> = jvm.instantiate_array("I", 3).await?.into();
-    jvm.store_array(&mut ints, 0, [1, 3, 5]).await?;
+    let ints: ClassInstanceRef<Array<i32>> = jvm.instantiate_array("I", 3).await?.into();
+    jvm.store_array(&ints, 0, [1, 3, 5]).await?;
     for (key, expected) in [(0, -1), (1, 0), (2, -2), (5, 2), (6, -4)] {
         assert_eq!(
             jvm.invoke_static::<_, i32>("java/util/Arrays", "binarySearch", "([II)I", (ints.clone(), key))
@@ -517,15 +512,15 @@ async fn test_arr_03_04_binary_search_insertion_points_and_object_modes() -> Res
             expected
         );
     }
-    let mut longs: ClassInstanceRef<Array<i64>> = jvm.instantiate_array("J", 2).await?.into();
-    jvm.store_array(&mut longs, 0, [i64::MIN, i64::MAX]).await?;
+    let longs: ClassInstanceRef<Array<i64>> = jvm.instantiate_array("J", 2).await?.into();
+    jvm.store_array(&longs, 0, [i64::MIN, i64::MAX]).await?;
     assert_eq!(
         jvm.invoke_static::<_, i32>("java/util/Arrays", "binarySearch", "([JJ)I", (longs, i64::MAX))
             .await?,
         1
     );
-    let mut floats: ClassInstanceRef<Array<f32>> = jvm.instantiate_array("F", 3).await?.into();
-    jvm.store_array(&mut floats, 0, [-0.0, 0.0, f32::NAN]).await?;
+    let floats: ClassInstanceRef<Array<f32>> = jvm.instantiate_array("F", 3).await?.into();
+    jvm.store_array(&floats, 0, [-0.0, 0.0, f32::NAN]).await?;
     assert_eq!(
         jvm.invoke_static::<_, i32>("java/util/Arrays", "binarySearch", "([FF)I", (floats.clone(), -0.0f32))
             .await?,
@@ -536,8 +531,8 @@ async fn test_arr_03_04_binary_search_insertion_points_and_object_modes() -> Res
             .await?,
         2
     );
-    let mut doubles: ClassInstanceRef<Array<f64>> = jvm.instantiate_array("D", 2).await?.into();
-    jvm.store_array(&mut doubles, 0, [0.0, f64::INFINITY]).await?;
+    let doubles: ClassInstanceRef<Array<f64>> = jvm.instantiate_array("D", 2).await?.into();
+    jvm.store_array(&doubles, 0, [0.0, f64::INFINITY]).await?;
     assert_eq!(
         jvm.invoke_static::<_, i32>("java/util/Arrays", "binarySearch", "([DD)I", (doubles, -0.0f64))
             .await?,
@@ -547,8 +542,8 @@ async fn test_arr_03_04_binary_search_insertion_points_and_object_modes() -> Res
     let low = jvm.new_class("ArraysSortValue", "(IIZ)V", (1, 1, false)).await?;
     let high = jvm.new_class("ArraysSortValue", "(IIZ)V", (3, 2, false)).await?;
     let key = jvm.new_class("ArraysSortValue", "(IIZ)V", (2, 3, false)).await?;
-    let mut objects: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
-    jvm.store_array(&mut objects, 0, [low, high]).await?;
+    let objects: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
+    jvm.store_array(&objects, 0, [low, high]).await?;
     assert_eq!(
         jvm.invoke_static::<_, i32>(
             "java/util/Arrays",
@@ -562,8 +557,8 @@ async fn test_arr_03_04_binary_search_insertion_points_and_object_modes() -> Res
 
     let high = jvm.new_class("ArraysSortValue", "(IIZ)V", (3, 4, false)).await?;
     let low = jvm.new_class("ArraysSortValue", "(IIZ)V", (1, 5, false)).await?;
-    let mut descending: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
-    jvm.store_array(&mut descending, 0, [high, low]).await?;
+    let descending: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
+    jvm.store_array(&descending, 0, [high, low]).await?;
     let reverse = jvm.new_class("ArraysComparator", "(ZZ)V", (true, false)).await?;
     assert_eq!(
         jvm.invoke_static::<_, i32>(
@@ -592,8 +587,8 @@ async fn test_arr_03_04_binary_search_insertion_points_and_object_modes() -> Res
 
     let first_object = jvm.new_class("java/lang/Object", "()V", ()).await?;
     let second_object = jvm.new_class("java/lang/Object", "()V", ()).await?;
-    let mut non_comparable: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 1).await?.into();
-    jvm.store_array(&mut non_comparable, 0, core::iter::once(first_object)).await?;
+    let non_comparable: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 1).await?.into();
+    jvm.store_array(&non_comparable, 0, core::iter::once(first_object)).await?;
     let result: Result<i32> = jvm
         .invoke_static(
             "java/util/Arrays",
@@ -624,31 +619,31 @@ async fn test_arr_05_equals_null_float_bits_and_query_direction() -> Result<()> 
             .await?
     );
 
-    let mut first_float: ClassInstanceRef<Array<f32>> = jvm.instantiate_array("F", 1).await?.into();
-    let mut second_float: ClassInstanceRef<Array<f32>> = jvm.instantiate_array("F", 1).await?.into();
-    jvm.store_array(&mut first_float, 0, [f32::from_bits(0x7fc0_0001)]).await?;
-    jvm.store_array(&mut second_float, 0, [f32::from_bits(0xffc0_1234)]).await?;
+    let first_float: ClassInstanceRef<Array<f32>> = jvm.instantiate_array("F", 1).await?.into();
+    let second_float: ClassInstanceRef<Array<f32>> = jvm.instantiate_array("F", 1).await?.into();
+    jvm.store_array(&first_float, 0, [f32::from_bits(0x7fc0_0001)]).await?;
+    jvm.store_array(&second_float, 0, [f32::from_bits(0xffc0_1234)]).await?;
     assert!(
         jvm.invoke_static::<_, bool>("java/util/Arrays", "equals", "([F[F)Z", (first_float.clone(), second_float.clone()),)
             .await?
     );
-    jvm.store_array(&mut first_float, 0, [-0.0f32]).await?;
-    jvm.store_array(&mut second_float, 0, [0.0f32]).await?;
+    jvm.store_array(&first_float, 0, [-0.0f32]).await?;
+    jvm.store_array(&second_float, 0, [0.0f32]).await?;
     assert!(
         !jvm.invoke_static::<_, bool>("java/util/Arrays", "equals", "([F[F)Z", (first_float, second_float))
             .await?
     );
 
-    let mut first_double: ClassInstanceRef<Array<f64>> = jvm.instantiate_array("D", 1).await?.into();
-    let mut second_double: ClassInstanceRef<Array<f64>> = jvm.instantiate_array("D", 1).await?.into();
-    jvm.store_array(&mut first_double, 0, [f64::from_bits(0x7ff8_0000_0000_0001)]).await?;
-    jvm.store_array(&mut second_double, 0, [f64::from_bits(0xfff8_0000_0000_1234)]).await?;
+    let first_double: ClassInstanceRef<Array<f64>> = jvm.instantiate_array("D", 1).await?.into();
+    let second_double: ClassInstanceRef<Array<f64>> = jvm.instantiate_array("D", 1).await?.into();
+    jvm.store_array(&first_double, 0, [f64::from_bits(0x7ff8_0000_0000_0001)]).await?;
+    jvm.store_array(&second_double, 0, [f64::from_bits(0xfff8_0000_0000_1234)]).await?;
     assert!(
         jvm.invoke_static::<_, bool>("java/util/Arrays", "equals", "([D[D)Z", (first_double.clone(), second_double.clone()),)
             .await?
     );
-    jvm.store_array(&mut first_double, 0, [-0.0f64]).await?;
-    jvm.store_array(&mut second_double, 0, [0.0f64]).await?;
+    jvm.store_array(&first_double, 0, [-0.0f64]).await?;
+    jvm.store_array(&second_double, 0, [0.0f64]).await?;
     assert!(
         !jvm.invoke_static::<_, bool>("java/util/Arrays", "equals", "([D[D)Z", (first_double, second_double))
             .await?
@@ -656,11 +651,11 @@ async fn test_arr_05_equals_null_float_bits_and_query_direction() -> Result<()> 
 
     let query: ClassInstanceRef<Object> = jvm.new_class("ArraysEqualsProbe", "(Z)V", (true,)).await?.into();
     let stored: ClassInstanceRef<Object> = jvm.new_class("ArraysEqualsProbe", "(Z)V", (false,)).await?.into();
-    let mut first: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
-    let mut second: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
+    let first: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
+    let second: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
     let null: ClassInstanceRef<Object> = None.into();
-    jvm.store_array(&mut first, 0, [query, null.clone()]).await?;
-    jvm.store_array(&mut second, 0, [stored, null]).await?;
+    jvm.store_array(&first, 0, [query, null.clone()]).await?;
+    jvm.store_array(&second, 0, [stored, null]).await?;
     assert!(
         jvm.invoke_static::<_, bool>("java/util/Arrays", "equals", "([Ljava/lang/Object;[Ljava/lang/Object;)Z", (first, second),)
             .await?
@@ -672,8 +667,8 @@ async fn test_arr_05_equals_null_float_bits_and_query_direction() -> Result<()> 
 #[tokio::test]
 async fn test_arr_06_07_fill_ranges_and_object_store_failure() -> Result<()> {
     let jvm = test_jvm().await?;
-    let mut ints: ClassInstanceRef<Array<i32>> = jvm.instantiate_array("I", 5).await?.into();
-    jvm.store_array(&mut ints, 0, [1, 2, 3, 4, 5]).await?;
+    let ints: ClassInstanceRef<Array<i32>> = jvm.instantiate_array("I", 5).await?.into();
+    jvm.store_array(&ints, 0, [1, 2, 3, 4, 5]).await?;
     jvm.invoke_static::<_, ()>("java/util/Arrays", "fill", "([IIII)V", (ints.clone(), 1, 4, 9))
         .await?;
     assert_eq!(jvm.load_array::<i32>(&ints, 0, 5).await?, [1, 9, 9, 9, 5]);
@@ -694,8 +689,8 @@ async fn test_arr_06_07_fill_ranges_and_object_store_failure() -> Result<()> {
 
     let left = JavaLangString::from_rust_string(&jvm, "left").await?;
     let right = JavaLangString::from_rust_string(&jvm, "right").await?;
-    let mut strings: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/String;", 3).await?.into();
-    jvm.store_array(&mut strings, 0, [left.clone(), left.clone(), right.clone()]).await?;
+    let strings: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/String;", 3).await?.into();
+    jvm.store_array(&strings, 0, [left.clone(), left.clone(), right.clone()]).await?;
     jvm.invoke_static::<_, ()>(
         "java/util/Arrays",
         "fill",
@@ -736,8 +731,8 @@ async fn test_arr_08_as_list_is_live_fixed_size_and_uses_abstract_list_contracts
     let first = JavaLangString::from_rust_string(&jvm, "first").await?;
     let second = JavaLangString::from_rust_string(&jvm, "second").await?;
     let third = JavaLangString::from_rust_string(&jvm, "third").await?;
-    let mut array: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/String;", 2).await?.into();
-    jvm.store_array(&mut array, 0, [first.clone(), second.clone()]).await?;
+    let array: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/String;", 2).await?.into();
+    jvm.store_array(&array, 0, [first.clone(), second.clone()]).await?;
     let list: ClassInstanceRef<Object> = jvm
         .invoke_static("java/util/Arrays", "asList", "([Ljava/lang/Object;)Ljava/util/List;", (array.clone(),))
         .await?;
@@ -749,7 +744,7 @@ async fn test_arr_08_as_list_is_live_fixed_size_and_uses_abstract_list_contracts
         2
     );
 
-    jvm.store_array(&mut array, 0, core::iter::once(third.clone())).await?;
+    jvm.store_array(&array, 0, core::iter::once(third.clone())).await?;
     let from_list: ClassInstanceRef<Object> = jvm
         .invoke_virtual(&list, &list.class_definition().name(), "get", "(I)Ljava/lang/Object;", (0,))
         .await?;
@@ -899,68 +894,68 @@ async fn test_arr_08_as_list_is_live_fixed_size_and_uses_abstract_list_contracts
 async fn test_arr_01_every_primitive_sort_whole_and_range_overload_executes() -> Result<()> {
     let jvm = test_jvm().await?;
 
-    let mut bytes: ClassInstanceRef<Array<i8>> = jvm.instantiate_array("B", 4).await?.into();
-    jvm.store_array(&mut bytes, 0, [4i8, 3, 2, 1]).await?;
+    let bytes: ClassInstanceRef<Array<i8>> = jvm.instantiate_array("B", 4).await?.into();
+    jvm.store_array(&bytes, 0, [4i8, 3, 2, 1]).await?;
     jvm.invoke_static::<_, ()>("java/util/Arrays", "sort", "([B)V", (bytes.clone(),)).await?;
     assert_eq!(jvm.load_array::<i8>(&bytes, 0, 4).await?, [1, 2, 3, 4]);
-    jvm.store_array(&mut bytes, 0, [9i8, 4, 2, 8]).await?;
+    jvm.store_array(&bytes, 0, [9i8, 4, 2, 8]).await?;
     jvm.invoke_static::<_, ()>("java/util/Arrays", "sort", "([BII)V", (bytes.clone(), 1, 3))
         .await?;
     assert_eq!(jvm.load_array::<i8>(&bytes, 0, 4).await?, [9, 2, 4, 8]);
 
-    let mut chars: ClassInstanceRef<Array<JavaChar>> = jvm.instantiate_array("C", 4).await?.into();
-    jvm.store_array(&mut chars, 0, [4 as JavaChar, 3 as JavaChar, 2 as JavaChar, 1 as JavaChar])
+    let chars: ClassInstanceRef<Array<JavaChar>> = jvm.instantiate_array("C", 4).await?.into();
+    jvm.store_array(&chars, 0, [4 as JavaChar, 3 as JavaChar, 2 as JavaChar, 1 as JavaChar])
         .await?;
     jvm.invoke_static::<_, ()>("java/util/Arrays", "sort", "([C)V", (chars.clone(),)).await?;
     assert_eq!(jvm.load_array::<JavaChar>(&chars, 0, 4).await?, [1, 2, 3, 4]);
-    jvm.store_array(&mut chars, 0, [9 as JavaChar, 4 as JavaChar, 2 as JavaChar, 8 as JavaChar])
+    jvm.store_array(&chars, 0, [9 as JavaChar, 4 as JavaChar, 2 as JavaChar, 8 as JavaChar])
         .await?;
     jvm.invoke_static::<_, ()>("java/util/Arrays", "sort", "([CII)V", (chars.clone(), 1, 3))
         .await?;
     assert_eq!(jvm.load_array::<JavaChar>(&chars, 0, 4).await?, [9, 2, 4, 8]);
 
-    let mut shorts: ClassInstanceRef<Array<i16>> = jvm.instantiate_array("S", 4).await?.into();
-    jvm.store_array(&mut shorts, 0, [4i16, 3, 2, 1]).await?;
+    let shorts: ClassInstanceRef<Array<i16>> = jvm.instantiate_array("S", 4).await?.into();
+    jvm.store_array(&shorts, 0, [4i16, 3, 2, 1]).await?;
     jvm.invoke_static::<_, ()>("java/util/Arrays", "sort", "([S)V", (shorts.clone(),)).await?;
     assert_eq!(jvm.load_array::<i16>(&shorts, 0, 4).await?, [1, 2, 3, 4]);
-    jvm.store_array(&mut shorts, 0, [9i16, 4, 2, 8]).await?;
+    jvm.store_array(&shorts, 0, [9i16, 4, 2, 8]).await?;
     jvm.invoke_static::<_, ()>("java/util/Arrays", "sort", "([SII)V", (shorts.clone(), 1, 3))
         .await?;
     assert_eq!(jvm.load_array::<i16>(&shorts, 0, 4).await?, [9, 2, 4, 8]);
 
-    let mut ints: ClassInstanceRef<Array<i32>> = jvm.instantiate_array("I", 4).await?.into();
-    jvm.store_array(&mut ints, 0, [4, 3, 2, 1]).await?;
+    let ints: ClassInstanceRef<Array<i32>> = jvm.instantiate_array("I", 4).await?.into();
+    jvm.store_array(&ints, 0, [4, 3, 2, 1]).await?;
     jvm.invoke_static::<_, ()>("java/util/Arrays", "sort", "([I)V", (ints.clone(),)).await?;
     assert_eq!(jvm.load_array::<i32>(&ints, 0, 4).await?, [1, 2, 3, 4]);
-    jvm.store_array(&mut ints, 0, [9, 4, 2, 8]).await?;
+    jvm.store_array(&ints, 0, [9, 4, 2, 8]).await?;
     jvm.invoke_static::<_, ()>("java/util/Arrays", "sort", "([III)V", (ints.clone(), 1, 3))
         .await?;
     assert_eq!(jvm.load_array::<i32>(&ints, 0, 4).await?, [9, 2, 4, 8]);
 
-    let mut longs: ClassInstanceRef<Array<i64>> = jvm.instantiate_array("J", 4).await?.into();
-    jvm.store_array(&mut longs, 0, [4i64, 3, 2, 1]).await?;
+    let longs: ClassInstanceRef<Array<i64>> = jvm.instantiate_array("J", 4).await?.into();
+    jvm.store_array(&longs, 0, [4i64, 3, 2, 1]).await?;
     jvm.invoke_static::<_, ()>("java/util/Arrays", "sort", "([J)V", (longs.clone(),)).await?;
     assert_eq!(jvm.load_array::<i64>(&longs, 0, 4).await?, [1, 2, 3, 4]);
-    jvm.store_array(&mut longs, 0, [9i64, 4, 2, 8]).await?;
+    jvm.store_array(&longs, 0, [9i64, 4, 2, 8]).await?;
     jvm.invoke_static::<_, ()>("java/util/Arrays", "sort", "([JII)V", (longs.clone(), 1, 3))
         .await?;
     assert_eq!(jvm.load_array::<i64>(&longs, 0, 4).await?, [9, 2, 4, 8]);
 
-    let mut floats: ClassInstanceRef<Array<f32>> = jvm.instantiate_array("F", 4).await?.into();
-    jvm.store_array(&mut floats, 0, [4.0f32, 3.0, 2.0, 1.0]).await?;
+    let floats: ClassInstanceRef<Array<f32>> = jvm.instantiate_array("F", 4).await?.into();
+    jvm.store_array(&floats, 0, [4.0f32, 3.0, 2.0, 1.0]).await?;
     jvm.invoke_static::<_, ()>("java/util/Arrays", "sort", "([F)V", (floats.clone(),)).await?;
     assert_eq!(jvm.load_array::<f32>(&floats, 0, 4).await?, [1.0, 2.0, 3.0, 4.0]);
-    jvm.store_array(&mut floats, 0, [9.0f32, 4.0, 2.0, 8.0]).await?;
+    jvm.store_array(&floats, 0, [9.0f32, 4.0, 2.0, 8.0]).await?;
     jvm.invoke_static::<_, ()>("java/util/Arrays", "sort", "([FII)V", (floats.clone(), 1, 3))
         .await?;
     assert_eq!(jvm.load_array::<f32>(&floats, 0, 4).await?, [9.0, 2.0, 4.0, 8.0]);
 
-    let mut doubles: ClassInstanceRef<Array<f64>> = jvm.instantiate_array("D", 4).await?.into();
-    jvm.store_array(&mut doubles, 0, [4.0f64, 3.0, 2.0, 1.0]).await?;
+    let doubles: ClassInstanceRef<Array<f64>> = jvm.instantiate_array("D", 4).await?.into();
+    jvm.store_array(&doubles, 0, [4.0f64, 3.0, 2.0, 1.0]).await?;
     jvm.invoke_static::<_, ()>("java/util/Arrays", "sort", "([D)V", (doubles.clone(),))
         .await?;
     assert_eq!(jvm.load_array::<f64>(&doubles, 0, 4).await?, [1.0, 2.0, 3.0, 4.0]);
-    jvm.store_array(&mut doubles, 0, [9.0f64, 4.0, 2.0, 8.0]).await?;
+    jvm.store_array(&doubles, 0, [9.0f64, 4.0, 2.0, 8.0]).await?;
     jvm.invoke_static::<_, ()>("java/util/Arrays", "sort", "([DII)V", (doubles.clone(), 1, 3))
         .await?;
     assert_eq!(jvm.load_array::<f64>(&doubles, 0, 4).await?, [9.0, 2.0, 4.0, 8.0]);
@@ -972,8 +967,8 @@ async fn test_arr_01_every_primitive_sort_whole_and_range_overload_executes() ->
 async fn test_arr_03_04_binary_search_duplicates_null_comparator_and_exception_priority() -> Result<()> {
     let jvm = arrays_object_test_jvm().await?;
 
-    let mut duplicates: ClassInstanceRef<Array<i32>> = jvm.instantiate_array("I", 5).await?.into();
-    jvm.store_array(&mut duplicates, 0, [1, 2, 2, 2, 3]).await?;
+    let duplicates: ClassInstanceRef<Array<i32>> = jvm.instantiate_array("I", 5).await?.into();
+    jvm.store_array(&duplicates, 0, [1, 2, 2, 2, 3]).await?;
     let hit = jvm
         .invoke_static::<_, i32>("java/util/Arrays", "binarySearch", "([II)I", (duplicates.clone(), 2))
         .await?;
@@ -992,8 +987,8 @@ async fn test_arr_03_04_binary_search_duplicates_null_comparator_and_exception_p
     let duplicate_b = jvm.new_class("ArraysSortValue", "(IIZ)V", (2, 3, false)).await?;
     let last = jvm.new_class("ArraysSortValue", "(IIZ)V", (3, 4, false)).await?;
     let key = jvm.new_class("ArraysSortValue", "(IIZ)V", (2, 5, false)).await?;
-    let mut objects: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 4).await?.into();
-    jvm.store_array(&mut objects, 0, [first, duplicate_a, duplicate_b, last]).await?;
+    let objects: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 4).await?.into();
+    jvm.store_array(&objects, 0, [first, duplicate_a, duplicate_b, last]).await?;
     let natural_hit = jvm
         .invoke_static::<_, i32>(
             "java/util/Arrays",
@@ -1075,66 +1070,66 @@ async fn test_arr_03_04_binary_search_duplicates_null_comparator_and_exception_p
 async fn test_arr_05_every_equals_overload_values_lengths_and_nulls() -> Result<()> {
     let jvm = test_jvm().await?;
 
-    let mut booleans_a: ClassInstanceRef<Array<bool>> = jvm.instantiate_array("Z", 2).await?.into();
-    let mut booleans_b: ClassInstanceRef<Array<bool>> = jvm.instantiate_array("Z", 2).await?.into();
-    jvm.store_array(&mut booleans_a, 0, [true, false]).await?;
-    jvm.store_array(&mut booleans_b, 0, [true, false]).await?;
+    let booleans_a: ClassInstanceRef<Array<bool>> = jvm.instantiate_array("Z", 2).await?.into();
+    let booleans_b: ClassInstanceRef<Array<bool>> = jvm.instantiate_array("Z", 2).await?.into();
+    jvm.store_array(&booleans_a, 0, [true, false]).await?;
+    jvm.store_array(&booleans_b, 0, [true, false]).await?;
     assert!(
         jvm.invoke_static::<_, bool>("java/util/Arrays", "equals", "([Z[Z)Z", (booleans_a.clone(), booleans_b.clone()))
             .await?
     );
-    jvm.store_array(&mut booleans_b, 1, [true]).await?;
+    jvm.store_array(&booleans_b, 1, [true]).await?;
     assert!(
         !jvm.invoke_static::<_, bool>("java/util/Arrays", "equals", "([Z[Z)Z", (booleans_a, booleans_b))
             .await?
     );
 
-    let mut bytes_a: ClassInstanceRef<Array<i8>> = jvm.instantiate_array("B", 2).await?.into();
-    let mut bytes_b: ClassInstanceRef<Array<i8>> = jvm.instantiate_array("B", 2).await?.into();
-    jvm.store_array(&mut bytes_a, 0, [i8::MIN, i8::MAX]).await?;
-    jvm.store_array(&mut bytes_b, 0, [i8::MIN, i8::MAX]).await?;
+    let bytes_a: ClassInstanceRef<Array<i8>> = jvm.instantiate_array("B", 2).await?.into();
+    let bytes_b: ClassInstanceRef<Array<i8>> = jvm.instantiate_array("B", 2).await?.into();
+    jvm.store_array(&bytes_a, 0, [i8::MIN, i8::MAX]).await?;
+    jvm.store_array(&bytes_b, 0, [i8::MIN, i8::MAX]).await?;
     assert!(
         jvm.invoke_static::<_, bool>("java/util/Arrays", "equals", "([B[B)Z", (bytes_a.clone(), bytes_b.clone()))
             .await?
     );
-    jvm.store_array(&mut bytes_b, 1, [0i8]).await?;
+    jvm.store_array(&bytes_b, 1, [0i8]).await?;
     assert!(
         !jvm.invoke_static::<_, bool>("java/util/Arrays", "equals", "([B[B)Z", (bytes_a, bytes_b))
             .await?
     );
 
-    let mut chars_a: ClassInstanceRef<Array<JavaChar>> = jvm.instantiate_array("C", 2).await?.into();
-    let mut chars_b: ClassInstanceRef<Array<JavaChar>> = jvm.instantiate_array("C", 2).await?.into();
-    jvm.store_array(&mut chars_a, 0, [0 as JavaChar, u16::MAX]).await?;
-    jvm.store_array(&mut chars_b, 0, [0 as JavaChar, u16::MAX]).await?;
+    let chars_a: ClassInstanceRef<Array<JavaChar>> = jvm.instantiate_array("C", 2).await?.into();
+    let chars_b: ClassInstanceRef<Array<JavaChar>> = jvm.instantiate_array("C", 2).await?.into();
+    jvm.store_array(&chars_a, 0, [0 as JavaChar, u16::MAX]).await?;
+    jvm.store_array(&chars_b, 0, [0 as JavaChar, u16::MAX]).await?;
     assert!(
         jvm.invoke_static::<_, bool>("java/util/Arrays", "equals", "([C[C)Z", (chars_a.clone(), chars_b.clone()))
             .await?
     );
-    jvm.store_array(&mut chars_b, 1, [1 as JavaChar]).await?;
+    jvm.store_array(&chars_b, 1, [1 as JavaChar]).await?;
     assert!(
         !jvm.invoke_static::<_, bool>("java/util/Arrays", "equals", "([C[C)Z", (chars_a, chars_b))
             .await?
     );
 
-    let mut shorts_a: ClassInstanceRef<Array<i16>> = jvm.instantiate_array("S", 2).await?.into();
-    let mut shorts_b: ClassInstanceRef<Array<i16>> = jvm.instantiate_array("S", 2).await?.into();
-    jvm.store_array(&mut shorts_a, 0, [i16::MIN, i16::MAX]).await?;
-    jvm.store_array(&mut shorts_b, 0, [i16::MIN, i16::MAX]).await?;
+    let shorts_a: ClassInstanceRef<Array<i16>> = jvm.instantiate_array("S", 2).await?.into();
+    let shorts_b: ClassInstanceRef<Array<i16>> = jvm.instantiate_array("S", 2).await?.into();
+    jvm.store_array(&shorts_a, 0, [i16::MIN, i16::MAX]).await?;
+    jvm.store_array(&shorts_b, 0, [i16::MIN, i16::MAX]).await?;
     assert!(
         jvm.invoke_static::<_, bool>("java/util/Arrays", "equals", "([S[S)Z", (shorts_a.clone(), shorts_b.clone()))
             .await?
     );
-    jvm.store_array(&mut shorts_b, 1, [0i16]).await?;
+    jvm.store_array(&shorts_b, 1, [0i16]).await?;
     assert!(
         !jvm.invoke_static::<_, bool>("java/util/Arrays", "equals", "([S[S)Z", (shorts_a, shorts_b))
             .await?
     );
 
-    let mut ints_a: ClassInstanceRef<Array<i32>> = jvm.instantiate_array("I", 2).await?.into();
-    let mut ints_b: ClassInstanceRef<Array<i32>> = jvm.instantiate_array("I", 2).await?.into();
-    jvm.store_array(&mut ints_a, 0, [i32::MIN, i32::MAX]).await?;
-    jvm.store_array(&mut ints_b, 0, [i32::MIN, i32::MAX]).await?;
+    let ints_a: ClassInstanceRef<Array<i32>> = jvm.instantiate_array("I", 2).await?.into();
+    let ints_b: ClassInstanceRef<Array<i32>> = jvm.instantiate_array("I", 2).await?.into();
+    jvm.store_array(&ints_a, 0, [i32::MIN, i32::MAX]).await?;
+    jvm.store_array(&ints_b, 0, [i32::MIN, i32::MAX]).await?;
     assert!(
         jvm.invoke_static::<_, bool>("java/util/Arrays", "equals", "([I[I)Z", (ints_a.clone(), ints_b.clone()))
             .await?
@@ -1145,43 +1140,43 @@ async fn test_arr_05_every_equals_overload_values_lengths_and_nulls() -> Result<
             .await?
     );
 
-    let mut longs_a: ClassInstanceRef<Array<i64>> = jvm.instantiate_array("J", 2).await?.into();
-    let mut longs_b: ClassInstanceRef<Array<i64>> = jvm.instantiate_array("J", 2).await?.into();
-    jvm.store_array(&mut longs_a, 0, [i64::MIN, i64::MAX]).await?;
-    jvm.store_array(&mut longs_b, 0, [i64::MIN, i64::MAX]).await?;
+    let longs_a: ClassInstanceRef<Array<i64>> = jvm.instantiate_array("J", 2).await?.into();
+    let longs_b: ClassInstanceRef<Array<i64>> = jvm.instantiate_array("J", 2).await?.into();
+    jvm.store_array(&longs_a, 0, [i64::MIN, i64::MAX]).await?;
+    jvm.store_array(&longs_b, 0, [i64::MIN, i64::MAX]).await?;
     assert!(
         jvm.invoke_static::<_, bool>("java/util/Arrays", "equals", "([J[J)Z", (longs_a.clone(), longs_b.clone()))
             .await?
     );
-    jvm.store_array(&mut longs_b, 1, [0i64]).await?;
+    jvm.store_array(&longs_b, 1, [0i64]).await?;
     assert!(
         !jvm.invoke_static::<_, bool>("java/util/Arrays", "equals", "([J[J)Z", (longs_a, longs_b))
             .await?
     );
 
-    let mut floats_a: ClassInstanceRef<Array<f32>> = jvm.instantiate_array("F", 2).await?.into();
-    let mut floats_b: ClassInstanceRef<Array<f32>> = jvm.instantiate_array("F", 2).await?.into();
-    jvm.store_array(&mut floats_a, 0, [f32::from_bits(0x7fc0_0001), -0.0]).await?;
-    jvm.store_array(&mut floats_b, 0, [f32::from_bits(0xffc0_1234), -0.0]).await?;
+    let floats_a: ClassInstanceRef<Array<f32>> = jvm.instantiate_array("F", 2).await?.into();
+    let floats_b: ClassInstanceRef<Array<f32>> = jvm.instantiate_array("F", 2).await?.into();
+    jvm.store_array(&floats_a, 0, [f32::from_bits(0x7fc0_0001), -0.0]).await?;
+    jvm.store_array(&floats_b, 0, [f32::from_bits(0xffc0_1234), -0.0]).await?;
     assert!(
         jvm.invoke_static::<_, bool>("java/util/Arrays", "equals", "([F[F)Z", (floats_a.clone(), floats_b.clone()))
             .await?
     );
-    jvm.store_array(&mut floats_b, 1, [0.0f32]).await?;
+    jvm.store_array(&floats_b, 1, [0.0f32]).await?;
     assert!(
         !jvm.invoke_static::<_, bool>("java/util/Arrays", "equals", "([F[F)Z", (floats_a, floats_b))
             .await?
     );
 
-    let mut doubles_a: ClassInstanceRef<Array<f64>> = jvm.instantiate_array("D", 2).await?.into();
-    let mut doubles_b: ClassInstanceRef<Array<f64>> = jvm.instantiate_array("D", 2).await?.into();
-    jvm.store_array(&mut doubles_a, 0, [f64::from_bits(0x7ff8_0000_0000_0001), -0.0]).await?;
-    jvm.store_array(&mut doubles_b, 0, [f64::from_bits(0xfff8_0000_0000_1234), -0.0]).await?;
+    let doubles_a: ClassInstanceRef<Array<f64>> = jvm.instantiate_array("D", 2).await?.into();
+    let doubles_b: ClassInstanceRef<Array<f64>> = jvm.instantiate_array("D", 2).await?.into();
+    jvm.store_array(&doubles_a, 0, [f64::from_bits(0x7ff8_0000_0000_0001), -0.0]).await?;
+    jvm.store_array(&doubles_b, 0, [f64::from_bits(0xfff8_0000_0000_1234), -0.0]).await?;
     assert!(
         jvm.invoke_static::<_, bool>("java/util/Arrays", "equals", "([D[D)Z", (doubles_a.clone(), doubles_b.clone()))
             .await?
     );
-    jvm.store_array(&mut doubles_b, 1, [0.0f64]).await?;
+    jvm.store_array(&doubles_b, 1, [0.0f64]).await?;
     assert!(
         !jvm.invoke_static::<_, bool>("java/util/Arrays", "equals", "([D[D)Z", (doubles_a, doubles_b))
             .await?
@@ -1191,10 +1186,10 @@ async fn test_arr_05_every_equals_overload_values_lengths_and_nulls() -> Result<
     let equal: ClassInstanceRef<Object> = JavaLangString::from_rust_string(&jvm, "first").await?.into();
     let different: ClassInstanceRef<Object> = JavaLangString::from_rust_string(&jvm, "different").await?.into();
     let null: ClassInstanceRef<Object> = None.into();
-    let mut objects_a: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
-    let mut objects_b: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
-    jvm.store_array(&mut objects_a, 0, [first, null.clone()]).await?;
-    jvm.store_array(&mut objects_b, 0, [equal, null.clone()]).await?;
+    let objects_a: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
+    let objects_b: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
+    jvm.store_array(&objects_a, 0, [first, null.clone()]).await?;
+    jvm.store_array(&objects_b, 0, [equal, null.clone()]).await?;
     assert!(
         jvm.invoke_static::<_, bool>(
             "java/util/Arrays",
@@ -1204,7 +1199,7 @@ async fn test_arr_05_every_equals_overload_values_lengths_and_nulls() -> Result<
         )
         .await?
     );
-    jvm.store_array(&mut objects_b, 0, [different, null]).await?;
+    jvm.store_array(&objects_b, 0, [different, null]).await?;
     assert!(
         !jvm.invoke_static::<_, bool>(
             "java/util/Arrays",
@@ -1560,8 +1555,8 @@ async fn test_arr_08_array_list_bulk_mutation_noop_and_unsupported_paths() -> Re
     let first = JavaLangString::from_rust_string(&jvm, "first").await?;
     let second = JavaLangString::from_rust_string(&jvm, "second").await?;
     let absent = JavaLangString::from_rust_string(&jvm, "absent").await?;
-    let mut array: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
-    jvm.store_array(&mut array, 0, [first.clone(), second.clone()]).await?;
+    let array: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
+    jvm.store_array(&array, 0, [first.clone(), second.clone()]).await?;
     let list: ClassInstanceRef<Object> = jvm
         .invoke_static("java/util/Arrays", "asList", "([Ljava/lang/Object;)Ljava/util/List;", (array.clone(),))
         .await?;
@@ -1712,19 +1707,15 @@ async fn test_arr_08_array_list_typed_to_array_reuse_grow_termination_and_sequen
     let first = JavaLangString::from_rust_string(&jvm, "first").await?;
     let second = JavaLangString::from_rust_string(&jvm, "second").await?;
     let sentinel = JavaLangString::from_rust_string(&jvm, "sentinel").await?;
-    let mut array: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
-    jvm.store_array(&mut array, 0, [first.clone(), second.clone()]).await?;
+    let array: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
+    jvm.store_array(&array, 0, [first.clone(), second.clone()]).await?;
     let list: ClassInstanceRef<Object> = jvm
         .invoke_static("java/util/Arrays", "asList", "([Ljava/lang/Object;)Ljava/util/List;", (array,))
         .await?;
 
-    let mut oversized: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/String;", 4).await?.into();
-    jvm.store_array(
-        &mut oversized,
-        0,
-        [sentinel.clone(), sentinel.clone(), sentinel.clone(), sentinel.clone()],
-    )
-    .await?;
+    let oversized: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/String;", 4).await?.into();
+    jvm.store_array(&oversized, 0, [sentinel.clone(), sentinel.clone(), sentinel.clone(), sentinel.clone()])
+        .await?;
     let oversized_identity = oversized.identity();
     let reused: ClassInstanceRef<Array<Object>> = jvm
         .invoke_virtual(
@@ -1742,8 +1733,8 @@ async fn test_arr_08_array_list_typed_to_array_reuse_grow_termination_and_sequen
     assert!(reused_values[2].is_null());
     assert_eq!(reused_values[3].identity(), sentinel.identity());
 
-    let mut exact: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/String;", 2).await?.into();
-    jvm.store_array(&mut exact, 0, [sentinel.clone(), sentinel.clone()]).await?;
+    let exact: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/String;", 2).await?.into();
+    jvm.store_array(&exact, 0, [sentinel.clone(), sentinel.clone()]).await?;
     let exact_identity = exact.identity();
     let exact_result: ClassInstanceRef<Array<Object>> = jvm
         .invoke_virtual(
@@ -1759,8 +1750,8 @@ async fn test_arr_08_array_list_typed_to_array_reuse_grow_termination_and_sequen
     assert_eq!(exact_values[0].identity(), first.identity());
     assert_eq!(exact_values[1].identity(), second.identity());
 
-    let mut small: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/String;", 1).await?.into();
-    jvm.store_array(&mut small, 0, core::iter::once(sentinel.clone())).await?;
+    let small: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/String;", 1).await?.into();
+    jvm.store_array(&small, 0, core::iter::once(sentinel.clone())).await?;
     let small_identity = small.identity();
     let grown: ClassInstanceRef<Array<Object>> = jvm
         .invoke_virtual(
@@ -1798,15 +1789,15 @@ async fn test_arr_08_array_list_typed_to_array_reuse_grow_termination_and_sequen
     let incompatible_row: ClassInstanceRef<Object> = jvm.instantiate_array("Ljava/lang/Object;", 1).await?.into();
     let trailing_row: ClassInstanceRef<Object> = jvm.instantiate_array("Ljava/lang/String;", 2).await?.into();
     let sentinel_row: ClassInstanceRef<Object> = jvm.instantiate_array("Ljava/lang/String;", 3).await?.into();
-    let mut rows: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 3).await?.into();
-    jvm.store_array(&mut rows, 0, [compatible_row.clone(), incompatible_row, trailing_row])
+    let rows: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 3).await?.into();
+    jvm.store_array(&rows, 0, [compatible_row.clone(), incompatible_row, trailing_row])
         .await?;
     let row_list: ClassInstanceRef<Object> = jvm
         .invoke_static("java/util/Arrays", "asList", "([Ljava/lang/Object;)Ljava/util/List;", (rows,))
         .await?;
-    let mut destination: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("[Ljava/lang/String;", 4).await?.into();
+    let destination: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("[Ljava/lang/String;", 4).await?.into();
     jvm.store_array(
-        &mut destination,
+        &destination,
         0,
         [sentinel_row.clone(), sentinel_row.clone(), sentinel_row.clone(), sentinel_row.clone()],
     )

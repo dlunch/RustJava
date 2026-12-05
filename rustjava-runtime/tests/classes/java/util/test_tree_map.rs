@@ -44,18 +44,11 @@ impl TreeTestComparator {
         }
     }
 
-    async fn init(
-        jvm: &Jvm,
-        _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
-        reverse: bool,
-        allow_null: bool,
-        absolute: bool,
-    ) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, reverse: bool, allow_null: bool, absolute: bool) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "TreeTestComparator", "reverse", "Z", reverse).await?;
-        jvm.put_field(&mut this, "TreeTestComparator", "allowNull", "Z", allow_null).await?;
-        jvm.put_field(&mut this, "TreeTestComparator", "absolute", "Z", absolute).await
+        jvm.put_field(&this, "TreeTestComparator", "reverse", "Z", reverse).await?;
+        jvm.put_field(&this, "TreeTestComparator", "allowNull", "Z", allow_null).await?;
+        jvm.put_field(&this, "TreeTestComparator", "absolute", "Z", absolute).await
     }
 
     async fn compare(
@@ -117,10 +110,10 @@ impl TreeDirectionalKey {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, value: i32, fail: bool) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: i32, fail: bool) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "TreeDirectionalKey", "value", "I", value).await?;
-        jvm.put_field(&mut this, "TreeDirectionalKey", "fail", "Z", fail).await
+        jvm.put_field(&this, "TreeDirectionalKey", "value", "I", value).await?;
+        jvm.put_field(&this, "TreeDirectionalKey", "fail", "Z", fail).await
     }
 
     async fn compare_to(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, other: ClassInstanceRef<Object>) -> Result<i32> {
@@ -158,10 +151,10 @@ impl TreeEqualsValue {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, group: i32, answer: bool) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, group: i32, answer: bool) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "TreeEqualsValue", "group", "I", group).await?;
-        jvm.put_field(&mut this, "TreeEqualsValue", "answer", "Z", answer).await
+        jvm.put_field(&this, "TreeEqualsValue", "group", "I", group).await?;
+        jvm.put_field(&this, "TreeEqualsValue", "answer", "Z", answer).await
     }
 
     async fn equals(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, other: ClassInstanceRef<Object>) -> Result<bool> {
@@ -217,22 +210,22 @@ impl TreeChangingEntry {
     async fn init(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         first_key: ClassInstanceRef<Object>,
         second_key: ClassInstanceRef<Object>,
         value: ClassInstanceRef<Object>,
     ) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "TreeChangingEntry", "firstKey", "Ljava/lang/Object;", first_key)
+        jvm.put_field(&this, "TreeChangingEntry", "firstKey", "Ljava/lang/Object;", first_key)
             .await?;
-        jvm.put_field(&mut this, "TreeChangingEntry", "secondKey", "Ljava/lang/Object;", second_key)
+        jvm.put_field(&this, "TreeChangingEntry", "secondKey", "Ljava/lang/Object;", second_key)
             .await?;
-        jvm.put_field(&mut this, "TreeChangingEntry", "value", "Ljava/lang/Object;", value).await
+        jvm.put_field(&this, "TreeChangingEntry", "value", "Ljava/lang/Object;", value).await
     }
 
-    async fn get_key(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
+    async fn get_key(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
         let calls: i32 = jvm.get_field(&this, "TreeChangingEntry", "keyCalls", "I").await?;
-        jvm.put_field(&mut this, "TreeChangingEntry", "keyCalls", "I", calls + 1).await?;
+        jvm.put_field(&this, "TreeChangingEntry", "keyCalls", "I", calls + 1).await?;
         if calls == 0 {
             jvm.get_field(&this, "TreeChangingEntry", "firstKey", "Ljava/lang/Object;").await
         } else {
@@ -247,12 +240,11 @@ impl TreeChangingEntry {
     async fn set_value(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         value: ClassInstanceRef<Object>,
     ) -> Result<ClassInstanceRef<Object>> {
         let old = jvm.get_field(&this, "TreeChangingEntry", "value", "Ljava/lang/Object;").await?;
-        jvm.put_field(&mut this, "TreeChangingEntry", "value", "Ljava/lang/Object;", value)
-            .await?;
+        jvm.put_field(&this, "TreeChangingEntry", "value", "Ljava/lang/Object;", value).await?;
         Ok(old)
     }
 
@@ -304,25 +296,24 @@ impl TreeValueProbeEntry {
     async fn init(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         key: ClassInstanceRef<Object>,
         value: ClassInstanceRef<Object>,
         throw_value: bool,
     ) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "TreeValueProbeEntry", "key", "Ljava/lang/Object;", key).await?;
-        jvm.put_field(&mut this, "TreeValueProbeEntry", "value", "Ljava/lang/Object;", value)
-            .await?;
-        jvm.put_field(&mut this, "TreeValueProbeEntry", "throwValue", "Z", throw_value).await
+        jvm.put_field(&this, "TreeValueProbeEntry", "key", "Ljava/lang/Object;", key).await?;
+        jvm.put_field(&this, "TreeValueProbeEntry", "value", "Ljava/lang/Object;", value).await?;
+        jvm.put_field(&this, "TreeValueProbeEntry", "throwValue", "Z", throw_value).await
     }
 
     async fn get_key(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
         jvm.get_field(&this, "TreeValueProbeEntry", "key", "Ljava/lang/Object;").await
     }
 
-    async fn get_value(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
+    async fn get_value(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
         let calls: i32 = jvm.get_field(&this, "TreeValueProbeEntry", "valueCalls", "I").await?;
-        jvm.put_field(&mut this, "TreeValueProbeEntry", "valueCalls", "I", calls + 1).await?;
+        jvm.put_field(&this, "TreeValueProbeEntry", "valueCalls", "I", calls + 1).await?;
         if jvm.get_field::<bool>(&this, "TreeValueProbeEntry", "throwValue", "Z").await? {
             return Err(jvm.exception("java/lang/IllegalStateException", "getValue called").await);
         }
@@ -332,12 +323,11 @@ impl TreeValueProbeEntry {
     async fn set_value(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         value: ClassInstanceRef<Object>,
     ) -> Result<ClassInstanceRef<Object>> {
         let old = jvm.get_field(&this, "TreeValueProbeEntry", "value", "Ljava/lang/Object;").await?;
-        jvm.put_field(&mut this, "TreeValueProbeEntry", "value", "Ljava/lang/Object;", value)
-            .await?;
+        jvm.put_field(&this, "TreeValueProbeEntry", "value", "Ljava/lang/Object;", value).await?;
         Ok(old)
     }
 
@@ -916,8 +906,8 @@ async fn tm_02_tm_03_natural_and_custom_comparator_contracts() -> Result<()> {
             (stored, value.clone()),
         )
         .await?;
-    let mut stored_for_mutation = stored_for_mutation;
-    jvm.put_field(&mut stored_for_mutation, "TreeDirectionalKey", "fail", "Z", true).await?;
+    let stored_for_mutation = stored_for_mutation;
+    jvm.put_field(&stored_for_mutation, "TreeDirectionalKey", "fail", "Z", true).await?;
     let query: ClassInstanceRef<Object> = jvm.new_class("TreeDirectionalKey", "(IZ)V", (7, false)).await?.into();
     let found: ClassInstanceRef<Object> = jvm
         .invoke_virtual(
@@ -2195,9 +2185,9 @@ async fn tm_03_sm_01_typed_to_array_preserves_component_and_live_view_contracts(
         .await?;
 
     let sentinel = integer(&jvm, -1).await?;
-    let mut key_destination: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Integer;", 6).await?.into();
+    let key_destination: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Integer;", 6).await?.into();
     jvm.store_array(
-        &mut key_destination,
+        &key_destination,
         0,
         [
             sentinel.clone(),
@@ -2305,9 +2295,9 @@ async fn tm_03_sm_01_typed_to_array_preserves_component_and_live_view_contracts(
         "typed entry arrays must retain live map entries"
     );
 
-    let mut sub_key_destination: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Integer;", 4).await?.into();
+    let sub_key_destination: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Integer;", 4).await?.into();
     jvm.store_array(
-        &mut sub_key_destination,
+        &sub_key_destination,
         0,
         [sentinel.clone(), sentinel.clone(), sentinel.clone(), sentinel.clone()],
     )
@@ -2508,9 +2498,9 @@ async fn tm_03_sm_01_typed_to_array_preserves_component_and_live_view_contracts(
         .await?;
     for (name, view) in [("TreeMap.values", partial_values), ("SubMap.values", partial_sub_values)] {
         let array_sentinel: ClassInstanceRef<Object> = jvm.new_class("TreeEqualsValue", "(IZ)V", (99, true)).await?.into();
-        let mut destination: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("LTreeEqualsValue;", 4).await?.into();
+        let destination: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("LTreeEqualsValue;", 4).await?.into();
         jvm.store_array(
-            &mut destination,
+            &destination,
             0,
             [
                 array_sentinel.clone(),

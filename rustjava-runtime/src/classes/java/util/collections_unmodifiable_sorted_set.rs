@@ -20,7 +20,7 @@ pub struct CollectionsUnmodifiableSortedSet {
 #[java_methods]
 impl CollectionsUnmodifiableSortedSet {
     #[method(constructor, descriptor = "(Ljava/util/SortedSet;)V")]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, set: ClassInstanceRef<Object>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, set: ClassInstanceRef<Object>) -> Result<()> {
         let _: () = jvm
             .invoke_special(
                 &this,
@@ -30,14 +30,8 @@ impl CollectionsUnmodifiableSortedSet {
                 (set.clone(),),
             )
             .await?;
-        jvm.put_field(
-            &mut this,
-            "java/util/Collections$UnmodifiableSortedSet",
-            "ss",
-            "Ljava/util/SortedSet;",
-            set,
-        )
-        .await
+        jvm.put_field(&this, "java/util/Collections$UnmodifiableSortedSet", "ss", "Ljava/util/SortedSet;", set)
+            .await
     }
 
     #[method(descriptor = "()Ljava/util/Comparator;", public)]

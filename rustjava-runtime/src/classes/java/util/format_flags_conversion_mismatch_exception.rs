@@ -24,7 +24,7 @@ impl FormatFlagsConversionMismatchException {
     async fn init(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         flags: ClassInstanceRef<String>,
         conversion: JavaChar,
     ) -> Result<()> {
@@ -33,21 +33,15 @@ impl FormatFlagsConversionMismatchException {
         }
         let _: () = jvm.invoke_special(&this, "java/util/IllegalFormatException", "<init>", "()V", ()).await?;
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/FormatFlagsConversionMismatchException",
             "flags",
             "Ljava/lang/String;",
             flags,
         )
         .await?;
-        jvm.put_field(
-            &mut this,
-            "java/util/FormatFlagsConversionMismatchException",
-            "conversion",
-            "C",
-            conversion,
-        )
-        .await
+        jvm.put_field(&this, "java/util/FormatFlagsConversionMismatchException", "conversion", "C", conversion)
+            .await
     }
 
     #[method(public)]

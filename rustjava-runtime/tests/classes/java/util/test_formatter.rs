@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use jvm::{Array, ClassInstance, ClassInstanceRef, JavaError, JavaValue, Result, runtime::JavaLangString};
 use jvm_types::{ClassAccessFlags, FieldAccessFlags, MethodAccessFlags};
 use rustjava_runtime::{
@@ -659,7 +661,7 @@ async fn formatter_big_decimal_layout_form_has_java_5_enum_identity_and_order() 
             "Ljava/util/Formatter$BigDecimalLayoutForm;",
         )
         .await?;
-    let name: Box<dyn ClassInstance> = jvm
+    let name: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &scientific,
             "java/util/Formatter$BigDecimalLayoutForm",
@@ -710,9 +712,9 @@ async fn formatter_formats_common_java_5_conversions() -> Result<()> {
     let integer = jvm.new_class("java/lang/Integer", "(I)V", (7,)).await?;
     let text = JavaLangString::from_rust_string(&jvm, "ok").await?;
     let double = jvm.new_class("java/lang/Double", "(D)V", (12.5,)).await?;
-    let mut arguments: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 3).await?.into();
+    let arguments: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 3).await?.into();
     jvm.store_array(
-        &mut arguments,
+        &arguments,
         0,
         vec![JavaValue::from(integer), JavaValue::Object(Some(text)), JavaValue::from(double)],
     )
@@ -727,7 +729,7 @@ async fn formatter_formats_common_java_5_conversions() -> Result<()> {
             (format, arguments),
         )
         .await?;
-    let result: Box<dyn ClassInstance> = jvm
+    let result: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&formatter, &formatter.class_definition().name(), "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &result).await?, "ok     0007 12.50 % \n");
@@ -742,8 +744,8 @@ async fn formatter_tracks_explicit_previous_and_ordinary_arguments_independently
     let format = JavaLangString::from_rust_string(&jvm, "%2$s|%1$d|%<x|%s").await?;
     let number = jvm.new_class("java/lang/Integer", "(I)V", (26,)).await?;
     let text = JavaLangString::from_rust_string(&jvm, "two").await?;
-    let mut arguments: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
-    jvm.store_array(&mut arguments, 0, [JavaValue::Object(Some(number)), JavaValue::Object(Some(text))])
+    let arguments: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
+    jvm.store_array(&arguments, 0, [JavaValue::Object(Some(number)), JavaValue::Object(Some(text))])
         .await?;
     let _: ClassInstanceRef<Object> = jvm
         .invoke_virtual(
@@ -754,7 +756,7 @@ async fn formatter_tracks_explicit_previous_and_ordinary_arguments_independently
             (format, arguments),
         )
         .await?;
-    let result: Box<dyn ClassInstance> = jvm
+    let result: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&formatter, &formatter.class_definition().name(), "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &result).await?, "two|26|1a|26");
@@ -771,7 +773,7 @@ async fn formatter_tracks_explicit_previous_and_ordinary_arguments_independently
             (format, arguments),
         )
         .await?;
-    let result: Box<dyn ClassInstance> = jvm
+    let result: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&formatter, &formatter.class_definition().name(), "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &result).await?, "null|false");
@@ -787,7 +789,7 @@ async fn formatter_tracks_explicit_previous_and_ordinary_arguments_independently
             (format, arguments),
         )
         .await?;
-    let result: Box<dyn ClassInstance> = jvm
+    let result: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&formatter, &formatter.class_definition().name(), "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &result).await?, "null|false|null");
@@ -802,8 +804,8 @@ async fn formatter_uppercase_preserves_unpaired_utf16_surrogates() -> Result<()>
     let format = JavaLangString::from_rust_string(&jvm, "%S|%C").await?;
     let string = JavaLangString::from_utf16(&jvm, vec!['a' as u16, 0xd800, 'b' as u16]).await?;
     let character = jvm.new_class("java/lang/Character", "(C)V", (0xd800u16,)).await?;
-    let mut arguments: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
-    jvm.store_array(&mut arguments, 0, [JavaValue::Object(Some(string)), JavaValue::Object(Some(character))])
+    let arguments: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
+    jvm.store_array(&arguments, 0, [JavaValue::Object(Some(string)), JavaValue::Object(Some(character))])
         .await?;
 
     let _: ClassInstanceRef<Object> = jvm
@@ -815,7 +817,7 @@ async fn formatter_uppercase_preserves_unpaired_utf16_surrogates() -> Result<()>
             (format, arguments),
         )
         .await?;
-    let result: Box<dyn ClassInstance> = jvm
+    let result: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&formatter, &formatter.class_definition().name(), "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(
@@ -832,8 +834,8 @@ async fn print_stream_and_print_writer_use_formatter_for_varargs_output() -> Res
     let format = JavaLangString::from_rust_string(&jvm, "%s=%03d").await?;
     let label = JavaLangString::from_rust_string(&jvm, "n").await?;
     let number = jvm.new_class("java/lang/Integer", "(I)V", (7,)).await?;
-    let mut arguments: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
-    jvm.store_array(&mut arguments, 0, [JavaValue::Object(Some(label)), JavaValue::Object(Some(number))])
+    let arguments: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
+    jvm.store_array(&arguments, 0, [JavaValue::Object(Some(label)), JavaValue::Object(Some(number))])
         .await?;
 
     let bytes = jvm.new_class("java/io/ByteArrayOutputStream", "()V", ()).await?;
@@ -850,7 +852,7 @@ async fn print_stream_and_print_writer_use_formatter_for_varargs_output() -> Res
         )
         .await?;
     assert_eq!(returned.identity(), stream.identity());
-    let stream_text: Box<dyn ClassInstance> = jvm
+    let stream_text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&bytes, &bytes.class_definition().name(), "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &stream_text).await?, "n=007");
@@ -869,7 +871,7 @@ async fn print_stream_and_print_writer_use_formatter_for_varargs_output() -> Res
         )
         .await?;
     assert_eq!(returned.identity(), writer.identity());
-    let writer_text: Box<dyn ClassInstance> = jvm
+    let writer_text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &string_writer,
             &string_writer.class_definition().name(),
@@ -1024,9 +1026,9 @@ async fn formatter_handles_numeric_radix_grouping_and_uppercase_conversions() ->
     let floating = jvm.new_class("java/lang/Double", "(D)V", (1234.0,)).await?;
     let character = jvm.new_class("java/lang/Character", "(C)V", ('a' as u16,)).await?;
     let boolean = jvm.new_class("java/lang/Boolean", "(Z)V", (true,)).await?;
-    let mut arguments: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 5).await?.into();
+    let arguments: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 5).await?.into();
     jvm.store_array(
-        &mut arguments,
+        &arguments,
         0,
         vec![
             JavaValue::from(negative),
@@ -1047,7 +1049,7 @@ async fn formatter_handles_numeric_radix_grouping_and_uppercase_conversions() ->
             (format, arguments),
         )
         .await?;
-    let result: Box<dyn ClassInstance> = jvm
+    let result: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&formatter, &formatter.class_definition().name(), "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(
@@ -1068,9 +1070,9 @@ async fn formatter_matches_java_5_radix_and_non_finite_number_rules() -> Result<
     let one = jvm.new_class("java/lang/Double", "(D)V", (1.0,)).await?;
     let nan = jvm.new_class("java/lang/Double", "(D)V", (f64::NAN,)).await?;
     let infinity = jvm.new_class("java/lang/Double", "(D)V", (f64::INFINITY,)).await?;
-    let mut arguments: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 5).await?.into();
+    let arguments: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 5).await?.into();
     jvm.store_array(
-        &mut arguments,
+        &arguments,
         0,
         [
             JavaValue::Object(Some(zero)),
@@ -1091,7 +1093,7 @@ async fn formatter_matches_java_5_radix_and_non_finite_number_rules() -> Result<
             (format, arguments),
         )
         .await?;
-    let result: Box<dyn ClassInstance> = jvm
+    let result: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&formatter, &formatter.class_definition().name(), "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &result).await?, "00|0x00f|1.e+00|NaN|  Infinity");
@@ -1103,8 +1105,8 @@ async fn formatter_matches_java_5_radix_and_non_finite_number_rules() -> Result<
         let formatter = jvm.new_class("java/util/Formatter", "()V", ()).await?;
         let format = JavaLangString::from_rust_string(&jvm, format).await?;
         let value = jvm.new_class("java/lang/Integer", "(I)V", (15,)).await?;
-        let mut arguments: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 1).await?.into();
-        jvm.store_array(&mut arguments, 0, [JavaValue::Object(Some(value))]).await?;
+        let arguments: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 1).await?.into();
+        jvm.store_array(&arguments, 0, [JavaValue::Object(Some(value))]).await?;
         let result: Result<ClassInstanceRef<Object>> = jvm
             .invoke_virtual(
                 &formatter,
@@ -1147,10 +1149,10 @@ async fn formatter_rounds_fixed_scientific_and_general_values_like_java_5() -> R
         2.4999999999999996,
         1.005,
     ];
-    let mut arguments: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", values.len()).await?.into();
+    let arguments: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", values.len()).await?.into();
     for (index, value) in values.into_iter().enumerate() {
         let value = jvm.new_class("java/lang/Double", "(D)V", (value,)).await?;
-        jvm.store_array(&mut arguments, index, [JavaValue::Object(Some(value))]).await?;
+        jvm.store_array(&arguments, index, [JavaValue::Object(Some(value))]).await?;
     }
 
     let _: ClassInstanceRef<Object> = jvm
@@ -1162,7 +1164,7 @@ async fn formatter_rounds_fixed_scientific_and_general_values_like_java_5() -> R
             (format, arguments),
         )
         .await?;
-    let result: Box<dyn ClassInstance> = jvm
+    let result: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&formatter, &formatter.class_definition().name(), "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(
@@ -1231,8 +1233,8 @@ async fn formatter_validates_all_syntax_before_writing_but_preserves_runtime_par
     let formatter = jvm.new_class("java/util/Formatter", "()V", ()).await?;
     let format = JavaLangString::from_rust_string(&jvm, "before %s after %q").await?;
     let value = JavaLangString::from_rust_string(&jvm, "value").await?;
-    let mut arguments: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 1).await?.into();
-    jvm.store_array(&mut arguments, 0, [JavaValue::Object(Some(value))]).await?;
+    let arguments: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 1).await?.into();
+    jvm.store_array(&arguments, 0, [JavaValue::Object(Some(value))]).await?;
     let result: Result<ClassInstanceRef<Object>> = jvm
         .invoke_virtual(
             &formatter,
@@ -1246,7 +1248,7 @@ async fn formatter_validates_all_syntax_before_writing_but_preserves_runtime_par
         panic!("the trailing unknown conversion must fail");
     };
     assert!(jvm.is_instance(&*exception, "java/util/UnknownFormatConversionException"));
-    let text: Box<dyn ClassInstance> = jvm
+    let text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&formatter, &formatter.class_definition().name(), "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &text).await?, "");
@@ -1254,8 +1256,8 @@ async fn formatter_validates_all_syntax_before_writing_but_preserves_runtime_par
     let formatter = jvm.new_class("java/util/Formatter", "()V", ()).await?;
     let format = JavaLangString::from_rust_string(&jvm, "before %d").await?;
     let value = JavaLangString::from_rust_string(&jvm, "value").await?;
-    let mut arguments: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 1).await?.into();
-    jvm.store_array(&mut arguments, 0, [JavaValue::Object(Some(value))]).await?;
+    let arguments: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 1).await?.into();
+    jvm.store_array(&arguments, 0, [JavaValue::Object(Some(value))]).await?;
     let result: Result<ClassInstanceRef<Object>> = jvm
         .invoke_virtual(
             &formatter,
@@ -1269,7 +1271,7 @@ async fn formatter_validates_all_syntax_before_writing_but_preserves_runtime_par
         panic!("the incompatible runtime argument must fail");
     };
     assert!(jvm.is_instance(&*exception, "java/util/IllegalFormatConversionException"));
-    let text: Box<dyn ClassInstance> = jvm
+    let text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&formatter, &formatter.class_definition().name(), "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &text).await?, "before ");

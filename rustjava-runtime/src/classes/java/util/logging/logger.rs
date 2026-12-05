@@ -64,7 +64,7 @@ impl Logger {
     async fn init(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         name: ClassInstanceRef<String>,
         resource_bundle_name: ClassInstanceRef<String>,
     ) -> Result<()> {
@@ -72,14 +72,13 @@ impl Logger {
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
         let handlers = jvm.new_class("java/util/Vector", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/logging/Logger", "name", "Ljava/lang/String;", name)
+        jvm.put_field(&this, "java/util/logging/Logger", "name", "Ljava/lang/String;", name)
             .await?;
-        jvm.put_field(&mut this, "java/util/logging/Logger", "handlers", "Ljava/util/Vector;", handlers)
+        jvm.put_field(&this, "java/util/logging/Logger", "handlers", "Ljava/util/Vector;", handlers)
             .await?;
-        jvm.put_field(&mut this, "java/util/logging/Logger", "useParentHandlers", "Z", true)
-            .await?;
+        jvm.put_field(&this, "java/util/logging/Logger", "useParentHandlers", "Z", true).await?;
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/logging/Logger",
             "resourceBundleName",
             "Ljava/lang/String;",
@@ -175,7 +174,7 @@ impl Logger {
     async fn configure_resource_bundle(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         resource_bundle_name: ClassInstanceRef<String>,
     ) -> Result<()> {
         if resource_bundle_name.is_null() {
@@ -188,7 +187,7 @@ impl Logger {
         if current.is_null() {
             return jvm
                 .put_field(
-                    &mut this,
+                    &this,
                     "java/util/logging/Logger",
                     "resourceBundleName",
                     "Ljava/lang/String;",
@@ -227,7 +226,7 @@ impl Logger {
         tracing::debug!("java.util.logging.Logger::getAnonymousLogger({resource_bundle_name:?})");
 
         let name: ClassInstanceRef<String> = None.into();
-        let mut logger: ClassInstanceRef<Self> = jvm
+        let logger: ClassInstanceRef<Self> = jvm
             .new_class(
                 "java/util/logging/Logger",
                 "(Ljava/lang/String;Ljava/lang/String;)V",
@@ -248,7 +247,7 @@ impl Logger {
                 (root_name,),
             )
             .await?;
-        jvm.put_field(&mut logger, "java/util/logging/Logger", "parent", "Ljava/util/logging/Logger;", root)
+        jvm.put_field(&logger, "java/util/logging/Logger", "parent", "Ljava/util/logging/Logger;", root)
             .await?;
         Ok(logger)
     }
@@ -274,9 +273,9 @@ impl Logger {
     }
 
     #[method(public, synchronized)]
-    async fn set_filter(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, filter: ClassInstanceRef<Filter>) -> Result<()> {
+    async fn set_filter(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, filter: ClassInstanceRef<Filter>) -> Result<()> {
         tracing::debug!("java.util.logging.Logger::setFilter({this:?}, {filter:?})");
-        jvm.put_field(&mut this, "java/util/logging/Logger", "filter", "Ljava/util/logging/Filter;", filter)
+        jvm.put_field(&this, "java/util/logging/Logger", "filter", "Ljava/util/logging/Filter;", filter)
             .await
     }
 
@@ -288,9 +287,9 @@ impl Logger {
     }
 
     #[method(public, synchronized)]
-    async fn set_level(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, level: ClassInstanceRef<Level>) -> Result<()> {
+    async fn set_level(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, level: ClassInstanceRef<Level>) -> Result<()> {
         tracing::debug!("java.util.logging.Logger::setLevel({this:?}, {level:?})");
-        jvm.put_field(&mut this, "java/util/logging/Logger", "level", "Ljava/util/logging/Level;", level)
+        jvm.put_field(&this, "java/util/logging/Logger", "level", "Ljava/util/logging/Level;", level)
             .await
     }
 
@@ -302,12 +301,12 @@ impl Logger {
     }
 
     #[method(public, synchronized)]
-    async fn set_parent(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, parent: ClassInstanceRef<Self>) -> Result<()> {
+    async fn set_parent(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, parent: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.util.logging.Logger::setParent({this:?}, {parent:?})");
         if parent.is_null() {
             return Err(jvm.exception("java/lang/NullPointerException", "parent").await);
         }
-        jvm.put_field(&mut this, "java/util/logging/Logger", "parent", "Ljava/util/logging/Logger;", parent)
+        jvm.put_field(&this, "java/util/logging/Logger", "parent", "Ljava/util/logging/Logger;", parent)
             .await
     }
 
@@ -318,10 +317,9 @@ impl Logger {
     }
 
     #[method(public, synchronized)]
-    async fn set_use_parent_handlers(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, value: bool) -> Result<()> {
+    async fn set_use_parent_handlers(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: bool) -> Result<()> {
         tracing::debug!("java.util.logging.Logger::setUseParentHandlers({this:?}, {value})");
-        jvm.put_field(&mut this, "java/util/logging/Logger", "useParentHandlers", "Z", value)
-            .await
+        jvm.put_field(&this, "java/util/logging/Logger", "useParentHandlers", "Z", value).await
     }
 
     #[method(public, synchronized)]
@@ -353,12 +351,12 @@ impl Logger {
         tracing::debug!("java.util.logging.Logger::getHandlers({this:?})");
         let handlers: ClassInstanceRef<Vector> = jvm.get_field(&this, "java/util/logging/Logger", "handlers", "Ljava/util/Vector;").await?;
         let size: i32 = jvm.invoke_virtual(&handlers, "java/util/Vector", "size", "()I", ()).await?;
-        let mut result: ClassInstanceRef<Array<Handler>> = jvm.instantiate_array("Ljava/util/logging/Handler;", size as usize).await?.into();
+        let result: ClassInstanceRef<Array<Handler>> = jvm.instantiate_array("Ljava/util/logging/Handler;", size as usize).await?.into();
         for index in 0..size {
             let handler: ClassInstanceRef<Handler> = jvm
                 .invoke_virtual(&handlers, "java/util/Vector", "elementAt", "(I)Ljava/lang/Object;", (index,))
                 .await?;
-            jvm.store_array(&mut result, index as usize, [handler]).await?;
+            jvm.store_array(&result, index as usize, [handler]).await?;
         }
         Ok(result)
     }
@@ -395,7 +393,7 @@ impl Logger {
     }
 
     #[method(name = "log", public)]
-    async fn log_record(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, mut record: ClassInstanceRef<LogRecord>) -> Result<()> {
+    async fn log_record(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, record: ClassInstanceRef<LogRecord>) -> Result<()> {
         tracing::debug!("java.util.logging.Logger::log({this:?}, {record:?})");
         if record.is_null() {
             return Err(jvm.exception("java/lang/NullPointerException", "record").await);
@@ -432,7 +430,7 @@ impl Logger {
             .await?;
         if logger_name.is_null() {
             let name: ClassInstanceRef<String> = jvm.get_field(&this, "java/util/logging/Logger", "name", "Ljava/lang/String;").await?;
-            jvm.put_field(&mut record, "java/util/logging/LogRecord", "loggerName", "Ljava/lang/String;", name)
+            jvm.put_field(&record, "java/util/logging/LogRecord", "loggerName", "Ljava/lang/String;", name)
                 .await?;
         }
 
@@ -506,8 +504,8 @@ impl Logger {
         message: ClassInstanceRef<String>,
         parameter: ClassInstanceRef<Object>,
     ) -> Result<()> {
-        let mut parameters: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 1).await?.into();
-        jvm.store_array(&mut parameters, 0, [parameter]).await?;
+        let parameters: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 1).await?.into();
+        jvm.store_array(&parameters, 0, [parameter]).await?;
         let thrown: ClassInstanceRef<Throwable> = None.into();
         let source_class: ClassInstanceRef<String> = None.into();
         let source_method: ClassInstanceRef<String> = None.into();
@@ -619,8 +617,8 @@ impl Logger {
         message: ClassInstanceRef<String>,
         parameter: ClassInstanceRef<Object>,
     ) -> Result<()> {
-        let mut parameters: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 1).await?.into();
-        jvm.store_array(&mut parameters, 0, [parameter]).await?;
+        let parameters: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 1).await?.into();
+        jvm.store_array(&parameters, 0, [parameter]).await?;
         let thrown: ClassInstanceRef<Throwable> = None.into();
         let resource_bundle_name: ClassInstanceRef<String> = None.into();
         Self::log_values(
@@ -734,8 +732,8 @@ impl Logger {
         message: ClassInstanceRef<String>,
         parameter: ClassInstanceRef<Object>,
     ) -> Result<()> {
-        let mut parameters: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 1).await?.into();
-        jvm.store_array(&mut parameters, 0, [parameter]).await?;
+        let parameters: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 1).await?.into();
+        jvm.store_array(&parameters, 0, [parameter]).await?;
         let thrown: ClassInstanceRef<Throwable> = None.into();
         Self::log_values(
             jvm,
@@ -884,8 +882,8 @@ impl Logger {
             .get_static_field("java/util/logging/Level", "FINER", "Ljava/util/logging/Level;")
             .await?;
         let message: ClassInstanceRef<String> = JavaLangString::from_rust_string(jvm, "ENTRY {0}").await?.into();
-        let mut parameters: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 1).await?.into();
-        jvm.store_array(&mut parameters, 0, [parameter]).await?;
+        let parameters: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 1).await?.into();
+        jvm.store_array(&parameters, 0, [parameter]).await?;
         let thrown: ClassInstanceRef<Throwable> = None.into();
         let resource_bundle_name: ClassInstanceRef<String> = None.into();
         Self::log_values(
@@ -973,8 +971,8 @@ impl Logger {
             .get_static_field("java/util/logging/Level", "FINER", "Ljava/util/logging/Level;")
             .await?;
         let message: ClassInstanceRef<String> = JavaLangString::from_rust_string(jvm, "RETURN {0}").await?.into();
-        let mut parameters: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 1).await?.into();
-        jvm.store_array(&mut parameters, 0, [result]).await?;
+        let parameters: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 1).await?.into();
+        jvm.store_array(&parameters, 0, [result]).await?;
         let thrown: ClassInstanceRef<Throwable> = None.into();
         let resource_bundle_name: ClassInstanceRef<String> = None.into();
         Self::log_values(
@@ -1035,15 +1033,15 @@ impl Logger {
     }
 
     #[method(synchronized)]
-    async fn reset(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, root: bool) -> Result<ClassInstanceRef<Array<Handler>>> {
+    async fn reset(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, root: bool) -> Result<ClassInstanceRef<Array<Handler>>> {
         let handlers: ClassInstanceRef<Vector> = jvm.get_field(&this, "java/util/logging/Logger", "handlers", "Ljava/util/Vector;").await?;
         let size: i32 = jvm.invoke_virtual(&handlers, "java/util/Vector", "size", "()I", ()).await?;
-        let mut removed: ClassInstanceRef<Array<Handler>> = jvm.instantiate_array("Ljava/util/logging/Handler;", size as usize).await?.into();
+        let removed: ClassInstanceRef<Array<Handler>> = jvm.instantiate_array("Ljava/util/logging/Handler;", size as usize).await?.into();
         for index in 0..size {
             let handler: ClassInstanceRef<Handler> = jvm
                 .invoke_virtual(&handlers, "java/util/Vector", "elementAt", "(I)Ljava/lang/Object;", (index,))
                 .await?;
-            jvm.store_array(&mut removed, index as usize, [handler]).await?;
+            jvm.store_array(&removed, index as usize, [handler]).await?;
         }
         let _: () = jvm.invoke_virtual(&handlers, "java/util/Vector", "removeAllElements", "()V", ()).await?;
 
@@ -1053,7 +1051,7 @@ impl Logger {
         } else {
             None.into()
         };
-        jvm.put_field(&mut this, "java/util/logging/Logger", "level", "Ljava/util/logging/Level;", level)
+        jvm.put_field(&this, "java/util/logging/Logger", "level", "Ljava/util/logging/Level;", level)
             .await?;
         Ok(removed)
     }
@@ -1097,7 +1095,7 @@ impl Logger {
             return Ok(());
         }
 
-        let mut record: ClassInstanceRef<LogRecord> = jvm
+        let record: ClassInstanceRef<LogRecord> = jvm
             .new_class(
                 "java/util/logging/LogRecord",
                 "(Ljava/util/logging/Level;Ljava/lang/String;)V",
@@ -1106,22 +1104,16 @@ impl Logger {
             .await?
             .into();
         if !parameters.is_null() {
-            jvm.put_field(
-                &mut record,
-                "java/util/logging/LogRecord",
-                "parameters",
-                "[Ljava/lang/Object;",
-                parameters,
-            )
-            .await?;
+            jvm.put_field(&record, "java/util/logging/LogRecord", "parameters", "[Ljava/lang/Object;", parameters)
+                .await?;
         }
         if !thrown.is_null() {
-            jvm.put_field(&mut record, "java/util/logging/LogRecord", "thrown", "Ljava/lang/Throwable;", thrown)
+            jvm.put_field(&record, "java/util/logging/LogRecord", "thrown", "Ljava/lang/Throwable;", thrown)
                 .await?;
         }
         if !source_class.is_null() {
             jvm.put_field(
-                &mut record,
+                &record,
                 "java/util/logging/LogRecord",
                 "sourceClassName",
                 "Ljava/lang/String;",
@@ -1131,7 +1123,7 @@ impl Logger {
         }
         if !source_method.is_null() {
             jvm.put_field(
-                &mut record,
+                &record,
                 "java/util/logging/LogRecord",
                 "sourceMethodName",
                 "Ljava/lang/String;",
@@ -1141,7 +1133,7 @@ impl Logger {
         }
         if !resource_bundle_name.is_null() {
             jvm.put_field(
-                &mut record,
+                &record,
                 "java/util/logging/LogRecord",
                 "resourceBundleName",
                 "Ljava/lang/String;",

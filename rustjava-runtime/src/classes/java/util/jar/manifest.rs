@@ -35,7 +35,7 @@ impl Manifest {
     }
 
     #[method(public)]
-    async fn read(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, is: ClassInstanceRef<InputStream>) -> Result<()> {
+    async fn read(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, is: ClassInstanceRef<InputStream>) -> Result<()> {
         tracing::debug!("java.util.jar.Manifest::read({this:?}, {is:?})");
 
         let main_attributes = jvm.new_class("java/util/jar/Attributes", "()V", ()).await?;
@@ -78,14 +78,8 @@ impl Manifest {
             }
         }
 
-        jvm.put_field(
-            &mut this,
-            "java/util/jar/Manifest",
-            "attrs",
-            "Ljava/util/jar/Attributes;",
-            main_attributes,
-        )
-        .await?;
+        jvm.put_field(&this, "java/util/jar/Manifest", "attrs", "Ljava/util/jar/Attributes;", main_attributes)
+            .await?;
 
         Ok(())
     }

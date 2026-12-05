@@ -59,7 +59,7 @@ impl LinkedHashMap {
     async fn init_with_capacity_load_factor_and_order(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         capacity: i32,
         load_factor: f32,
         access_order: bool,
@@ -67,8 +67,7 @@ impl LinkedHashMap {
         let _: () = jvm
             .invoke_special(&this, "java/util/HashMap", "<init>", "(IF)V", (capacity, load_factor))
             .await?;
-        jvm.put_field(&mut this, "java/util/LinkedHashMap", "accessOrder", "Z", access_order)
-            .await
+        jvm.put_field(&this, "java/util/LinkedHashMap", "accessOrder", "Z", access_order).await
     }
 
     #[method(constructor, descriptor = "(Ljava/util/Map;)V", public)]
@@ -95,7 +94,7 @@ impl LinkedHashMap {
             .invoke_virtual(&entry_set, &entry_set.class_definition().name(), "toArray", "()[Ljava/lang/Object;", ())
             .await?;
         let count = jvm.array_length(&entries).await?;
-        let mut hash_map: ClassInstanceRef<HashMap> = ClassInstanceRef::new(this.instance);
+        let hash_map: ClassInstanceRef<HashMap> = ClassInstanceRef::new(this.instance);
         for entry in jvm.load_array::<ClassInstanceRef<Object>>(&entries, 0, count).await? {
             let key: ClassInstanceRef<Object> = jvm
                 .invoke_virtual(&entry, &entry.class_definition().name(), "getKey", "()Ljava/lang/Object;", ())
@@ -103,17 +102,17 @@ impl LinkedHashMap {
             let value: ClassInstanceRef<Object> = jvm
                 .invoke_virtual(&entry, &entry.class_definition().name(), "getValue", "()Ljava/lang/Object;", ())
                 .await?;
-            HashMap::put_for_create(jvm, &mut hash_map, key, value).await?;
+            HashMap::put_for_create(jvm, &hash_map, key, value).await?;
         }
 
         Ok(())
     }
 
     #[method]
-    async fn initialize_map(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn initialize_map(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         let null: ClassInstanceRef<Object> = None.into();
         let next: ClassInstanceRef<HashMapEntry> = None.into();
-        let mut header: ClassInstanceRef<LinkedHashMapEntry> = jvm
+        let header: ClassInstanceRef<LinkedHashMapEntry> = jvm
             .new_class(
                 "java/util/LinkedHashMap$Entry",
                 "(ILjava/lang/Object;Ljava/lang/Object;Ljava/util/HashMap$Entry;)V",
@@ -123,7 +122,7 @@ impl LinkedHashMap {
             .into();
         let header_ref = header.clone();
         jvm.put_field(
-            &mut header,
+            &header,
             "java/util/LinkedHashMap$Entry",
             "before",
             "Ljava/util/LinkedHashMap$Entry;",
@@ -132,14 +131,14 @@ impl LinkedHashMap {
         .await?;
         let header_ref = header.clone();
         jvm.put_field(
-            &mut header,
+            &header,
             "java/util/LinkedHashMap$Entry",
             "after",
             "Ljava/util/LinkedHashMap$Entry;",
             header_ref,
         )
         .await?;
-        jvm.put_field(&mut this, "java/util/LinkedHashMap", "header", "Ljava/util/LinkedHashMap$Entry;", header)
+        jvm.put_field(&this, "java/util/LinkedHashMap", "header", "Ljava/util/LinkedHashMap$Entry;", header)
             .await
     }
 
@@ -191,12 +190,12 @@ impl LinkedHashMap {
     #[method(public)]
     async fn clear(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/util/HashMap", "clear", "()V", ()).await?;
-        let mut header: ClassInstanceRef<LinkedHashMapEntry> = jvm
+        let header: ClassInstanceRef<LinkedHashMapEntry> = jvm
             .get_field(&this, "java/util/LinkedHashMap", "header", "Ljava/util/LinkedHashMap$Entry;")
             .await?;
         let header_ref = header.clone();
         jvm.put_field(
-            &mut header,
+            &header,
             "java/util/LinkedHashMap$Entry",
             "before",
             "Ljava/util/LinkedHashMap$Entry;",
@@ -205,7 +204,7 @@ impl LinkedHashMap {
         .await?;
         let header_ref = header.clone();
         jvm.put_field(
-            &mut header,
+            &header,
             "java/util/LinkedHashMap$Entry",
             "after",
             "Ljava/util/LinkedHashMap$Entry;",
@@ -218,20 +217,20 @@ impl LinkedHashMap {
     async fn store_new_entry(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         hash: i32,
         key: ClassInstanceRef<Object>,
         value: ClassInstanceRef<Object>,
         bucket_index: i32,
     ) -> Result<()> {
-        let mut table: ClassInstanceRef<Array<HashMapEntry>> = jvm
+        let table: ClassInstanceRef<Array<HashMapEntry>> = jvm
             .get_field(&this, "java/util/LinkedHashMap", "table", "[Ljava/util/HashMap$Entry;")
             .await?;
         let existing = jvm
             .load_array::<ClassInstanceRef<HashMapEntry>>(&table, bucket_index as usize, 1)
             .await?
             .remove(0);
-        let mut entry: ClassInstanceRef<LinkedHashMapEntry> = jvm
+        let entry: ClassInstanceRef<LinkedHashMapEntry> = jvm
             .new_class(
                 "java/util/LinkedHashMap$Entry",
                 "(ILjava/lang/Object;Ljava/lang/Object;Ljava/util/HashMap$Entry;)V",
@@ -240,16 +239,16 @@ impl LinkedHashMap {
             .await?
             .into();
         let bucket_entry: ClassInstanceRef<HashMapEntry> = ClassInstanceRef::new(entry.instance.clone());
-        jvm.store_array(&mut table, bucket_index as usize, core::iter::once(bucket_entry)).await?;
+        jvm.store_array(&table, bucket_index as usize, core::iter::once(bucket_entry)).await?;
 
-        let mut header: ClassInstanceRef<LinkedHashMapEntry> = jvm
+        let header: ClassInstanceRef<LinkedHashMapEntry> = jvm
             .get_field(&this, "java/util/LinkedHashMap", "header", "Ljava/util/LinkedHashMap$Entry;")
             .await?;
-        let mut tail: ClassInstanceRef<LinkedHashMapEntry> = jvm
+        let tail: ClassInstanceRef<LinkedHashMapEntry> = jvm
             .get_field(&header, "java/util/LinkedHashMap$Entry", "before", "Ljava/util/LinkedHashMap$Entry;")
             .await?;
         jvm.put_field(
-            &mut entry,
+            &entry,
             "java/util/LinkedHashMap$Entry",
             "before",
             "Ljava/util/LinkedHashMap$Entry;",
@@ -257,7 +256,7 @@ impl LinkedHashMap {
         )
         .await?;
         jvm.put_field(
-            &mut entry,
+            &entry,
             "java/util/LinkedHashMap$Entry",
             "after",
             "Ljava/util/LinkedHashMap$Entry;",
@@ -265,7 +264,7 @@ impl LinkedHashMap {
         )
         .await?;
         jvm.put_field(
-            &mut tail,
+            &tail,
             "java/util/LinkedHashMap$Entry",
             "after",
             "Ljava/util/LinkedHashMap$Entry;",
@@ -273,7 +272,7 @@ impl LinkedHashMap {
         )
         .await?;
         jvm.put_field(
-            &mut header,
+            &header,
             "java/util/LinkedHashMap$Entry",
             "before",
             "Ljava/util/LinkedHashMap$Entry;",
@@ -282,14 +281,14 @@ impl LinkedHashMap {
         .await?;
 
         let size: i32 = jvm.get_field(&this, "java/util/LinkedHashMap", "size", "I").await?;
-        jvm.put_field(&mut this, "java/util/LinkedHashMap", "size", "I", size + 1).await
+        jvm.put_field(&this, "java/util/LinkedHashMap", "size", "I", size + 1).await
     }
 
     #[method]
     async fn insert_new_entry(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         hash: i32,
         key: ClassInstanceRef<Object>,
         value: ClassInstanceRef<Object>,
@@ -297,7 +296,7 @@ impl LinkedHashMap {
     ) -> Result<()> {
         let size: i32 = jvm.get_field(&this, "java/util/LinkedHashMap", "size", "I").await?;
         let mod_count: i32 = jvm.get_field(&this, "java/util/LinkedHashMap", "modCount", "I").await?;
-        jvm.put_field(&mut this, "java/util/LinkedHashMap", "modCount", "I", mod_count.wrapping_add(1))
+        jvm.put_field(&this, "java/util/LinkedHashMap", "modCount", "I", mod_count.wrapping_add(1))
             .await?;
         let _: () = jvm
             .invoke_virtual(
@@ -341,8 +340,8 @@ impl LinkedHashMap {
         } else {
             let threshold: i32 = jvm.get_field(&this, "java/util/LinkedHashMap", "threshold", "I").await?;
             if size >= threshold {
-                let mut map: ClassInstanceRef<HashMap> = ClassInstanceRef::new(this.instance.clone());
-                HashMap::rehash(jvm, &mut map).await?;
+                let map: ClassInstanceRef<HashMap> = ClassInstanceRef::new(this.instance.clone());
+                HashMap::rehash(jvm, &map).await?;
             }
         }
 

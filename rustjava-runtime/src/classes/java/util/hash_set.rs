@@ -35,7 +35,7 @@ impl HashSet {
     }
 
     #[method(constructor, public)]
-    async fn init_with_capacity(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, capacity: i32) -> Result<()> {
+    async fn init_with_capacity(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, capacity: i32) -> Result<()> {
         tracing::debug!("java.util.HashSet::<init>({this:?}, {capacity:?})");
 
         let _: () = jvm.invoke_special(&this, "java/util/AbstractSet", "<init>", "()V", ()).await?;
@@ -43,8 +43,8 @@ impl HashSet {
         let map: ClassInstanceRef<HashMap> = jvm.new_class("java/util/HashMap", "(I)V", (capacity,)).await?.into();
         let present: ClassInstanceRef<Object> = jvm.new_class("java/lang/Object", "()V", ()).await?.into();
 
-        jvm.put_field(&mut this, "java/util/HashSet", "map", "Ljava/util/HashMap;", map).await?;
-        jvm.put_field(&mut this, "java/util/HashSet", "present", "Ljava/lang/Object;", present)
+        jvm.put_field(&this, "java/util/HashSet", "map", "Ljava/util/HashMap;", map).await?;
+        jvm.put_field(&this, "java/util/HashSet", "present", "Ljava/lang/Object;", present)
             .await?;
 
         Ok(())

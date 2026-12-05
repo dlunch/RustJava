@@ -1073,13 +1073,9 @@ async fn nested_sub_lists_propagate_every_mutation_through_three_ancestors() -> 
     }
 
     let sentinel = JavaLangString::from_rust_string(&jvm, "sentinel").await?;
-    let mut destination: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/String;", 4).await?.into();
-    jvm.store_array(
-        &mut destination,
-        0,
-        [sentinel.clone(), sentinel.clone(), sentinel.clone(), sentinel.clone()],
-    )
-    .await?;
+    let destination: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/String;", 4).await?.into();
+    jvm.store_array(&destination, 0, [sentinel.clone(), sentinel.clone(), sentinel.clone(), sentinel.clone()])
+        .await?;
     let typed: ClassInstanceRef<Array<Object>> = jvm
         .invoke_virtual(
             &third,

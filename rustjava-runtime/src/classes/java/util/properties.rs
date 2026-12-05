@@ -32,11 +32,11 @@ impl Properties {
     }
 
     #[method(constructor, public)]
-    async fn init_with_defaults(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, defaults: ClassInstanceRef<Self>) -> Result<()> {
+    async fn init_with_defaults(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, defaults: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.util.Properties::<init>({this:?}, {defaults:?})");
 
         let _: () = jvm.invoke_special(&this, "java/util/Hashtable", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/Properties", "defaults", "Ljava/util/Properties;", defaults)
+        jvm.put_field(&this, "java/util/Properties", "defaults", "Ljava/util/Properties;", defaults)
             .await
     }
 
@@ -329,8 +329,8 @@ impl Properties {
         }
 
         let bytes = text.into_bytes();
-        let mut byte_array = jvm.instantiate_array("B", bytes.len()).await?;
-        jvm.store_array(&mut byte_array, 0, bytes.into_iter().map(|byte| byte as i8)).await?;
+        let byte_array = jvm.instantiate_array("B", bytes.len()).await?;
+        jvm.store_array(&byte_array, 0, bytes.into_iter().map(|byte| byte as i8)).await?;
         let _: () = jvm
             .invoke_virtual(&output, "java/io/OutputStream", "write", "([B)V", (byte_array,))
             .await?;

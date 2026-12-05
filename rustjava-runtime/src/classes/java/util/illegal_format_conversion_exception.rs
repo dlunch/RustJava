@@ -23,7 +23,7 @@ impl IllegalFormatConversionException {
     async fn init(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         conversion: JavaChar,
         argument_class: ClassInstanceRef<Class>,
     ) -> Result<()> {
@@ -31,10 +31,10 @@ impl IllegalFormatConversionException {
             return Err(jvm.exception("java/lang/NullPointerException", "argumentClass is null").await);
         }
         let _: () = jvm.invoke_special(&this, "java/util/IllegalFormatException", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/IllegalFormatConversionException", "conversion", "C", conversion)
+        jvm.put_field(&this, "java/util/IllegalFormatConversionException", "conversion", "C", conversion)
             .await?;
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/IllegalFormatConversionException",
             "argumentClass",
             "Ljava/lang/Class;",

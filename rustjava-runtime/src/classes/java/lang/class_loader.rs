@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, format, vec, vec::Vec};
+use alloc::{format, sync::Arc, vec, vec::Vec};
 
 use jvm::{Array, ClassInstance, ClassInstanceRef, Jvm, Result, runtime::JavaLangString};
 use jvm_class_proto::{java_class, java_methods};
@@ -23,12 +23,12 @@ pub struct ClassLoader {
 #[java_methods]
 impl ClassLoader {
     #[method(constructor, protected)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, parent: ClassInstanceRef<Self>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, parent: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.lang.ClassLoader::<init>({this:?}, {parent:?})");
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
 
-        jvm.put_field(&mut this, "java/lang/ClassLoader", "parent", "Ljava/lang/ClassLoader;", parent)
+        jvm.put_field(&this, "java/lang/ClassLoader", "parent", "Ljava/lang/ClassLoader;", parent)
             .await?;
 
         Ok(())
@@ -62,7 +62,7 @@ impl ClassLoader {
                 for path in class_path.split(path_separator.as_str()) {
                     let path = JavaLangString::from_rust_string(jvm, path).await?;
                     class_paths.push(path.clone());
-                    let path: Box<dyn ClassInstance> = jvm
+                    let path: Arc<dyn ClassInstance> = jvm
                         .invoke_static("org/rustjava/net/URLPath", "encode", "(Ljava/lang/String;)Ljava/lang/String;", (path,))
                         .await?;
                     let path = JavaLangString::to_rust_string(jvm, &path).await?;
@@ -76,8 +76,8 @@ impl ClassLoader {
                 (Vec::new(), Vec::new())
             };
 
-            let mut class_path_array = jvm.instantiate_array("Ljava/lang/String;", class_paths.len()).await?;
-            jvm.store_array(&mut class_path_array, 0, class_paths).await?;
+            let class_path_array = jvm.instantiate_array("Ljava/lang/String;", class_paths.len()).await?;
+            jvm.store_array(&class_path_array, 0, class_paths).await?;
             let rustjar_class_loader = jvm
                 .new_class(
                     "org/rustjava/lang/RustJarClassLoader",
@@ -86,8 +86,8 @@ impl ClassLoader {
                 )
                 .await?;
 
-            let mut url_array = jvm.instantiate_array("Ljava/net/URL;", urls.len()).await?;
-            jvm.store_array(&mut url_array, 0, urls).await?;
+            let url_array = jvm.instantiate_array("Ljava/net/URL;", urls.len()).await?;
+            jvm.store_array(&url_array, 0, urls).await?;
 
             let url_class_loader = jvm
                 .new_class(
@@ -357,7 +357,7 @@ impl ClassLoader {
         }
 
         let mut data = vec![0; length as usize];
-        jvm.array_raw_buffer(&bytes).await?.read(offset as _, &mut data)?;
+        bytes.as_array_instance().unwrap().read(offset as _, &mut data)?;
 
         let class = runtime.define_class(jvm, &data).await?;
         let java_class = jvm.register_class(class, Some(this.into())).await?;

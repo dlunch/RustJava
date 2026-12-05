@@ -44,13 +44,7 @@ impl BufferedWriter {
     }
 
     #[method(constructor, public)]
-    async fn init_with_size(
-        jvm: &Jvm,
-        _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
-        out: ClassInstanceRef<Writer>,
-        size: i32,
-    ) -> Result<()> {
+    async fn init_with_size(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, out: ClassInstanceRef<Writer>, size: i32) -> Result<()> {
         tracing::debug!("java.io.BufferedWriter::<init>({this:?}, {out:?}, {size})");
 
         if out.is_null() {
@@ -72,11 +66,11 @@ impl BufferedWriter {
             line_separator = JavaLangString::from_rust_string(jvm, "\n").await?.into();
         }
 
-        jvm.put_field(&mut this, "java/io/BufferedWriter", "out", "Ljava/io/Writer;", out).await?;
-        jvm.put_field(&mut this, "java/io/BufferedWriter", "cb", "[C", buffer).await?;
-        jvm.put_field(&mut this, "java/io/BufferedWriter", "nChars", "I", size).await?;
-        jvm.put_field(&mut this, "java/io/BufferedWriter", "nextChar", "I", 0).await?;
-        jvm.put_field(&mut this, "java/io/BufferedWriter", "lineSeparator", "Ljava/lang/String;", line_separator)
+        jvm.put_field(&this, "java/io/BufferedWriter", "out", "Ljava/io/Writer;", out).await?;
+        jvm.put_field(&this, "java/io/BufferedWriter", "cb", "[C", buffer).await?;
+        jvm.put_field(&this, "java/io/BufferedWriter", "nChars", "I", size).await?;
+        jvm.put_field(&this, "java/io/BufferedWriter", "nextChar", "I", 0).await?;
+        jvm.put_field(&this, "java/io/BufferedWriter", "lineSeparator", "Ljava/lang/String;", line_separator)
             .await
     }
 
@@ -99,7 +93,7 @@ impl BufferedWriter {
         }
     }
 
-    async fn flush_buffer(jvm: &Jvm, this: &mut ClassInstanceRef<Self>) -> Result<()> {
+    async fn flush_buffer(jvm: &Jvm, this: &ClassInstanceRef<Self>) -> Result<()> {
         let out: ClassInstanceRef<Writer> = jvm.get_field(this, "java/io/BufferedWriter", "out", "Ljava/io/Writer;").await?;
         let buffer: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(this, "java/io/BufferedWriter", "cb", "[C").await?;
         if out.is_null() || buffer.is_null() {
@@ -121,7 +115,7 @@ impl BufferedWriter {
         Self::with_lock(jvm, &lock, Self::write_char_locked(jvm, this, value)).await
     }
 
-    async fn write_char_locked(jvm: &Jvm, mut this: ClassInstanceRef<Self>, value: i32) -> Result<()> {
+    async fn write_char_locked(jvm: &Jvm, this: ClassInstanceRef<Self>, value: i32) -> Result<()> {
         tracing::debug!("java.io.BufferedWriter::write({this:?}, {value})");
 
         let out: ClassInstanceRef<Writer> = jvm.get_field(&this, "java/io/BufferedWriter", "out", "Ljava/io/Writer;").await?;
@@ -132,12 +126,12 @@ impl BufferedWriter {
         let n_chars: i32 = jvm.get_field(&this, "java/io/BufferedWriter", "nChars", "I").await?;
         let mut next_char: i32 = jvm.get_field(&this, "java/io/BufferedWriter", "nextChar", "I").await?;
         if next_char >= n_chars {
-            Self::flush_buffer(jvm, &mut this).await?;
+            Self::flush_buffer(jvm, &this).await?;
             next_char = 0;
             buffer = jvm.get_field(&this, "java/io/BufferedWriter", "cb", "[C").await?;
         }
-        jvm.store_array(&mut buffer, next_char as usize, [value as JavaChar]).await?;
-        jvm.put_field(&mut this, "java/io/BufferedWriter", "nextChar", "I", next_char + 1).await
+        jvm.store_array(&buffer, next_char as usize, [value as JavaChar]).await?;
+        jvm.put_field(&this, "java/io/BufferedWriter", "nextChar", "I", next_char + 1).await
     }
 
     #[method(name = "write", public)]
@@ -155,7 +149,7 @@ impl BufferedWriter {
 
     async fn write_chars_locked(
         jvm: &Jvm,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         chars: ClassInstanceRef<Array<JavaChar>>,
         offset: i32,
         length: i32,
@@ -179,7 +173,7 @@ impl BufferedWriter {
         }
         let n_chars: i32 = jvm.get_field(&this, "java/io/BufferedWriter", "nChars", "I").await?;
         if length >= n_chars {
-            Self::flush_buffer(jvm, &mut this).await?;
+            Self::flush_buffer(jvm, &this).await?;
             return jvm
                 .invoke_virtual(&out, "java/io/Writer", "write", "([CII)V", (chars, offset, length))
                 .await;
@@ -201,9 +195,9 @@ impl BufferedWriter {
                 .await?;
             source_position += copied;
             next_char += copied;
-            jvm.put_field(&mut this, "java/io/BufferedWriter", "nextChar", "I", next_char).await?;
+            jvm.put_field(&this, "java/io/BufferedWriter", "nextChar", "I", next_char).await?;
             if next_char >= n_chars {
-                Self::flush_buffer(jvm, &mut this).await?;
+                Self::flush_buffer(jvm, &this).await?;
             }
         }
         Ok(())
@@ -222,13 +216,7 @@ impl BufferedWriter {
         Self::with_lock(jvm, &lock, Self::write_string_locked(jvm, this, value, offset, length)).await
     }
 
-    async fn write_string_locked(
-        jvm: &Jvm,
-        mut this: ClassInstanceRef<Self>,
-        value: ClassInstanceRef<String>,
-        offset: i32,
-        length: i32,
-    ) -> Result<()> {
+    async fn write_string_locked(jvm: &Jvm, this: ClassInstanceRef<Self>, value: ClassInstanceRef<String>, offset: i32, length: i32) -> Result<()> {
         tracing::debug!("java.io.BufferedWriter::write({this:?}, {value:?}, {offset}, {length})");
 
         let out: ClassInstanceRef<Writer> = jvm.get_field(&this, "java/io/BufferedWriter", "out", "Ljava/io/Writer;").await?;
@@ -261,9 +249,9 @@ impl BufferedWriter {
                 .await?;
             source_position += copied;
             next_char += copied;
-            jvm.put_field(&mut this, "java/io/BufferedWriter", "nextChar", "I", next_char).await?;
+            jvm.put_field(&this, "java/io/BufferedWriter", "nextChar", "I", next_char).await?;
             if next_char >= n_chars {
-                Self::flush_buffer(jvm, &mut this).await?;
+                Self::flush_buffer(jvm, &this).await?;
             }
         }
         Ok(())
@@ -291,10 +279,10 @@ impl BufferedWriter {
         Self::with_lock(jvm, &lock, Self::flush_locked(jvm, this)).await
     }
 
-    async fn flush_locked(jvm: &Jvm, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn flush_locked(jvm: &Jvm, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.io.BufferedWriter::flush({this:?})");
 
-        Self::flush_buffer(jvm, &mut this).await?;
+        Self::flush_buffer(jvm, &this).await?;
         let out: ClassInstanceRef<Writer> = jvm.get_field(&this, "java/io/BufferedWriter", "out", "Ljava/io/Writer;").await?;
         jvm.invoke_virtual(&out, "java/io/Writer", "flush", "()V", ()).await
     }
@@ -305,21 +293,21 @@ impl BufferedWriter {
         Self::with_lock(jvm, &lock, Self::close_locked(jvm, this)).await
     }
 
-    async fn close_locked(jvm: &Jvm, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn close_locked(jvm: &Jvm, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.io.BufferedWriter::close({this:?})");
 
         let out: ClassInstanceRef<Writer> = jvm.get_field(&this, "java/io/BufferedWriter", "out", "Ljava/io/Writer;").await?;
         if out.is_null() {
             return Ok(());
         }
-        let flush_result = Self::flush_buffer(jvm, &mut this).await;
+        let flush_result = Self::flush_buffer(jvm, &this).await;
         let close_result: Result<()> = jvm.invoke_virtual(&out, "java/io/Writer", "close", "()V", ()).await;
         let null_writer: ClassInstanceRef<Writer> = None.into();
         let null_buffer: ClassInstanceRef<Array<JavaChar>> = None.into();
         let clear_out_result = jvm
-            .put_field(&mut this, "java/io/BufferedWriter", "out", "Ljava/io/Writer;", null_writer)
+            .put_field(&this, "java/io/BufferedWriter", "out", "Ljava/io/Writer;", null_writer)
             .await;
-        let clear_buffer_result = jvm.put_field(&mut this, "java/io/BufferedWriter", "cb", "[C", null_buffer).await;
+        let clear_buffer_result = jvm.put_field(&this, "java/io/BufferedWriter", "cb", "[C", null_buffer).await;
 
         flush_result?;
         close_result?;

@@ -8,7 +8,6 @@ use core::{
     task::Poll,
 };
 
-use dyn_clone::clone_box;
 use event_listener::Event;
 use hashbrown::HashSet;
 use parking_lot::RwLock;
@@ -17,7 +16,7 @@ use jvm_types::{ClassAccessFlags, JavaType, MethodAccessFlags};
 
 use crate::{
     ExternalRoots, Result,
-    array_class_instance::{ArrayClassInstance, ArrayElement, ArrayRawBuffer, ArrayRawBufferMut},
+    array_class_instance::ArrayElement,
     class_definition::ClassDefinition,
     class_instance::{AsClassInstance, ClassInstance, ClassInstanceRef},
     class_loader::{
@@ -49,8 +48,8 @@ struct JvmInner {
     resolution_cache: ResolutionCache,
     threads: RwLock<BTreeMap<u64, JvmThread>>,
     global_references: Arc<GlobalReferences>,
-    all_objects: RwLock<HashSet<Box<dyn ClassInstance>>>,
-    string_pool: RwLock<BTreeMap<Vec<u16>, Box<dyn ClassInstance>>>,
+    all_objects: RwLock<HashSet<Arc<dyn ClassInstance>>>,
+    string_pool: RwLock<BTreeMap<Vec<u16>, Arc<dyn ClassInstance>>>,
     monitors: RwLock<BTreeMap<usize, Arc<Monitor>>>,
     get_current_thread_id: Box<dyn Fn() -> u64 + Sync + Send>,
     bootstrap_class_loader: Box<dyn BootstrapClassLoader>,
@@ -138,7 +137,7 @@ impl Jvm {
             let key = JavaLangString::from_rust_string(&jvm, key).await?;
             let value = JavaLangString::from_rust_string(&jvm, value).await?;
 
-            let _: Option<Box<dyn ClassInstance>> = jvm
+            let _: Option<Arc<dyn ClassInstance>> = jvm
                 .invoke_static(
                     "java/lang/System",
                     "setProperty",
@@ -167,7 +166,7 @@ impl Jvm {
     }
 
     #[async_recursion::async_recursion]
-    pub async fn instantiate_class(&self, class_name: &str) -> Result<Box<dyn ClassInstance>> {
+    pub async fn instantiate_class(&self, class_name: &str) -> Result<Arc<dyn ClassInstance>> {
         tracing::trace!("Instantiate {class_name}");
 
         let class = self.resolve_class(class_name).await?;
@@ -196,7 +195,7 @@ impl Jvm {
         Ok(instance)
     }
 
-    pub async fn new_class<T>(&self, class_name: &str, init_descriptor: &str, init_args: T) -> Result<Box<dyn ClassInstance>>
+    pub async fn new_class<T>(&self, class_name: &str, init_descriptor: &str, init_args: T) -> Result<Arc<dyn ClassInstance>>
     where
         T: InvokeArg,
     {
@@ -207,7 +206,7 @@ impl Jvm {
         Ok(instance)
     }
 
-    pub async fn instantiate_array(&self, element_type_name: &str, length: usize) -> Result<Box<dyn ClassInstance>> {
+    pub async fn instantiate_array(&self, element_type_name: &str, length: usize) -> Result<Arc<dyn ClassInstance>> {
         tracing::trace!("Instantiate array of {element_type_name} with length {length}");
 
         let class_name = format!("[{element_type_name}");
@@ -254,13 +253,20 @@ impl Jvm {
         Ok(self.get_resolved_field(instance.as_class_instance(), &field)?.into())
     }
 
-    pub async fn put_field<T>(&self, instance: &mut Box<dyn ClassInstance>, class_name: &str, name: &str, descriptor: &str, value: T) -> Result<()>
+    pub async fn put_field<T>(
+        &self,
+        instance: &(impl AsClassInstance + Sync + ?Sized),
+        class_name: &str,
+        name: &str,
+        descriptor: &str,
+        value: T,
+    ) -> Result<()>
     where
         T: Into<JavaValue> + Debug,
     {
         let field = self.resolve_field_ref(class_name, name, descriptor).await?;
 
-        self.put_resolved_field(instance, &field, value.into())
+        self.put_resolved_field(instance.as_class_instance(), &field, value.into())
     }
 
     pub async fn get_resolved_static_field(&self, field: &ResolvedField) -> Result<JavaValue> {
@@ -326,7 +332,7 @@ impl Jvm {
         Ok(value)
     }
 
-    pub fn put_resolved_field(&self, instance: &mut Box<dyn ClassInstance>, field: &ResolvedInstanceField, value: JavaValue) -> Result<()> {
+    pub fn put_resolved_field(&self, instance: &dyn ClassInstance, field: &ResolvedInstanceField, value: JavaValue) -> Result<()> {
         let field = field.field();
         tracing::trace!("Put field {}:{} = {value:?}", field.name(), field.descriptor());
 
@@ -347,21 +353,13 @@ impl Jvm {
         Ok(self.invoke_resolved(&method, args).await?.into())
     }
 
-    pub async fn invoke_virtual<T, U>(
-        &self,
-        instance: &(impl AsClassInstance + Sync + ?Sized),
-        class_name: &str,
-        name: &str,
-        descriptor: &str,
-        args: T,
-    ) -> Result<U>
+    pub async fn invoke_virtual<T, U>(&self, instance: &Arc<dyn ClassInstance>, class_name: &str, name: &str, descriptor: &str, args: T) -> Result<U>
     where
         T: InvokeArg,
         U: From<JavaValue>,
     {
         let args = args.into_arg();
         tracing::trace!("Invoke virtual {class_name}.{name}:{descriptor}({args:?})");
-        let instance = instance.as_class_instance();
 
         // a cached selection for this receiver class and reference skips resolution, as a resolution never changes
         let receiver_definition = instance.class_definition();
@@ -373,11 +371,11 @@ impl Jvm {
             Some(selected) => selected,
             None => {
                 let method = self.resolve_virtual_method(class_name, name, descriptor).await?;
-                self.select_virtual_method(instance, &method).await?
+                self.select_virtual_method(&**instance, &method).await?
             }
         };
 
-        let args = iter::once(JavaValue::Object(Some(clone_box(instance))))
+        let args = iter::once(JavaValue::Object(Some(instance.clone())))
             .chain(args.into_vec())
             .collect::<Box<[_]>>();
 
@@ -386,22 +384,14 @@ impl Jvm {
 
     // non-virtual
     #[async_recursion::async_recursion]
-    pub async fn invoke_special<T, U>(
-        &self,
-        instance: &(impl AsClassInstance + Sync + ?Sized),
-        class_name: &str,
-        name: &str,
-        descriptor: &str,
-        args: T,
-    ) -> Result<U>
+    pub async fn invoke_special<T, U>(&self, instance: &Arc<dyn ClassInstance>, class_name: &str, name: &str, descriptor: &str, args: T) -> Result<U>
     where
         T: InvokeArg,
         U: From<JavaValue>,
     {
         let args = args.into_arg();
         tracing::trace!("Invoke special {class_name}.{name}:{descriptor}({args:?})");
-        let instance = instance.as_class_instance();
-        let args = iter::once(JavaValue::Object(Some(clone_box(instance))))
+        let args = iter::once(JavaValue::Object(Some(instance.clone())))
             .chain(args.into_vec())
             .collect::<Box<[_]>>();
 
@@ -421,11 +411,12 @@ impl Jvm {
     }
 
     #[async_recursion::async_recursion]
-    pub async fn store_array<T, U>(&self, array: &mut Box<dyn ClassInstance>, offset: usize, values: T) -> Result<()>
+    pub async fn store_array<T, U>(&self, array: &(impl AsClassInstance + Sync + ?Sized), offset: usize, values: T) -> Result<()>
     where
         T: IntoIterator<Item = U> + Send,
         U: ArrayElement,
     {
+        let array = array.as_class_instance();
         tracing::trace!("Store array {} at offset {offset}", array.class_definition().name());
 
         let values = values.into_iter().map(U::Stored::from).collect::<Vec<_>>();
@@ -439,7 +430,7 @@ impl Jvm {
                 .await);
         }
 
-        let array = array.as_array_instance_mut();
+        let array = array.as_array_instance();
 
         if let Some(array) = array {
             if !U::Stored::store_primitive(array, offset, &values)? {
@@ -494,26 +485,6 @@ impl Jvm {
         }
     }
 
-    pub async fn array_raw_buffer(&self, array: &(impl AsClassInstance + Sync + ?Sized)) -> Result<Box<dyn ArrayRawBuffer>> {
-        let array = array.as_class_instance().as_array_instance();
-
-        if let Some(array) = array {
-            Ok(clone_box::<dyn ArrayClassInstance>(array))
-        } else {
-            Err(self.exception("java/lang/IllegalArgumentException", "Not an array").await)
-        }
-    }
-
-    pub async fn array_raw_buffer_mut(&self, array: &mut Box<dyn ClassInstance>) -> Result<Box<dyn ArrayRawBufferMut>> {
-        let array = array.as_array_instance_mut();
-
-        if let Some(array) = array {
-            Ok(clone_box::<dyn ArrayClassInstance>(array))
-        } else {
-            Err(self.exception("java/lang/IllegalArgumentException", "Not an array").await)
-        }
-    }
-
     pub async fn array_length(&self, array: &(impl AsClassInstance + Sync + ?Sized)) -> Result<usize> {
         let array = array.as_class_instance();
         tracing::trace!("Get array length {}", array.class_definition().name());
@@ -540,7 +511,7 @@ impl Jvm {
         }
     }
 
-    pub fn destroy(&self, instance: Box<dyn ClassInstance>) -> Result<()> {
+    pub fn destroy(&self, instance: Arc<dyn ClassInstance>) -> Result<()> {
         tracing::debug!("Destroy {}", instance.class_definition().name());
 
         self.inner.monitors.write().remove(&instance.identity());
@@ -550,7 +521,7 @@ impl Jvm {
         Ok(())
     }
 
-    pub fn shallow_clone(&self, instance: &(impl AsClassInstance + ?Sized)) -> Result<Box<dyn ClassInstance>> {
+    pub fn shallow_clone(&self, instance: &(impl AsClassInstance + ?Sized)) -> Result<Arc<dyn ClassInstance>> {
         let cloned = instance.as_class_instance().shallow_clone()?;
         let thread_id = (self.inner.get_current_thread_id)();
         self.inner
@@ -566,9 +537,9 @@ impl Jvm {
     }
 
     // JVMS 5.1 string interning: equal string literals (and String.intern results) share one instance
-    pub async fn intern_string(&self, value: &[u16]) -> Result<Box<dyn ClassInstance>> {
+    pub async fn intern_string(&self, value: &[u16]) -> Result<Arc<dyn ClassInstance>> {
         if let Some(interned) = self.inner.string_pool.read().get(value) {
-            return Ok(clone_box(&**interned));
+            return Ok(interned.clone());
         }
 
         let instance = JavaLangString::from_utf16(self, value.to_vec()).await?;
@@ -576,24 +547,24 @@ impl Jvm {
     }
 
     // String.intern(): the receiver itself is pooled and returned when it is the first with its value (JVMS String spec)
-    pub fn intern_string_instance(&self, instance: Box<dyn ClassInstance>, value: &[u16]) -> Box<dyn ClassInstance> {
+    pub fn intern_string_instance(&self, instance: Arc<dyn ClassInstance>, value: &[u16]) -> Arc<dyn ClassInstance> {
         if let Some(interned) = self.inner.string_pool.read().get(value) {
-            return clone_box(&**interned);
+            return interned.clone();
         }
 
         self.intern_or_get(value.to_owned(), instance)
     }
 
     // insert under the write lock, re-checking so concurrent interners converge on one canonical instance
-    fn intern_or_get(&self, key: Vec<u16>, instance: Box<dyn ClassInstance>) -> Box<dyn ClassInstance> {
+    fn intern_or_get(&self, key: Vec<u16>, instance: Arc<dyn ClassInstance>) -> Arc<dyn ClassInstance> {
         let mut pool = self.inner.string_pool.write();
         let interned = pool.entry(key).or_insert(instance);
 
-        clone_box(&**interned)
+        interned.clone()
     }
 
-    pub(crate) fn interned_strings(&self) -> Vec<Box<dyn ClassInstance>> {
-        self.inner.string_pool.read().values().map(|x| clone_box(&**x)).collect()
+    pub(crate) fn interned_strings(&self) -> Vec<Arc<dyn ClassInstance>> {
+        self.inner.string_pool.read().values().cloned().collect()
     }
 
     pub fn has_class(&self, class_name: &str) -> bool {
@@ -604,10 +575,10 @@ impl Jvm {
         self.inner.classes.read().get(class_name).cloned()
     }
 
-    pub async fn monitor_enter(&self, obj: &(impl AsClassInstance + ?Sized)) -> Result<()> {
-        let _frame = self.push_native_frame(&[JavaValue::Object(Some(clone_box(obj.as_class_instance())))]);
+    pub async fn monitor_enter(&self, obj: &Arc<dyn ClassInstance>) -> Result<()> {
+        let _frame = self.push_native_frame(&[JavaValue::Object(Some(obj.clone()))]);
         let thread_id = (self.inner.get_current_thread_id)();
-        self.get_or_create_monitor(obj.as_class_instance()).enter(thread_id).await;
+        self.get_or_create_monitor(&**obj).enter(thread_id).await;
         Ok(())
     }
 
@@ -659,7 +630,8 @@ impl Jvm {
         }
     }
 
-    pub async fn interrupt_java_thread(&self, thread: &mut Box<dyn ClassInstance>) -> Result<()> {
+    pub async fn interrupt_java_thread(&self, thread: &(impl AsClassInstance + Sync + ?Sized)) -> Result<()> {
+        let thread = thread.as_class_instance();
         // Resolve before locking so both interrupt states can be updated atomically without awaiting while the lock is held.
         let field = self.find_field(&*thread.class_definition(), "interrupted", "Z")?.unwrap();
         let identity = thread.identity();
@@ -698,13 +670,13 @@ impl Jvm {
 
     pub async fn current_java_thread_interrupted(&self) -> Result<bool> {
         let thread_id = (self.inner.get_current_thread_id)();
-        let mut java_thread = self
+        let java_thread = self
             .inner
             .threads
             .read()
             .get(&thread_id)
             .and_then(JvmThread::java_thread)
-            .map(clone_box)
+            .cloned()
             .expect("attached JVM thread must have a java.lang.Thread");
         // Resolve before locking so both interrupt states can be read and cleared atomically without awaiting while the lock is held.
         let field = self.find_field(&*java_thread.class_definition(), "interrupted", "Z")?.unwrap();
@@ -778,7 +750,7 @@ impl Jvm {
         self.resolve_class_internal(class_name, None).await
     }
 
-    pub async fn load_bootstrap_class(&self, class_name: &str) -> Result<Option<Box<dyn ClassInstance>>> {
+    pub async fn load_bootstrap_class(&self, class_name: &str) -> Result<Option<Arc<dyn ClassInstance>>> {
         let class = BootstrapClassLoaderWrapper::new(&*self.inner.bootstrap_class_loader)
             .load_class(self, class_name)
             .await?;
@@ -836,7 +808,7 @@ impl Jvm {
         Ok(class.unwrap())
     }
 
-    fn find_calling_class(&self) -> Option<(Class, Option<Box<dyn ClassInstance>>)> {
+    fn find_calling_class(&self) -> Option<(Class, Option<Arc<dyn ClassInstance>>)> {
         let thread_id = (self.inner.get_current_thread_id)();
 
         let threads = self.inner.threads.read();
@@ -852,8 +824,8 @@ impl Jvm {
     pub async fn register_class(
         &self,
         class: Box<dyn ClassDefinition>,
-        class_loader: Option<Box<dyn ClassInstance>>,
-    ) -> Result<Option<Box<dyn ClassInstance>>> {
+        class_loader: Option<Arc<dyn ClassInstance>>,
+    ) -> Result<Option<Arc<dyn ClassInstance>>> {
         tracing::debug!("Register class {}", class.name());
 
         let java_class = Some(JavaLangClass::from_rust_class(self, class.clone(), class_loader.clone()).await?);
@@ -1111,7 +1083,7 @@ impl Jvm {
                     return Err(err);
                 }
 
-                let cause = clone_box(&**exception);
+                let cause = exception.clone();
                 let wrapped = self
                     .new_class("java/lang/ExceptionInInitializerError", "(Ljava/lang/Throwable;)V", (cause,))
                     .await?;
@@ -1127,7 +1099,7 @@ impl Jvm {
 
     // every attached thread owns a java/lang/Thread instance; pass the instance for threads
     // started from java (Thread.start), or None to create one
-    pub async fn attach_thread(&self, java_thread: Option<Box<dyn ClassInstance>>) -> Result<()> {
+    pub async fn attach_thread(&self, java_thread: Option<Arc<dyn ClassInstance>>) -> Result<()> {
         let thread_id = (self.inner.get_current_thread_id)();
         let mut thread = JvmThread::new();
         thread.push_native_frame();
@@ -1168,9 +1140,9 @@ impl Jvm {
         Ok(())
     }
 
-    pub fn current_java_thread(&self) -> Box<dyn ClassInstance> {
+    pub fn current_java_thread(&self) -> Arc<dyn ClassInstance> {
         let thread_id = (self.inner.get_current_thread_id)();
-        clone_box(self.inner.threads.read().get(&thread_id).unwrap().java_thread().unwrap())
+        self.inner.threads.read().get(&thread_id).unwrap().java_thread().unwrap().clone()
     }
 
     pub fn active_thread_count(&self) -> usize {
@@ -1211,7 +1183,7 @@ impl Jvm {
         }
     }
 
-    async fn current_class_loader(&self) -> Result<Box<dyn ClassInstance>> {
+    async fn current_class_loader(&self) -> Result<Arc<dyn ClassInstance>> {
         let calling_class = self.find_calling_class();
 
         if let Some((class, class_instance)) = calling_class {

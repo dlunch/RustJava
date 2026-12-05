@@ -13,12 +13,12 @@ pub struct UnknownFormatFlagsException {
 #[java_methods]
 impl UnknownFormatFlagsException {
     #[method(constructor, public)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, flags: ClassInstanceRef<String>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, flags: ClassInstanceRef<String>) -> Result<()> {
         if flags.is_null() {
             return Err(jvm.exception("java/lang/NullPointerException", "flags is null").await);
         }
         let _: () = jvm.invoke_special(&this, "java/util/IllegalFormatException", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/UnknownFormatFlagsException", "flags", "Ljava/lang/String;", flags)
+        jvm.put_field(&this, "java/util/UnknownFormatFlagsException", "flags", "Ljava/lang/String;", flags)
             .await
     }
 

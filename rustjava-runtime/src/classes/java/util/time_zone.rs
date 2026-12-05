@@ -23,12 +23,12 @@ pub struct TimeZone {
 #[java_methods]
 impl TimeZone {
     #[method(constructor, protected)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.util.TimeZone::<init>({this:?})");
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
         let id = JavaLangString::from_rust_string(jvm, "GMT").await?;
-        jvm.put_field(&mut this, "java/util/TimeZone", "ID", "Ljava/lang/String;", id).await
+        jvm.put_field(&this, "java/util/TimeZone", "ID", "Ljava/lang/String;", id).await
     }
 
     #[method(public, static)]
@@ -97,10 +97,10 @@ impl TimeZone {
 
     #[method(name = "getAvailableIDs", public, static)]
     async fn get_available_ids(jvm: &Jvm, _: &mut RuntimeContext) -> Result<ClassInstanceRef<Array<String>>> {
-        let mut ids: ClassInstanceRef<Array<String>> = jvm.instantiate_array("Ljava/lang/String;", ZONES.len()).await?.into();
+        let ids: ClassInstanceRef<Array<String>> = jvm.instantiate_array("Ljava/lang/String;", ZONES.len()).await?.into();
         for (index, (name, _)) in ZONES.iter().enumerate() {
             let id = JavaLangString::from_rust_string(jvm, name).await?;
-            jvm.store_array(&mut ids, index, [id]).await?;
+            jvm.store_array(&ids, index, [id]).await?;
         }
         Ok(ids)
     }
@@ -111,13 +111,13 @@ impl TimeZone {
     }
 
     #[method(name = "setID", public)]
-    async fn set_id(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, id: ClassInstanceRef<String>) -> Result<()> {
+    async fn set_id(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, id: ClassInstanceRef<String>) -> Result<()> {
         tracing::debug!("java.util.TimeZone::setID({this:?}, {id:?})");
 
         if id.is_null() {
             return Err(jvm.exception("java/lang/NullPointerException", "ID").await);
         }
-        jvm.put_field(&mut this, "java/util/TimeZone", "ID", "Ljava/lang/String;", id).await
+        jvm.put_field(&this, "java/util/TimeZone", "ID", "Ljava/lang/String;", id).await
     }
 
     #[method(public)]

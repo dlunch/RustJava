@@ -1,4 +1,4 @@
-use alloc::vec;
+use alloc::{sync::Arc, vec};
 
 use jvm::{ClassInstance, Result, runtime::JavaLangString};
 
@@ -27,7 +27,7 @@ async fn test_file_url() -> Result<()> {
     let url_spec = JavaLangString::from_rust_string(&jvm, "file:test.txt").await?;
     let url = jvm.new_class("java/net/URL", "(Ljava/lang/String;)V", (url_spec,)).await?;
 
-    let stream: Box<dyn ClassInstance> = jvm
+    let stream: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&url, &url.class_definition().name(), "openStream", "()Ljava/io/InputStream;", ())
         .await?;
 
@@ -37,7 +37,7 @@ async fn test_file_url() -> Result<()> {
         .await?;
 
     let mut data = vec![0; len as usize];
-    jvm.array_raw_buffer(&buf).await?.read(0, &mut data).unwrap();
+    buf.as_array_instance().unwrap().read(0, &mut data).unwrap();
 
     assert_eq!(data, b"test file content");
 

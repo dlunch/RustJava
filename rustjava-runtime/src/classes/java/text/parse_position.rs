@@ -20,10 +20,10 @@ pub struct ParsePosition {
 #[java_methods]
 impl ParsePosition {
     #[method(constructor, public)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, index: i32) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, index: i32) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/text/ParsePosition", "index", "I", index).await?;
-        jvm.put_field(&mut this, "java/text/ParsePosition", "errorIndex", "I", -1).await
+        jvm.put_field(&this, "java/text/ParsePosition", "index", "I", index).await?;
+        jvm.put_field(&this, "java/text/ParsePosition", "errorIndex", "I", -1).await
     }
 
     #[method(public)]
@@ -32,8 +32,8 @@ impl ParsePosition {
     }
 
     #[method(public)]
-    async fn set_index(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, index: i32) -> Result<()> {
-        jvm.put_field(&mut this, "java/text/ParsePosition", "index", "I", index).await
+    async fn set_index(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, index: i32) -> Result<()> {
+        jvm.put_field(&this, "java/text/ParsePosition", "index", "I", index).await
     }
 
     #[method(public)]
@@ -42,8 +42,8 @@ impl ParsePosition {
     }
 
     #[method(public)]
-    async fn set_error_index(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, index: i32) -> Result<()> {
-        jvm.put_field(&mut this, "java/text/ParsePosition", "errorIndex", "I", index).await
+    async fn set_error_index(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, index: i32) -> Result<()> {
+        jvm.put_field(&this, "java/text/ParsePosition", "errorIndex", "I", index).await
     }
 
     #[method(public)]

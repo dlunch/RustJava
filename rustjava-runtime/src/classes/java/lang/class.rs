@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, format, vec};
+use alloc::{format, sync::Arc, vec};
 
 use jvm::{
     Array, ClassInstance, ClassInstanceRef, Jvm, Result,
@@ -247,10 +247,10 @@ impl Class {
             JavaLangClass::to_rust_class(jvm, &this).await?.interface_names()
         };
 
-        let mut interfaces = jvm.instantiate_array("Ljava/lang/Class;", interface_names.len()).await?;
+        let interfaces = jvm.instantiate_array("Ljava/lang/Class;", interface_names.len()).await?;
         for (index, interface_name) in interface_names.iter().enumerate() {
             let interface = jvm.resolve_class(interface_name).await?.java_class();
-            jvm.store_array(&mut interfaces, index, [interface]).await?;
+            jvm.store_array(&interfaces, index, [interface]).await?;
         }
 
         Ok(interfaces.into())
@@ -261,7 +261,7 @@ impl Class {
         jvm: &Jvm,
         this: &ClassInstanceRef<Self>,
         name: &ClassInstanceRef<String>,
-    ) -> Result<(Box<dyn ClassInstance>, ClassInstanceRef<String>)> {
+    ) -> Result<(Arc<dyn ClassInstance>, ClassInstanceRef<String>)> {
         if name.is_null() {
             return Err(jvm.exception("java/lang/NullPointerException", "name is null").await);
         }

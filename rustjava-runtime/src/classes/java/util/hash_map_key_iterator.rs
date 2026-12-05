@@ -1,4 +1,4 @@
-use alloc::boxed::Box;
+use alloc::sync::Arc;
 
 use jvm::{Array, ClassInstance, ClassInstanceRef, Jvm, Result};
 use jvm_class_proto::{java_class, java_methods};
@@ -15,7 +15,7 @@ pub struct HashMapKeyIterator;
 impl HashMapKeyIterator {
     #[method(public)]
     async fn next(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
-        let entry: Box<dyn ClassInstance> = jvm
+        let entry: Arc<dyn ClassInstance> = jvm
             .invoke_special(&this, "java/util/HashMap$HashIterator", "next", "()Ljava/lang/Object;", ())
             .await?;
         jvm.get_field(&entry, "java/util/HashMap$Entry", "key", "Ljava/lang/Object;").await
