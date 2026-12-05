@@ -18,11 +18,24 @@ async fn interpreter_loops() -> Result<()> {
     let expected = (0..count).fold(0i32, |sum, i| {
         sum.wrapping_add(i.wrapping_mul(31).wrapping_sub(count).wrapping_abs().clamp(7, 10000))
     });
-    let methods = ["pure", "javaCalls", "runtimeCalls", "specialCalls", "virtualCalls"];
+    let mut values = [0i32; 16];
+    let objects_expected = (0..count).fold(0i32, |total, i| {
+        let slot = (i & 15) as usize;
+        values[slot] = values[slot].wrapping_add(i);
+        total.wrapping_add(values[slot] & 1023)
+    });
+    let methods = [
+        ("pure", expected),
+        ("javaCalls", expected),
+        ("runtimeCalls", expected),
+        ("specialCalls", expected),
+        ("virtualCalls", expected),
+        ("objects", objects_expected),
+    ];
     let mut timings = methods.map(|_| Vec::new());
 
     // Warm each path before timing so class loading and initialization are excluded.
-    for method in methods {
+    for (method, expected) in methods {
         let result: i32 = jvm.invoke_static("InterpreterLoops", method, "(I)I", (count,)).await?;
         assert_eq!(result, expected, "{method}");
     }
@@ -30,15 +43,16 @@ async fn interpreter_loops() -> Result<()> {
     for sample in 0..samples {
         for offset in 0..methods.len() {
             let index = (sample + offset) % methods.len();
+            let (method, expected) = methods[index];
             let start = Instant::now();
-            let result: i32 = jvm.invoke_static("InterpreterLoops", methods[index], "(I)I", (count,)).await?;
+            let result: i32 = jvm.invoke_static("InterpreterLoops", method, "(I)I", (count,)).await?;
             timings[index].push(start.elapsed());
-            assert_eq!(result, expected, "{} sample {sample}", methods[index]);
+            assert_eq!(result, expected, "{method} sample {sample}");
         }
     }
 
     println!("iterations={count}, samples={samples}, checksum={expected}");
-    for (method, mut times) in methods.into_iter().zip(timings) {
+    for ((method, _), mut times) in methods.into_iter().zip(timings) {
         times.sort();
         println!(
             "{method}: median={:.3} ms, min={:.3} ms, max={:.3} ms",
