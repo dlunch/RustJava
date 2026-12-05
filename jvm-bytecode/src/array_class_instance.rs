@@ -169,12 +169,8 @@ impl ArrayClassInstance for ArrayClassInstanceImpl {
         })
     }
 
-    fn raw_buffer(&self) -> Result<Box<dyn ArrayRawBuffer>> {
-        Ok(Box::new(ArrayRawBufferImpl { inner: self.inner.clone() }))
-    }
-
-    fn raw_buffer_mut(&mut self) -> Result<Box<dyn ArrayRawBufferMut>> {
-        Ok(Box::new(ArrayRawBufferImpl { inner: self.inner.clone() }))
+    fn element_type(&self) -> JavaType {
+        self.inner.element_type.clone()
     }
 
     fn length(&self) -> usize {
@@ -194,11 +190,7 @@ impl Debug for ArrayClassInstanceImpl {
     }
 }
 
-struct ArrayRawBufferImpl {
-    inner: Arc<ArrayClassInstanceInner>,
-}
-
-impl ArrayRawBuffer for ArrayRawBufferImpl {
+impl ArrayRawBuffer for ArrayClassInstanceImpl {
     fn read(&self, offset: usize, buffer: &mut [u8]) -> Result<()> {
         match &*self.inner.elements.read() {
             ArrayElements::Primitive(x) => {
@@ -216,7 +208,7 @@ impl ArrayRawBuffer for ArrayRawBufferImpl {
     }
 }
 
-impl ArrayRawBufferMut for ArrayRawBufferImpl {
+impl ArrayRawBufferMut for ArrayClassInstanceImpl {
     fn write(&mut self, offset: usize, buffer: &[u8]) -> Result<()> {
         if let ArrayElements::Primitive(x) = &mut *self.inner.elements.write() {
             let start = offset * ArrayClassInstanceImpl::primitive_element_size(&self.inner.element_type);

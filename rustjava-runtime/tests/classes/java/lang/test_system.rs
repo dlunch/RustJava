@@ -1,6 +1,6 @@
 use alloc::{collections::BTreeMap, sync::Arc, vec};
 
-use jvm::{ClassInstanceRef, JavaError, JavaValue, Jvm, Result, runtime::JavaLangString};
+use jvm::{ArrayElement, ClassInstanceRef, JavaError, Jvm, Result, runtime::JavaLangString};
 use jvm_types::{FieldAccessFlags, MethodAccessFlags};
 use rustjava_runtime::{
     Runtime,
@@ -80,7 +80,7 @@ async fn test_arraycopy_checks_types_and_preserves_the_copied_prefix() -> Result
 
 #[tokio::test]
 async fn test_arraycopy_preserves_primitive_values() -> Result<()> {
-    async fn check<T: bytemuck::NoUninit + Into<JavaValue> + From<JavaValue> + Send>(jvm: &Jvm, descriptor: &str, values: [T; 2]) -> Result<()> {
+    async fn check<T: bytemuck::NoUninit + ArrayElement + Send>(jvm: &Jvm, descriptor: &str, values: [T; 2]) -> Result<()> {
         let mut src = jvm.instantiate_array(descriptor, 2).await?;
         let dest = jvm.instantiate_array(descriptor, 2).await?;
         jvm.store_array(&mut src, 0, values).await?;
@@ -96,7 +96,7 @@ async fn test_arraycopy_preserves_primitive_values() -> Result<()> {
         Ok(())
     }
 
-    let jvm = create_test_jvm(TestRuntime::new(BTreeMap::new())).await?;
+    let jvm = create_test_jvm(Arc::new(TestRuntime::new(BTreeMap::new()))).await?;
     check(&jvm, "Z", [true, false]).await?;
     check(&jvm, "B", [i8::MIN, i8::MAX]).await?;
     check(&jvm, "C", [0xd800u16, u16::MAX]).await?;
@@ -109,7 +109,7 @@ async fn test_arraycopy_preserves_primitive_values() -> Result<()> {
 
 #[tokio::test]
 async fn test_arraycopy_overlapping_int_ranges() -> Result<()> {
-    let jvm = create_test_jvm(TestRuntime::new(BTreeMap::new())).await?;
+    let jvm = create_test_jvm(Arc::new(TestRuntime::new(BTreeMap::new()))).await?;
     let mut array = jvm.instantiate_array("I", 4).await?;
     jvm.store_array(&mut array, 0, [1, -2, 3, 4]).await?;
     for (from, to, expected) in [(0, 1, [1, 1, -2, 3]), (1, 0, [1, -2, 3, 3])] {
