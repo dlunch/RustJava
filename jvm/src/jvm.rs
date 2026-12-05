@@ -17,7 +17,7 @@ use jvm_types::{ClassAccessFlags, JavaType, MethodAccessFlags};
 
 use crate::{
     ExternalRoots, Result,
-    array_class_instance::{ArrayRawBuffer, ArrayRawBufferMut},
+    array_class_instance::{ArrayClassInstance, ArrayElement, ArrayRawBuffer, ArrayRawBufferMut},
     class_definition::ClassDefinition,
     class_instance::{AsClassInstance, ClassInstance, ClassInstanceRef},
     class_loader::{
@@ -424,11 +424,11 @@ impl Jvm {
     pub async fn store_array<T, U>(&self, array: &mut Box<dyn ClassInstance>, offset: usize, values: T) -> Result<()>
     where
         T: IntoIterator<Item = U> + Send,
-        U: Into<JavaValue>,
+        U: ArrayElement,
     {
         tracing::trace!("Store array {} at offset {offset}", array.class_definition().name());
 
-        let values = values.into_iter().map(|x| x.into()).collect::<Vec<_>>();
+        let values = values.into_iter().map(U::Stored::from).collect::<Vec<_>>();
 
         let array_size = self.array_length(array).await?;
         // saturating so an out of range offset reaches the caller as a java exception rather than an overflow panic
@@ -442,7 +442,9 @@ impl Jvm {
         let array = array.as_array_instance_mut();
 
         if let Some(array) = array {
-            array.store(offset, values.into_boxed_slice())?;
+            if !U::Stored::store_primitive(array, offset, &values)? {
+                array.store(offset, values.into_iter().map(Into::into).collect())?;
+            }
 
             Ok(())
         } else {
@@ -452,7 +454,7 @@ impl Jvm {
 
     pub async fn load_array<T>(&self, array: &(impl AsClassInstance + Sync + ?Sized), offset: usize, count: usize) -> Result<Vec<T>>
     where
-        T: From<JavaValue>,
+        T: ArrayElement,
     {
         let array = array.as_class_instance();
         tracing::trace!("Load array {} at offset {offset}", array.class_definition().name());
@@ -469,6 +471,9 @@ impl Jvm {
         let array = array.as_array_instance();
 
         if let Some(array) = array {
+            if let Some(values) = T::load_primitive(array, offset, count)? {
+                return Ok(values);
+            }
             let values = array.load(offset, count)?;
 
             // primitive arrays have nothing to root, so skip the thread table lock for them
@@ -493,7 +498,7 @@ impl Jvm {
         let array = array.as_class_instance().as_array_instance();
 
         if let Some(array) = array {
-            array.raw_buffer()
+            Ok(clone_box::<dyn ArrayClassInstance>(array))
         } else {
             Err(self.exception("java/lang/IllegalArgumentException", "Not an array").await)
         }
@@ -503,7 +508,7 @@ impl Jvm {
         let array = array.as_array_instance_mut();
 
         if let Some(array) = array {
-            array.raw_buffer_mut()
+            Ok(clone_box::<dyn ArrayClassInstance>(array))
         } else {
             Err(self.exception("java/lang/IllegalArgumentException", "Not an array").await)
         }
@@ -529,11 +534,7 @@ impl Jvm {
         let array = array.as_array_instance();
 
         if let Some(array) = array {
-            let class = array.class_definition();
-
-            let type_name = &class.name()[1..]; // TODO can we store JavaType on class?
-
-            Ok(JavaType::parse(type_name))
+            Ok(array.element_type())
         } else {
             Err(self.exception("java/lang/IllegalArgumentException", "Not an array").await)
         }

@@ -33,7 +33,7 @@ pub trait JvmCallback: Sync + Send {
 
 pub use self::{
     array_class_definition::ArrayClassDefinition,
-    array_class_instance::{ArrayClassInstance, ArrayRawBuffer, ArrayRawBufferMut},
+    array_class_instance::{ArrayClassInstance, ArrayElement, ArrayRawBuffer, ArrayRawBufferMut},
     class_definition::ClassDefinition,
     class_instance::{Array, AsClassInstance, ClassInstance, ClassInstanceRef},
     class_loader::BootstrapClassLoader,

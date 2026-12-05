@@ -1,6 +1,6 @@
 use alloc::{collections::BTreeMap, vec};
 
-use jvm::{ClassInstanceRef, JavaError, JavaValue, Jvm, Result, runtime::JavaLangString};
+use jvm::{ArrayElement, ClassInstanceRef, JavaError, Jvm, Result, runtime::JavaLangString};
 use jvm_types::{FieldAccessFlags, MethodAccessFlags};
 use rustjava_runtime::{
     Runtime,
@@ -80,7 +80,7 @@ async fn test_arraycopy_checks_types_and_preserves_the_copied_prefix() -> Result
 
 #[tokio::test]
 async fn test_arraycopy_preserves_primitive_values() -> Result<()> {
-    async fn check<T: bytemuck::NoUninit + Into<JavaValue> + From<JavaValue> + Send>(jvm: &Jvm, descriptor: &str, values: [T; 2]) -> Result<()> {
+    async fn check<T: bytemuck::NoUninit + ArrayElement + Send>(jvm: &Jvm, descriptor: &str, values: [T; 2]) -> Result<()> {
         let mut src = jvm.instantiate_array(descriptor, 2).await?;
         let dest = jvm.instantiate_array(descriptor, 2).await?;
         jvm.store_array(&mut src, 0, values).await?;
