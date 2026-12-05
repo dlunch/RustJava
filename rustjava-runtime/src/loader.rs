@@ -3,7 +3,7 @@ use alloc::boxed::Box;
 use jvm::{BootstrapClassLoader, ClassDefinition, Jvm, Result};
 
 use crate::{
-    RT_RUSTJAR, Runtime, RuntimeClassProto,
+    RT_RUSTJAR, RuntimeClassProto, RuntimeContext,
     classes::{java, org},
 };
 
@@ -371,7 +371,7 @@ pub fn get_runtime_class_proto(name: &str) -> Option<RuntimeClassProto> {
 }
 
 struct JavaRuntimeBootstrapClassLoader {
-    runtime: Box<dyn Runtime>,
+    runtime: RuntimeContext,
 }
 
 #[async_trait::async_trait]
@@ -381,11 +381,11 @@ impl BootstrapClassLoader for JavaRuntimeBootstrapClassLoader {
             return Ok(Some(self.runtime.define_array_class(jvm, element_type_name).await?));
         }
 
-        self.runtime.find_rustjar_class(jvm, RT_RUSTJAR, name).await
+        self.runtime.clone().find_rustjar_class(jvm, RT_RUSTJAR, name).await
     }
 }
 
-pub fn get_bootstrap_class_loader(runtime: Box<dyn Runtime>) -> impl BootstrapClassLoader {
+pub fn get_bootstrap_class_loader(runtime: RuntimeContext) -> impl BootstrapClassLoader {
     JavaRuntimeBootstrapClassLoader { runtime }
 }
 

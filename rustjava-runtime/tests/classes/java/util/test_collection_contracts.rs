@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, collections::BTreeMap, vec, vec::Vec};
+use alloc::{boxed::Box, collections::BTreeMap, sync::Arc, vec, vec::Vec};
 
 use jvm::{Array, ClassInstanceRef, JavaError, Jvm, Result, runtime::JavaLangString};
 use jvm_bytecode::ClassDefinitionImpl;
@@ -322,7 +322,7 @@ impl ThrowingMap {
 }
 
 async fn collection_contract_fixture_jvm() -> Result<Jvm> {
-    let runtime = TestRuntime::new(BTreeMap::new());
+    let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime.clone()).await?;
     for proto in [
         SnapshotCollection::as_proto(),
@@ -333,11 +333,8 @@ async fn collection_contract_fixture_jvm() -> Result<Jvm> {
         StatefulMapEntry::as_proto(),
         ThrowingMap::as_proto(),
     ] {
-        jvm.register_class(
-            Box::new(ClassDefinitionImpl::from_class_proto(proto, Box::new(runtime.clone()) as Box<_>)),
-            None,
-        )
-        .await?;
+        jvm.register_class(Box::new(ClassDefinitionImpl::from_class_proto(proto, runtime.clone())), None)
+            .await?;
     }
 
     Ok(jvm)

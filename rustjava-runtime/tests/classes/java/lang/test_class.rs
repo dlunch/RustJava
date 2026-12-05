@@ -1,3 +1,5 @@
+use alloc::sync::Arc;
+
 use jvm::{
     Array, ClassInstance, ClassInstanceRef, JavaError, Jvm, Result,
     runtime::{JavaLangClass, JavaLangString},
@@ -561,8 +563,8 @@ async fn test_base_class_loader_delegates_to_bootstrap_and_find_class_throws() -
 
 #[tokio::test]
 async fn test_system_class_loader_uses_rustjar_parent() -> Result<()> {
-    let runtime = TestRuntime::new(Default::default());
-    let bootstrap_class_loader = get_bootstrap_class_loader(Box::new(runtime.clone()));
+    let runtime = Arc::new(TestRuntime::new(Default::default()));
+    let bootstrap_class_loader = get_bootstrap_class_loader(runtime.clone());
     let class_path = std::env::join_paths(["external.rustjar", "classes"]).unwrap().into_string().unwrap();
     let properties = [("java.class.path", class_path.as_str())].into_iter().collect();
     let jvm = Jvm::new(bootstrap_class_loader, move || runtime.current_task_id(), properties, None).await?;

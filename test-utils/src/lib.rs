@@ -23,7 +23,7 @@ use jvm::{ClassDefinition, Jvm, Result};
 use jvm_bytecode::{ArrayClassDefinitionImpl, ClassDefinitionError, ClassDefinitionImpl};
 
 use rustjava_runtime::{
-    File, FileDescriptorId, FileOpenOptions, FileSize, FileStat, FileType, IOError, IOResult, RT_RUSTJAR, Runtime, SpawnCallback,
+    File, FileDescriptorId, FileOpenOptions, FileSize, FileStat, FileType, IOError, IOResult, RT_RUSTJAR, Runtime, RuntimeContext, SpawnCallback,
     get_runtime_class_proto,
 };
 
@@ -43,25 +43,11 @@ struct ManualClock {
 pub struct TestRuntime {
     filesystem: BTreeMap<String, Vec<u8>>,
     stdin: Option<Vec<u8>>,
-    file_table: Arc<Mutex<BTreeMap<u32, Box<dyn File>>>>,
-    next_fd: Arc<AtomicU32>,
-    exit_status: Arc<AtomicI64>,
-    spawn_callbacks: Option<Arc<SpawnCallbacks>>,
-    manual_clock: Option<Arc<ManualClock>>,
-}
-
-impl Clone for TestRuntime {
-    fn clone(&self) -> Self {
-        Self {
-            filesystem: self.filesystem.clone(),
-            stdin: self.stdin.clone(),
-            file_table: self.file_table.clone(),
-            next_fd: self.next_fd.clone(),
-            exit_status: self.exit_status.clone(),
-            spawn_callbacks: self.spawn_callbacks.clone(),
-            manual_clock: self.manual_clock.clone(),
-        }
-    }
+    file_table: Mutex<BTreeMap<u32, Box<dyn File>>>,
+    next_fd: AtomicU32,
+    exit_status: AtomicI64,
+    spawn_callbacks: Option<SpawnCallbacks>,
+    manual_clock: Option<ManualClock>,
 }
 
 impl TestRuntime {
@@ -69,9 +55,9 @@ impl TestRuntime {
         Self {
             filesystem,
             stdin: None,
-            file_table: Arc::new(Mutex::new(BTreeMap::new())),
-            next_fd: Arc::new(AtomicU32::new(1)),
-            exit_status: Arc::new(AtomicI64::new(i64::MIN)),
+            file_table: Mutex::new(BTreeMap::new()),
+            next_fd: AtomicU32::new(1),
+            exit_status: AtomicI64::new(i64::MIN),
             spawn_callbacks: None,
             manual_clock: None,
         }
@@ -81,9 +67,9 @@ impl TestRuntime {
         Self {
             filesystem,
             stdin: Some(stdin),
-            file_table: Arc::new(Mutex::new(BTreeMap::new())),
-            next_fd: Arc::new(AtomicU32::new(1)),
-            exit_status: Arc::new(AtomicI64::new(i64::MIN)),
+            file_table: Mutex::new(BTreeMap::new()),
+            next_fd: AtomicU32::new(1),
+            exit_status: AtomicI64::new(i64::MIN),
             spawn_callbacks: None,
             manual_clock: None,
         }
@@ -93,13 +79,13 @@ impl TestRuntime {
         Self {
             filesystem,
             stdin: None,
-            file_table: Arc::new(Mutex::new(BTreeMap::new())),
-            next_fd: Arc::new(AtomicU32::new(1)),
-            exit_status: Arc::new(AtomicI64::new(i64::MIN)),
-            spawn_callbacks: Some(Arc::new(SpawnCallbacks {
+            file_table: Mutex::new(BTreeMap::new()),
+            next_fd: AtomicU32::new(1),
+            exit_status: AtomicI64::new(i64::MIN),
+            spawn_callbacks: Some(SpawnCallbacks {
                 callbacks: Mutex::new(VecDeque::new()),
                 available: Notify::new(),
-            })),
+            }),
             manual_clock: None,
         }
     }
@@ -108,18 +94,18 @@ impl TestRuntime {
         Self {
             filesystem,
             stdin: None,
-            file_table: Arc::new(Mutex::new(BTreeMap::new())),
-            next_fd: Arc::new(AtomicU32::new(1)),
-            exit_status: Arc::new(AtomicI64::new(i64::MIN)),
-            spawn_callbacks: Some(Arc::new(SpawnCallbacks {
+            file_table: Mutex::new(BTreeMap::new()),
+            next_fd: AtomicU32::new(1),
+            exit_status: AtomicI64::new(i64::MIN),
+            spawn_callbacks: Some(SpawnCallbacks {
                 callbacks: Mutex::new(VecDeque::new()),
                 available: Notify::new(),
-            })),
-            manual_clock: Some(Arc::new(ManualClock {
+            }),
+            manual_clock: Some(ManualClock {
                 now: AtomicU64::new(now),
                 sleepers: Mutex::new(Vec::new()),
                 sleep_registered: Notify::new(),
-            })),
+            }),
         }
     }
 
@@ -320,14 +306,11 @@ impl Runtime for TestRuntime {
         }
     }
 
-    async fn find_rustjar_class(&self, _jvm: &Jvm, classpath: &str, class: &str) -> jvm::Result<Option<Box<dyn ClassDefinition>>> {
+    async fn find_rustjar_class(self: Arc<Self>, _jvm: &Jvm, classpath: &str, class: &str) -> jvm::Result<Option<Box<dyn ClassDefinition>>> {
         if classpath == RT_RUSTJAR {
             let proto = get_runtime_class_proto(class);
             if let Some(proto) = proto {
-                return Ok(Some(Box::new(ClassDefinitionImpl::from_class_proto(
-                    proto,
-                    Box::new(self.clone()) as Box<_>,
-                ))));
+                return Ok(Some(Box::new(ClassDefinitionImpl::from_class_proto(proto, self))));
             }
         }
 
@@ -414,11 +397,8 @@ impl File for DummyFile {
     }
 }
 
-pub async fn create_test_jvm<R>(runtime: R) -> Result<Jvm>
-where
-    R: Runtime + Clone + 'static,
-{
-    let bootstrap_class_loader = get_bootstrap_class_loader(Box::new(runtime.clone()));
+pub async fn create_test_jvm(runtime: RuntimeContext) -> Result<Jvm> {
+    let bootstrap_class_loader = get_bootstrap_class_loader(runtime.clone());
 
     let properties = [("java.class.path", ".")].into_iter().collect();
 
@@ -427,10 +407,10 @@ where
 
 pub async fn test_jvm() -> Result<Jvm> {
     let runtime = TestRuntime::new(BTreeMap::new());
-    create_test_jvm(runtime).await
+    create_test_jvm(Arc::new(runtime)).await
 }
 
 pub async fn test_jvm_filesystem(filesystem: BTreeMap<String, Vec<u8>>) -> Result<Jvm> {
     let runtime = TestRuntime::new(filesystem);
-    create_test_jvm(runtime).await
+    create_test_jvm(Arc::new(runtime)).await
 }

@@ -1,4 +1,4 @@
-use alloc::vec;
+use alloc::{sync::Arc, vec};
 
 use jvm::{ClassInstance, ClassInstanceRef, JavaError, Result, runtime::JavaLangString};
 use rustjava_runtime::classes::java::lang::Object;
@@ -9,7 +9,7 @@ use test_utils::{TestRuntime, create_test_jvm, test_jvm_filesystem};
 async fn test_zip_entry() -> Result<()> {
     let jar = include_bytes!("../../../../../../test-data/test.jar");
     let filesystem = [("test.jar".into(), jar.to_vec())].into_iter().collect();
-    let runtime = TestRuntime::new(filesystem);
+    let runtime = Arc::new(TestRuntime::new(filesystem));
     let jvm = create_test_jvm(runtime.clone()).await?;
 
     let name = JavaLangString::from_rust_string(&jvm, "test.jar").await?;

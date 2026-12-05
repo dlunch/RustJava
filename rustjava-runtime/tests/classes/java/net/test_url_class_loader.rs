@@ -1,4 +1,4 @@
-use alloc::vec;
+use alloc::{sync::Arc, vec};
 use std::io::{Cursor, Write};
 
 use jvm::{ClassInstance, ClassInstanceRef, Result, runtime::JavaLangString};
@@ -138,7 +138,7 @@ async fn test_load_from_dir() -> Result<()> {
     ]
     .into_iter()
     .collect();
-    let runtime = TestRuntime::new(filesystem);
+    let runtime = Arc::new(TestRuntime::new(filesystem));
     let jvm = create_test_jvm(runtime.clone()).await?;
 
     let url_str = JavaLangString::from_rust_string(&jvm, "file:%ED%95%9C%EA%B8%80%20+%2520%23/").await?;
