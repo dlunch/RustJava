@@ -45,6 +45,24 @@ class ArrayEdgeCases {
             System.out.println("caught");
         }
 
+        // Index equal to the length should throw ArrayIndexOutOfBoundsException
+        System.out.println("index at length:");
+        try {
+            int[] a = new int[5];
+            a[5] = 42;
+            System.out.println("should not reach");
+        } catch (ArrayIndexOutOfBoundsException e) {
+            System.out.println("caught");
+        }
+
+        try {
+            int[] a = new int[5];
+            int v = a[5];
+            System.out.println("should not reach");
+        } catch (ArrayIndexOutOfBoundsException e) {
+            System.out.println("caught");
+        }
+
         // 2D array (anewarray of array type)
         System.out.println("2d array:");
         String[][] arr2d = new String[2][3];
