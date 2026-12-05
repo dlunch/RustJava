@@ -130,7 +130,6 @@ impl RuntimeFile for MemoryFile {
     }
 }
 
-#[derive(Clone)]
 struct MemoryRuntime {
     classes: TestRuntime,
     files: MemoryFiles,
@@ -264,14 +263,11 @@ impl Runtime for MemoryRuntime {
         })
     }
 
-    async fn find_rustjar_class(&self, _jvm: &Jvm, classpath: &str, class: &str) -> Result<Option<Box<dyn ClassDefinition>>> {
+    async fn find_rustjar_class(self: Arc<Self>, _jvm: &Jvm, classpath: &str, class: &str) -> Result<Option<Box<dyn ClassDefinition>>> {
         if classpath == RT_RUSTJAR
             && let Some(proto) = get_runtime_class_proto(class)
         {
-            return Ok(Some(Box::new(ClassDefinitionImpl::from_class_proto(
-                proto,
-                Box::new(self.clone()) as Box<_>,
-            ))));
+            return Ok(Some(Box::new(ClassDefinitionImpl::from_class_proto(proto, self))));
         }
         Ok(None)
     }
@@ -328,7 +324,7 @@ async fn file_01_file_reader_constructor_contracts() -> Result<()> {
 
 #[tokio::test]
 async fn file_02_file_03_file_writer_constructor_and_append_contracts() -> Result<()> {
-    let runtime = MemoryRuntime::new([("output.txt".into(), b"old data".to_vec())].into_iter().collect());
+    let runtime = Arc::new(MemoryRuntime::new([("output.txt".into(), b"old data".to_vec())].into_iter().collect()));
     let jvm = create_test_jvm(runtime.clone()).await?;
     let path = JavaLangString::from_rust_string(&jvm, "output.txt").await?;
 
@@ -418,7 +414,7 @@ async fn file_02_file_03_file_writer_constructor_and_append_contracts() -> Resul
 
 #[tokio::test]
 async fn file_open_options_and_handle_access_are_enforced() -> Result<()> {
-    let runtime = MemoryRuntime::new(
+    let runtime = Arc::new(MemoryRuntime::new(
         [
             ("input.txt".into(), b"input".to_vec()),
             ("output.txt".into(), b"output".to_vec()),
@@ -427,7 +423,7 @@ async fn file_open_options_and_handle_access_are_enforced() -> Result<()> {
         ]
         .into_iter()
         .collect(),
-    );
+    ));
     let jvm = create_test_jvm(runtime.clone()).await?;
 
     let input_path = JavaLangString::from_rust_string(&jvm, "input.txt").await?;
@@ -601,6 +597,7 @@ async fn file_writer_uses_only_opened_handle_write_semantics() -> Result<()> {
     let mut runtime = MemoryRuntime::new([("truncate.txt".into(), b"old".to_vec())].into_iter().collect());
     runtime.file_config.seek_supported = false;
     runtime.file_config.set_len_supported = false;
+    let runtime = Arc::new(runtime);
     let jvm = create_test_jvm(runtime.clone()).await?;
     let path = JavaLangString::from_rust_string(&jvm, "truncate.txt").await?;
     let writer = jvm.new_class("java/io/FileWriter", "(Ljava/lang/String;)V", (path,)).await?;
@@ -626,6 +623,7 @@ async fn file_writer_uses_only_opened_handle_write_semantics() -> Result<()> {
     let mut runtime = MemoryRuntime::new([("append.txt".into(), b"start".to_vec())].into_iter().collect());
     runtime.file_config.seek_supported = false;
     runtime.file_config.metadata_supported = false;
+    let runtime = Arc::new(runtime);
     let jvm = create_test_jvm(runtime.clone()).await?;
     let path = JavaLangString::from_rust_string(&jvm, "append.txt").await?;
     let first = jvm
@@ -647,7 +645,9 @@ async fn file_writer_uses_only_opened_handle_write_semantics() -> Result<()> {
 
 #[tokio::test]
 async fn formatter_file_constructor_truncates_before_writing() -> Result<()> {
-    let runtime = MemoryRuntime::new([("formatter.txt".into(), b"old content".to_vec())].into_iter().collect());
+    let runtime = Arc::new(MemoryRuntime::new(
+        [("formatter.txt".into(), b"old content".to_vec())].into_iter().collect(),
+    ));
     let jvm = create_test_jvm(runtime.clone()).await?;
     let path = JavaLangString::from_rust_string(&jvm, "formatter.txt").await?;
     let formatter = jvm.new_class("java/util/Formatter", "(Ljava/lang/String;)V", (path,)).await?;
@@ -684,6 +684,7 @@ async fn formatter_file_constructor_truncates_before_writing() -> Result<()> {
 async fn file_writers_retry_partial_runtime_writes_until_complete() -> Result<()> {
     let mut runtime = MemoryRuntime::new([("fos.bin".into(), Vec::new())].into_iter().collect());
     runtime.file_config.max_write_size = Some(1);
+    let runtime = Arc::new(runtime);
     let jvm = create_test_jvm(runtime.clone()).await?;
     let path = JavaLangString::from_rust_string(&jvm, "fos.bin").await?;
     let file = jvm.new_class("java/io/File", "(Ljava/lang/String;)V", (path,)).await?;
@@ -697,6 +698,7 @@ async fn file_writers_retry_partial_runtime_writes_until_complete() -> Result<()
 
     let mut runtime = MemoryRuntime::new([("raf.bin".into(), Vec::new())].into_iter().collect());
     runtime.file_config.max_write_size = Some(1);
+    let runtime = Arc::new(runtime);
     let jvm = create_test_jvm(runtime.clone()).await?;
     let path = JavaLangString::from_rust_string(&jvm, "raf.bin").await?;
     let mode = JavaLangString::from_rust_string(&jvm, "rw").await?;
@@ -712,6 +714,7 @@ async fn file_writers_retry_partial_runtime_writes_until_complete() -> Result<()
 
     let mut runtime = MemoryRuntime::new([("writer.txt".into(), Vec::new())].into_iter().collect());
     runtime.file_config.max_write_size = Some(1);
+    let runtime = Arc::new(runtime);
     let jvm = create_test_jvm(runtime.clone()).await?;
     let path = JavaLangString::from_rust_string(&jvm, "writer.txt").await?;
     let writer = jvm.new_class("java/io/FileWriter", "(Ljava/lang/String;)V", (path,)).await?;
@@ -731,6 +734,7 @@ async fn file_output_stream_reports_zero_and_late_write_failures_with_exact_pref
         runtime.file_config.max_write_size = Some(1);
         runtime.file_config.zero_on_write_call = zero_on_write_call;
         runtime.file_config.error_on_write_call = error_on_write_call;
+        let runtime = Arc::new(runtime);
         let jvm = create_test_jvm(runtime.clone()).await?;
         let path_string = JavaLangString::from_rust_string(&jvm, path).await?;
         let file = jvm.new_class("java/io/File", "(Ljava/lang/String;)V", (path_string,)).await?;
@@ -749,6 +753,7 @@ async fn file_output_stream_reports_zero_and_late_write_failures_with_exact_pref
 
     let mut runtime = MemoryRuntime::new([("byte.bin".into(), Vec::new())].into_iter().collect());
     runtime.file_config.zero_on_write_call = Some(1);
+    let runtime = Arc::new(runtime);
     let jvm = create_test_jvm(runtime.clone()).await?;
     let path = JavaLangString::from_rust_string(&jvm, "byte.bin").await?;
     let file = jvm.new_class("java/io/File", "(Ljava/lang/String;)V", (path,)).await?;
@@ -772,6 +777,7 @@ async fn random_access_file_reports_zero_and_late_write_failures_with_exact_pref
         runtime.file_config.max_write_size = Some(1);
         runtime.file_config.zero_on_write_call = zero_on_write_call;
         runtime.file_config.error_on_write_call = error_on_write_call;
+        let runtime = Arc::new(runtime);
         let jvm = create_test_jvm(runtime.clone()).await?;
         let path_string = JavaLangString::from_rust_string(&jvm, path).await?;
         let mode = JavaLangString::from_rust_string(&jvm, "rw").await?;
@@ -800,6 +806,7 @@ async fn file_writer_reports_zero_and_late_write_failures_with_exact_prefix() ->
         runtime.file_config.max_write_size = Some(1);
         runtime.file_config.zero_on_write_call = zero_on_write_call;
         runtime.file_config.error_on_write_call = error_on_write_call;
+        let runtime = Arc::new(runtime);
         let jvm = create_test_jvm(runtime.clone()).await?;
         let path_string = JavaLangString::from_rust_string(&jvm, path).await?;
         let writer = jvm.new_class("java/io/FileWriter", "(Ljava/lang/String;)V", (path_string,)).await?;

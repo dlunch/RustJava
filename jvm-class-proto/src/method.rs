@@ -10,7 +10,7 @@ macro_rules! __impl_fn_helper {
         impl<'a, C, E, R, F, Fut, $($arg),*> FnHelper<'a, C, E, R, ($($arg,)*)> for F
         where
             F: Fn(&'a Jvm, &'a mut C, $($arg),*) -> Fut,
-            C: ?Sized + 'a + Send,
+            C: 'a + Send,
             Fut: Future<Output = Result<R, E>> + 'a + Send,
             $($arg: TypeConverter<$arg> + 'a),*
         {
@@ -34,12 +34,12 @@ macro_rules! __impl_method_body {
         impl<F, C, R, E, $($arg),*> MethodBody<E, C> for MethodHolder<F, R, ($($arg,)*)>
         where
             F: for<'a> FnHelper<'a, C, E, R, ($($arg,)*)> + Sync + Send,
-            C: ?Sized + Send,
+            C: Send + 'static,
             R: TypeConverter<R> + Sync + Send,
             $($arg: Sync + Send),*
         {
-            async fn call(&self, jvm: &Jvm, context: &mut C, args: Box<[JavaValue]>) -> Result<JavaValue, E> {
-                let result = self.0.do_call(jvm, context, args).await?;
+            async fn call(&self, jvm: &Jvm, mut context: C, args: Box<[JavaValue]>) -> Result<JavaValue, E> {
+                let result = self.0.do_call(jvm, &mut context, args).await?;
 
                 Ok(R::from_rust(&jvm, result))
             }
@@ -52,7 +52,7 @@ macro_rules! __impl_method_impl {
         impl<F, C, R, E, $($arg),*> MethodImpl<F, C, R, E, ($($arg,)*)> for F
         where
             F: for<'a> FnHelper<'a, C, E, R, ($($arg,)*)> + 'static + Sync + Send,
-            C: ?Sized + Send,
+            C: Send + 'static,
             R: TypeConverter<R> + 'static + Sync + Send,
             $($arg: 'static + Sync + Send),*
         {
@@ -67,7 +67,6 @@ macro_rules! __impl_method_signature {
     ($($arg: ident),*) => {
         impl<C, R, E, $($arg),*> StaticMethodSignature for fn(&Jvm, &mut C, $($arg),*) -> Result<R, E>
         where
-            C: ?Sized,
             R: JavaDescriptor,
             $($arg: JavaDescriptor),*
         {
@@ -83,7 +82,6 @@ macro_rules! __impl_method_signature {
 
         impl<C, R, E, T, $($arg),*> InstanceMethodSignature for fn(&Jvm, &mut C, ClassInstanceRef<T>, $($arg),*) -> Result<R, E>
         where
-            C: ?Sized,
             R: JavaDescriptor,
             $($arg: JavaDescriptor),*
         {
@@ -104,16 +102,13 @@ macro_rules! __generate {
 }
 
 #[async_trait::async_trait]
-pub trait MethodBody<E, C>: Sync + Send
-where
-    C: ?Sized + Send,
-{
-    async fn call(&self, jvm: &Jvm, context: &mut C, args: Box<[JavaValue]>) -> Result<JavaValue, E>;
+pub trait MethodBody<E, C>: Sync + Send {
+    async fn call(&self, jvm: &Jvm, context: C, args: Box<[JavaValue]>) -> Result<JavaValue, E>;
 }
 
 trait FnHelper<'a, C, E, R, P>
 where
-    C: ?Sized + 'a + Send,
+    C: 'a + Send,
 {
     type Output: Future<Output = Result<R, E>> + 'a + Send;
     fn do_call(&self, jvm: &'a Jvm, context: &'a mut C, args: Box<[JavaValue]>) -> Self::Output;
@@ -137,10 +132,7 @@ pub trait InstanceMethodSignature {
     fn descriptor() -> String;
 }
 
-pub trait MethodImpl<F, C, R, E, P>
-where
-    C: ?Sized + Send,
-{
+pub trait MethodImpl<F, C, R, E, P> {
     fn into_body(self) -> Box<dyn MethodBody<E, C>>;
 }
 

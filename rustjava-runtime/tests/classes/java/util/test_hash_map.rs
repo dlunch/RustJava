@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, collections::BTreeMap, vec};
+use alloc::{boxed::Box, collections::BTreeMap, sync::Arc, vec};
 
 use jvm::{Array, ClassInstance, ClassInstanceRef, JavaError, Jvm, Result, runtime::JavaLangString};
 use jvm_bytecode::ClassDefinitionImpl;
@@ -504,13 +504,10 @@ async fn test_hash_map_basic_put_get_overwrite_and_remove() -> Result<()> {
 
 #[tokio::test]
 async fn test_hash_map_remove_unlinks_collision_chain_positions() -> Result<()> {
-    let runtime = TestRuntime::new(BTreeMap::new());
+    let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime.clone()).await?;
 
-    let collision_class = Box::new(ClassDefinitionImpl::from_class_proto(
-        CollisionKey::as_proto(),
-        Box::new(runtime.clone()) as Box<_>,
-    ));
+    let collision_class = Box::new(ClassDefinitionImpl::from_class_proto(CollisionKey::as_proto(), runtime.clone()));
     jvm.register_class(collision_class, None).await?;
 
     let hash_map = jvm.new_class("java/util/HashMap", "(I)V", (3,)).await?;
@@ -994,18 +991,12 @@ async fn test_hash_map_entry_direct_methods_and_assignability() -> Result<()> {
 
 #[tokio::test]
 async fn test_hash_map_uses_query_key_equals_direction() -> Result<()> {
-    let runtime = TestRuntime::new(BTreeMap::new());
+    let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime.clone()).await?;
 
-    let stored_class = Box::new(ClassDefinitionImpl::from_class_proto(
-        AsymmetricStoredKey::as_proto(),
-        Box::new(runtime.clone()) as Box<_>,
-    ));
+    let stored_class = Box::new(ClassDefinitionImpl::from_class_proto(AsymmetricStoredKey::as_proto(), runtime.clone()));
     jvm.register_class(stored_class, None).await?;
-    let query_class = Box::new(ClassDefinitionImpl::from_class_proto(
-        AsymmetricQueryKey::as_proto(),
-        Box::new(runtime.clone()) as Box<_>,
-    ));
+    let query_class = Box::new(ClassDefinitionImpl::from_class_proto(AsymmetricQueryKey::as_proto(), runtime.clone()));
     jvm.register_class(query_class, None).await?;
 
     let hash_map = jvm.new_class("java/util/HashMap", "()V", ()).await?;
@@ -1721,13 +1712,10 @@ async fn test_hash_map_entry_set_contains_candidates_and_null_values() -> Result
 
 #[tokio::test]
 async fn test_hash_map_entry_set_contains_custom_map_entry() -> Result<()> {
-    let runtime = TestRuntime::new(BTreeMap::new());
+    let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime.clone()).await?;
 
-    let custom_entry_class = Box::new(ClassDefinitionImpl::from_class_proto(
-        CustomMapEntry::as_proto(),
-        Box::new(runtime.clone()) as Box<_>,
-    ));
+    let custom_entry_class = Box::new(ClassDefinitionImpl::from_class_proto(CustomMapEntry::as_proto(), runtime.clone()));
     jvm.register_class(custom_entry_class, None).await?;
 
     let hash_map = jvm.new_class("java/util/HashMap", "()V", ()).await?;

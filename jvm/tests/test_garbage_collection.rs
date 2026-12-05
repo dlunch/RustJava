@@ -31,7 +31,7 @@ async fn external_roots_trace_children_and_failed_discovery_does_not_sweep() -> 
 
     let roots = Arc::new(Mutex::new(Some(Vec::new())));
     let jvm = Jvm::new(
-        get_bootstrap_class_loader(Box::new(TestRuntime::new(BTreeMap::new()))),
+        get_bootstrap_class_loader(Arc::new(TestRuntime::new(BTreeMap::new()))),
         || 0,
         BTreeMap::new(),
         Some(Box::new(Roots(roots.clone()))),
@@ -75,7 +75,7 @@ async fn external_roots_trace_children_and_failed_discovery_does_not_sweep() -> 
 async fn native_frames_seed_arguments_discard_temporaries_and_remember_their_thread() -> JvmResult<()> {
     let current_thread = Arc::new(AtomicU64::new(0));
     let jvm = Jvm::new(
-        get_bootstrap_class_loader(Box::new(TestRuntime::new(BTreeMap::new()))),
+        get_bootstrap_class_loader(Arc::new(TestRuntime::new(BTreeMap::new()))),
         {
             let current_thread = current_thread.clone();
             move || current_thread.load(Ordering::Relaxed)
@@ -134,7 +134,7 @@ async fn active_monitors_are_roots_until_release_including_wait_reacquisition() 
 async fn synchronized_entry_roots_arguments_while_waiting_for_the_monitor() -> JvmResult<()> {
     let current_thread = Arc::new(AtomicU64::new(0));
     let jvm = Jvm::new(
-        get_bootstrap_class_loader(Box::new(TestRuntime::new(BTreeMap::new()))),
+        get_bootstrap_class_loader(Arc::new(TestRuntime::new(BTreeMap::new()))),
         {
             let current_thread = current_thread.clone();
             move || current_thread.load(Ordering::Relaxed)
@@ -500,7 +500,7 @@ async fn returned_exception_is_a_local_reference() -> JvmResult<()> {
 
 #[tokio::test]
 async fn thread_start_keeps_the_thread_alive_until_spawn_callback_runs() -> JvmResult<()> {
-    let runtime = TestRuntime::new_with_queued_spawns(BTreeMap::new());
+    let runtime = Arc::new(TestRuntime::new_with_queued_spawns(BTreeMap::new()));
     let jvm = create_test_jvm(runtime.clone()).await?;
 
     jvm.collect_garbage()?;

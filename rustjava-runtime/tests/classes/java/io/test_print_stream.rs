@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, collections::BTreeMap, format, vec, vec::Vec};
+use alloc::{boxed::Box, collections::BTreeMap, format, sync::Arc, vec, vec::Vec};
 use core::time::Duration;
 
 use jvm::{Array, ClassInstanceRef, JavaChar, JavaError, JavaValue, Jvm, Result, runtime::JavaLangString};
@@ -284,37 +284,25 @@ impl PrintStreamCloseRunner {
 }
 
 async fn probe_jvm() -> Result<Jvm> {
-    let runtime = TestRuntime::new(BTreeMap::new());
+    let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime.clone()).await?;
     jvm.register_class(
-        Box::new(ClassDefinitionImpl::from_class_proto(
-            ProbeOutputStream::as_proto(),
-            Box::new(runtime.clone()) as Box<_>,
-        )),
+        Box::new(ClassDefinitionImpl::from_class_proto(ProbeOutputStream::as_proto(), runtime.clone())),
         None,
     )
     .await?;
     jvm.register_class(
-        Box::new(ClassDefinitionImpl::from_class_proto(
-            OverridePrintStream::as_proto(),
-            Box::new(runtime.clone()) as Box<_>,
-        )),
+        Box::new(ClassDefinitionImpl::from_class_proto(OverridePrintStream::as_proto(), runtime.clone())),
         None,
     )
     .await?;
     jvm.register_class(
-        Box::new(ClassDefinitionImpl::from_class_proto(
-            PrintStreamRunner::as_proto(),
-            Box::new(runtime.clone()) as Box<_>,
-        )),
+        Box::new(ClassDefinitionImpl::from_class_proto(PrintStreamRunner::as_proto(), runtime.clone())),
         None,
     )
     .await?;
     jvm.register_class(
-        Box::new(ClassDefinitionImpl::from_class_proto(
-            PrintStreamCloseRunner::as_proto(),
-            Box::new(runtime) as Box<_>,
-        )),
+        Box::new(ClassDefinitionImpl::from_class_proto(PrintStreamCloseRunner::as_proto(), runtime)),
         None,
     )
     .await?;

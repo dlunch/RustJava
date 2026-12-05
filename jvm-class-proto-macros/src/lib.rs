@@ -195,10 +195,7 @@ fn expand_class(class: Class, item: ItemStruct) -> Result<proc_macro2::TokenStre
         impl #ident {
             // Consumed by the `as_proto()` that `java_methods` generates.
             #[doc(hidden)]
-            pub(crate) fn __class_proto<C>(methods: #private::Vec<::jvm_class_proto::JavaMethodProto<C>>) -> ::jvm_class_proto::JavaClassProto<C>
-            where
-                C: ?Sized + ::core::marker::Send,
-            {
+            pub(crate) fn __class_proto<C>(methods: #private::Vec<::jvm_class_proto::JavaMethodProto<C>>) -> ::jvm_class_proto::JavaClassProto<C> {
                 ::jvm_class_proto::JavaClassProto {
                     name: #class_name,
                     parent_class: #parent_class,
@@ -295,10 +292,7 @@ fn expand_methods(mut item: ItemImpl) -> Result<proc_macro2::TokenStream> {
             }
         },
         None => quote! {
-            pub fn as_proto<C>() -> ::jvm_class_proto::JavaClassProto<C>
-            where
-                C: ?Sized + ::core::marker::Send,
-            {
+            pub fn as_proto<C>() -> ::jvm_class_proto::JavaClassProto<C> {
                 Self::__class_proto(#private::Vec::new())
             }
         },
