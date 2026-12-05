@@ -8,6 +8,7 @@ use alloc::{
 use core::{
     fmt::{self, Debug, Formatter},
     ops::{Deref, DerefMut},
+    pin::Pin,
 };
 
 use classfile::{AttributeInfo, AttributeInfoCode, MethodInfo};
@@ -134,7 +135,6 @@ impl MethodImpl {
     }
 }
 
-#[async_trait::async_trait]
 impl Method for MethodImpl {
     fn name(&self) -> Cow<'_, str> {
         (&self.inner.name).into()
@@ -148,17 +148,33 @@ impl Method for MethodImpl {
         self.inner.access_flags
     }
 
-    async fn run(&self, jvm: &Jvm, args: Box<[JavaValue]>) -> Result<JavaValue> {
-        let Some(body) = self.inner.body.as_ref() else {
-            if self.inner.access_flags.contains(MethodAccessFlags::NATIVE) {
-                return Err(jvm.exception("java/lang/UnsatisfiedLinkError", &self.inner.name).await);
-            }
-            return Err(jvm.exception("java/lang/AbstractMethodError", &self.inner.name).await);
-        };
-
-        Ok(match body {
-            MethodBody::ByteCode(x) => Interpreter::run(jvm, x, &self.inner.resolved_references, args, &self.inner.return_type).await?,
-            MethodBody::Rust(x) => x.call(jvm, args).await?,
-        })
+    fn run<'method, 'jvm, 'future>(
+        &'method self,
+        jvm: &'jvm Jvm,
+        args: Box<[JavaValue]>,
+    ) -> Pin<Box<dyn Future<Output = Result<JavaValue>> + Send + 'future>>
+    where
+        'method: 'future,
+        'jvm: 'future,
+        Self: 'future,
+    {
+        match &self.inner.body {
+            Some(MethodBody::ByteCode(code)) => Box::pin(Interpreter::run(
+                jvm,
+                code,
+                &self.inner.resolved_references,
+                args,
+                &self.inner.return_type,
+            )),
+            Some(MethodBody::Rust(callback)) => callback.call(jvm, args),
+            None => Box::pin(async move {
+                let class_name = if self.inner.access_flags.contains(MethodAccessFlags::NATIVE) {
+                    "java/lang/UnsatisfiedLinkError"
+                } else {
+                    "java/lang/AbstractMethodError"
+                };
+                Err(jvm.exception(class_name, &self.inner.name).await)
+            }),
+        }
     }
 }

@@ -39,11 +39,55 @@ public class InterpreterLoops {
         return left > right ? left : right;
     }
 
+    public static int specialCalls(int count) {
+        InterpreterLoops receiver = new InterpreterLoops();
+        int sum = 0;
+        for (int i = 0; i < count; i++) {
+            sum += receiver.specialMax(receiver.specialMin(receiver.specialAbs(i * 31 - count), 10000), 7);
+        }
+        return sum;
+    }
+
+    private int specialAbs(int value) {
+        return value < 0 ? -value : value;
+    }
+
+    private int specialMin(int left, int right) {
+        return left < right ? left : right;
+    }
+
+    private int specialMax(int left, int right) {
+        return left > right ? left : right;
+    }
+
+    public static int virtualCalls(int count) {
+        InterpreterLoops receiver = new InterpreterLoops();
+        int sum = 0;
+        for (int i = 0; i < count; i++) {
+            sum += receiver.virtualMax(receiver.virtualMin(receiver.virtualAbs(i * 31 - count), 10000), 7);
+        }
+        return sum;
+    }
+
+    public int virtualAbs(int value) {
+        return value < 0 ? -value : value;
+    }
+
+    public int virtualMin(int left, int right) {
+        return left < right ? left : right;
+    }
+
+    public int virtualMax(int left, int right) {
+        return left > right ? left : right;
+    }
+
     public static void main(String[] args) {
         for (int count : new int[] {0, 1, 1000}) {
             System.out.println(pure(count));
             System.out.println(javaCalls(count));
             System.out.println(runtimeCalls(count));
+            System.out.println(specialCalls(count));
+            System.out.println(virtualCalls(count));
         }
     }
 }
