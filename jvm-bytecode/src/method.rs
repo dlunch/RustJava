@@ -159,12 +159,10 @@ impl Method for MethodImpl {
         Self: 'future,
     {
         match &self.inner.body {
-            Some(MethodBody::ByteCode(code)) => Box::pin(Interpreter::run(
-                jvm,
-                code,
-                &self.inner.resolved_references,
-                args,
-                &self.inner.return_type,
+            // Build the roughly 2 KB future in its box to avoid copying it from the stack.
+            Some(MethodBody::ByteCode(code)) => Box::into_pin(Box::write(
+                Box::new_uninit(),
+                Interpreter::run(jvm, code, &self.inner.resolved_references, args, &self.inner.return_type),
             )),
             Some(MethodBody::Rust(callback)) => callback.call(jvm, args),
             None => Box::pin(async move {
