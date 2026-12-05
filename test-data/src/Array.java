@@ -24,6 +24,14 @@ class Array {
         System.out.println(boolean_array[0]);
         System.out.println(string_array[0]);
 
+        // stores narrow the int operand to the element type
+        byte_array[1] = (byte) 200;
+        short_array[1] = (short) 40000;
+        char_array[1] = (char) -1;
+        System.out.println(byte_array[1]);
+        System.out.println(short_array[1]);
+        System.out.println((int) char_array[1]);
+
         System.out.println(int_array.length);
         System.out.println(byte_array.length);
         System.out.println(short_array.length);

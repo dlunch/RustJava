@@ -1,8 +1,8 @@
-use alloc::{boxed::Box, format, vec::Vec};
+use alloc::{boxed::Box, format, string::String, vec::Vec};
 use core::{future::poll_fn, mem, task::Poll};
 
 use classfile::{AttributeInfoCode, ConstantPoolReference, Opcode};
-use jvm::{ClassInstance, JavaChar, JavaError, JavaValue, Jvm, Result};
+use jvm::{ClassInstance, JavaChar, JavaError, JavaValue, Jvm, ResolvedInstanceField, Result};
 use jvm_types::JavaType;
 
 use crate::{resolved_references::ResolvedReferences, stack_frame::StackFrame};
@@ -14,7 +14,7 @@ enum Exit<'a> {
     Return(JavaValue),
     Yield,
     // Exception class and message to instantiate and throw
-    Throw(&'static str, &'static str),
+    Throw(&'static str, String),
     // An instruction that awaits, already counted and stepped past
     Suspend(&'a Opcode),
 }
@@ -86,25 +86,26 @@ impl Interpreter {
     ) -> Result<JavaValue> {
         // Keep dispatch in one future; only restart it when a Java exception is caught.
         loop {
-            let opcode = match Self::execute_sync(jvm, code_attribute, next_index, stack_frame, return_type, instructions_remaining)? {
+            let opcode = match Self::execute_sync(
+                jvm,
+                code_attribute,
+                resolved_references,
+                next_index,
+                stack_frame,
+                return_type,
+                instructions_remaining,
+            )? {
                 Exit::Return(value) => return Ok(value),
                 Exit::Yield => {
                     Self::yield_now().await;
                     *instructions_remaining = INSTRUCTIONS_PER_YIELD;
                     continue;
                 }
-                Exit::Throw(class_name, message) => return Err(jvm.exception(class_name, message).await),
+                Exit::Throw(class_name, message) => return Err(jvm.exception(class_name, &message).await),
                 Exit::Suspend(opcode) => opcode,
             };
             match opcode {
-                Opcode::Aaload
-                | Opcode::Baload
-                | Opcode::Caload
-                | Opcode::Daload
-                | Opcode::Faload
-                | Opcode::Iaload
-                | Opcode::Laload
-                | Opcode::Saload => {
+                Opcode::Aaload => {
                     // TODO type checking
                     let index: i32 = stack_frame.pop_primitive();
                     let array: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
@@ -119,14 +120,7 @@ impl Interpreter {
 
                     stack_frame.push(Self::to_stack_frame_type(value));
                 }
-                Opcode::Aastore
-                | Opcode::Bastore
-                | Opcode::Castore
-                | Opcode::Dastore
-                | Opcode::Fastore
-                | Opcode::Iastore
-                | Opcode::Lastore
-                | Opcode::Sastore => {
+                Opcode::Aastore => {
                     // TODO type checking
                     let value = stack_frame.pop();
                     let index: i32 = stack_frame.pop_primitive();
@@ -144,24 +138,11 @@ impl Interpreter {
                         return Err(jvm.exception("java/lang/ArrayIndexOutOfBoundsException", &format!("{}", index)).await);
                     }
 
-                    // operand stack has only integer, so convert it to the array's element type
-                    let value = match opcode {
-                        Opcode::Bastore if jvm.array_element_type(&array).await? == JavaType::Boolean => {
-                            JavaValue::Boolean(i32::from(value) & 1 != 0)
-                        }
-                        Opcode::Bastore => JavaValue::Byte(i32::from(value) as _),
-                        Opcode::Castore => JavaValue::Char(i32::from(value) as _),
-                        Opcode::Sastore => JavaValue::Short(i32::from(value) as _),
-                        _ => value,
-                    };
-
-                    if matches!(opcode, Opcode::Aastore) {
-                        let stored: &Option<Box<dyn ClassInstance>> = (&value).into();
-                        if let Some(stored) = stored
-                            && !jvm.array_store_allowed(&*array, &**stored)
-                        {
-                            return Err(jvm.exception("java/lang/ArrayStoreException", &stored.class_definition().name()).await);
-                        }
+                    let stored: &Option<Box<dyn ClassInstance>> = (&value).into();
+                    if let Some(stored) = stored
+                        && !jvm.array_store_allowed(&*array, &**stored)
+                    {
+                        return Err(jvm.exception("java/lang/ArrayStoreException", &stored.class_definition().name()).await);
                     }
 
                     jvm.store_array(&mut array, index as usize, [value]).await?;
@@ -190,25 +171,14 @@ impl Interpreter {
                     let length = jvm.array_length(&array.unwrap()).await?;
                     stack_frame.push_primitive::<i32>(length as _);
                 }
-                Opcode::Getfield(x) => {
-                    let instance: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
-
-                    if instance.is_none() {
-                        return Err(jvm.exception("java/lang/NullPointerException", "null").await);
-                    }
-
+                Opcode::Getfield(x) | Opcode::Putfield(x) => {
                     let x = x.as_field_ref();
-                    let field = match resolved_references.field(*next_index - 1) {
-                        Some(field) => field,
-                        None => {
-                            resolved_references
-                                .resolve_field(*next_index - 1, jvm.resolve_field_ref(&x.class, &x.name, &x.descriptor))
-                                .await?
-                        }
-                    };
-                    let value = jvm.get_resolved_field(&*instance.unwrap(), field)?;
-
-                    stack_frame.push(Self::to_stack_frame_type(value));
+                    let field = resolved_references
+                        .resolve_field(*next_index - 1, jvm.resolve_field_ref(&x.class, &x.name, &x.descriptor))
+                        .await?;
+                    if let Some(Exit::Throw(class_name, message)) = Self::access_field(jvm, opcode, field, stack_frame)? {
+                        return Err(jvm.exception(class_name, &message).await);
+                    }
                 }
                 Opcode::Getstatic(x) => {
                     let x = x.as_field_ref();
@@ -375,27 +345,6 @@ impl Interpreter {
 
                     stack_frame.push(JavaValue::Object(Some(array)));
                 }
-                Opcode::Putfield(x) => {
-                    let x = x.as_field_ref();
-                    let value = stack_frame.pop();
-                    let mut instance: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
-
-                    if instance.is_none() {
-                        return Err(jvm.exception("java/lang/NullPointerException", "null").await);
-                    }
-
-                    let value = Self::to_field_type(&x.r#type, value);
-
-                    let field = match resolved_references.field(*next_index - 1) {
-                        Some(field) => field,
-                        None => {
-                            resolved_references
-                                .resolve_field(*next_index - 1, jvm.resolve_field_ref(&x.class, &x.name, &x.descriptor))
-                                .await?
-                        }
-                    };
-                    jvm.put_resolved_field(instance.as_mut().unwrap(), field, value)?;
-                }
                 Opcode::Putstatic(x) => {
                     let x = x.as_field_ref();
                     let value = Self::to_field_type(&x.r#type, stack_frame.pop());
@@ -420,6 +369,7 @@ impl Interpreter {
     fn execute_sync<'a>(
         jvm: &Jvm,
         code_attribute: &'a AttributeInfoCode,
+        resolved_references: &ResolvedReferences,
         next_index: &mut usize,
         stack_frame: &mut StackFrame,
         return_type: &JavaType,
@@ -428,7 +378,15 @@ impl Interpreter {
         // Copied into locals so that the dispatch loop can keep them in registers.
         let mut index = *next_index;
         let mut remaining = *instructions_remaining;
-        let result = Self::dispatch(jvm, code_attribute, &mut index, stack_frame, return_type, &mut remaining);
+        let result = Self::dispatch(
+            jvm,
+            code_attribute,
+            resolved_references,
+            &mut index,
+            stack_frame,
+            return_type,
+            &mut remaining,
+        );
         *next_index = index;
         *instructions_remaining = remaining;
         result
@@ -438,6 +396,7 @@ impl Interpreter {
     fn dispatch<'a>(
         jvm: &Jvm,
         code_attribute: &'a AttributeInfoCode,
+        resolved_references: &ResolvedReferences,
         next_index: &mut usize,
         stack_frame: &mut StackFrame,
         return_type: &JavaType,
@@ -464,7 +423,7 @@ impl Interpreter {
                     let exception: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
 
                     if exception.is_none() {
-                        return Ok(Exit::Throw("java/lang/NullPointerException", "null"));
+                        return Ok(Exit::Throw("java/lang/NullPointerException", "null".into()));
                     }
 
                     return Err(JavaError::JavaException(exception.unwrap()));
@@ -496,7 +455,7 @@ impl Interpreter {
                     let top_stack: &Option<Box<dyn ClassInstance>> = stack_frame.peek().into();
 
                     if !top_stack.is_none() && !jvm.is_instance(&**top_stack.as_ref().unwrap(), x.as_class()) {
-                        return Ok(Exit::Throw("java/lang/ClassCastException", "Invalid cast"));
+                        return Ok(Exit::Throw("java/lang/ClassCastException", "Invalid cast".into()));
                     }
                 }
                 Opcode::D2f => {
@@ -782,7 +741,7 @@ impl Interpreter {
                     let value1: i32 = stack_frame.pop_primitive();
 
                     if value2 == 0 {
-                        return Ok(Exit::Throw("java/lang/ArithmeticException", "Division by zero"));
+                        return Ok(Exit::Throw("java/lang/ArithmeticException", "Division by zero".into()));
                     }
 
                     stack_frame.push_primitive::<i32>(value1.wrapping_div(value2));
@@ -919,7 +878,7 @@ impl Interpreter {
                     let value1: i32 = stack_frame.pop_primitive();
 
                     if value2 == 0 {
-                        return Ok(Exit::Throw("java/lang/ArithmeticException", "Division by zero"));
+                        return Ok(Exit::Throw("java/lang/ArithmeticException", "Division by zero".into()));
                     }
 
                     stack_frame.push_primitive::<i32>(value1.wrapping_rem(value2));
@@ -996,7 +955,7 @@ impl Interpreter {
                     let value1: i64 = stack_frame.pop_primitive();
 
                     if value2 == 0 {
-                        return Ok(Exit::Throw("java/lang/ArithmeticException", "Division by zero"));
+                        return Ok(Exit::Throw("java/lang/ArithmeticException", "Division by zero".into()));
                     }
 
                     stack_frame.push_primitive::<i64>(value1.wrapping_div(value2));
@@ -1023,7 +982,7 @@ impl Interpreter {
                     let value1: i64 = stack_frame.pop_primitive();
 
                     if value2 == 0 {
-                        return Ok(Exit::Throw("java/lang/ArithmeticException", "Division by zero"));
+                        return Ok(Exit::Throw("java/lang/ArithmeticException", "Division by zero".into()));
                     }
 
                     stack_frame.push_primitive::<i64>(value1.wrapping_rem(value2));
@@ -1095,25 +1054,37 @@ impl Interpreter {
                     stack_frame.push(value1);
                     stack_frame.push(value2);
                 }
-                Opcode::Aaload
-                | Opcode::Baload
+                Opcode::Baload
                 | Opcode::Caload
                 | Opcode::Daload
                 | Opcode::Faload
                 | Opcode::Iaload
                 | Opcode::Laload
                 | Opcode::Saload
-                | Opcode::Aastore
                 | Opcode::Bastore
                 | Opcode::Castore
                 | Opcode::Dastore
                 | Opcode::Fastore
                 | Opcode::Iastore
                 | Opcode::Lastore
-                | Opcode::Sastore
+                | Opcode::Sastore => {
+                    if let Some(exit) = Self::access_array(opcode, stack_frame)? {
+                        return Ok(exit);
+                    }
+                }
+                Opcode::Getfield(_) | Opcode::Putfield(_) => {
+                    // the first execution resolves the field in `execute`
+                    let Some(field) = resolved_references.field(*next_index - 1) else {
+                        return Ok(Exit::Suspend(opcode));
+                    };
+                    if let Some(exit) = Self::access_field(jvm, opcode, field, stack_frame)? {
+                        return Ok(exit);
+                    }
+                }
+                Opcode::Aaload
+                | Opcode::Aastore
                 | Opcode::Anewarray(_)
                 | Opcode::Arraylength
-                | Opcode::Getfield(_)
                 | Opcode::Getstatic(_)
                 | Opcode::Invokeinterface(_, _, _)
                 | Opcode::Invokespecial(_)
@@ -1127,11 +1098,118 @@ impl Interpreter {
                 | Opcode::Multianewarray(_, _)
                 | Opcode::New(_)
                 | Opcode::Newarray(_)
-                | Opcode::Putfield(_)
                 | Opcode::Putstatic(_) => return Ok(Exit::Suspend(opcode)),
             }
         }
         panic!("Should not reach here")
+    }
+
+    // Out of line: inlined into the dispatch loop, its register needs push the loop's index and budget onto the stack.
+    #[inline(never)]
+    fn access_array(opcode: &Opcode, stack_frame: &mut StackFrame) -> Result<Option<Exit<'static>>> {
+        match opcode {
+            Opcode::Baload | Opcode::Caload | Opcode::Daload | Opcode::Faload | Opcode::Iaload | Opcode::Laload | Opcode::Saload => {
+                // TODO type checking
+                let index: i32 = stack_frame.pop_primitive();
+                let array: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
+                let Some(array) = array else {
+                    return Ok(Some(Exit::Throw("java/lang/NullPointerException", "Array is null".into())));
+                };
+                if index < 0 {
+                    return Ok(Some(Exit::Throw("java/lang/ArrayIndexOutOfBoundsException", format!("{}", index))));
+                }
+
+                // the events and errors of `Jvm::load_array`
+                tracing::trace!("Load array {} at offset {index}", array.class_definition().name());
+                tracing::trace!("Get array length {}", array.class_definition().name());
+                let Some(array) = array.as_array_instance() else {
+                    return Ok(Some(Exit::Throw("java/lang/IllegalArgumentException", "Not an array".into())));
+                };
+                let end = index as usize + 1;
+                if end > array.length() {
+                    return Ok(Some(Exit::Throw(
+                        "java/lang/ArrayIndexOutOfBoundsException",
+                        format!("{end} > {}", array.length()),
+                    )));
+                }
+
+                let value = array.load(index as usize, 1)?.pop().unwrap();
+
+                stack_frame.push(Self::to_stack_frame_type(value));
+            }
+            Opcode::Bastore | Opcode::Castore | Opcode::Dastore | Opcode::Fastore | Opcode::Iastore | Opcode::Lastore | Opcode::Sastore => {
+                // TODO type checking
+                let value = stack_frame.pop();
+                let index: i32 = stack_frame.pop_primitive();
+                let array: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
+                let Some(mut array) = array else {
+                    return Ok(Some(Exit::Throw("java/lang/NullPointerException", "Array is null".into())));
+                };
+
+                let Some(array) = array.as_array_instance_mut() else {
+                    return Ok(Some(Exit::Throw("java/lang/IllegalArgumentException", "Not an array".into())));
+                };
+
+                if index as usize >= array.length() {
+                    return Ok(Some(Exit::Throw("java/lang/ArrayIndexOutOfBoundsException", format!("{}", index))));
+                }
+
+                // operand stack has only integer, so convert it to the array's element type
+                let value = match opcode {
+                    Opcode::Bastore => {
+                        // the event of `Jvm::array_element_type`
+                        let class = array.class_definition();
+                        tracing::trace!("Get array element type {}", class.name());
+                        if JavaType::parse(&class.name()[1..]) == JavaType::Boolean {
+                            JavaValue::Boolean(i32::from(value) & 1 != 0)
+                        } else {
+                            JavaValue::Byte(i32::from(value) as _)
+                        }
+                    }
+                    Opcode::Castore => JavaValue::Char(i32::from(value) as _),
+                    Opcode::Sastore => JavaValue::Short(i32::from(value) as _),
+                    _ => value,
+                };
+
+                // the events of `Jvm::store_array`
+                tracing::trace!("Store array {} at offset {index}", array.class_definition().name());
+                tracing::trace!("Get array length {}", array.class_definition().name());
+                array.store(index as usize, Box::new([value]))?;
+            }
+            _ => unreachable!(),
+        }
+
+        Ok(None)
+    }
+
+    // A getfield or putfield on a resolved field, run by the dispatch loop or by `execute` once the first execution resolves it.
+    fn access_field(jvm: &Jvm, opcode: &Opcode, field: &ResolvedInstanceField, stack_frame: &mut StackFrame) -> Result<Option<Exit<'static>>> {
+        match opcode {
+            Opcode::Getfield(_) => {
+                let instance: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
+                let Some(instance) = instance else {
+                    return Ok(Some(Exit::Throw("java/lang/NullPointerException", "null".into())));
+                };
+
+                let value = jvm.get_resolved_field(&*instance, field)?;
+
+                stack_frame.push(Self::to_stack_frame_type(value));
+            }
+            Opcode::Putfield(x) => {
+                let value = stack_frame.pop();
+                let instance: Option<Box<dyn ClassInstance>> = stack_frame.pop().into();
+                let Some(mut instance) = instance else {
+                    return Ok(Some(Exit::Throw("java/lang/NullPointerException", "null".into())));
+                };
+
+                let value = Self::to_field_type(&x.as_field_ref().r#type, value);
+
+                jvm.put_resolved_field(&mut instance, field, value)?;
+            }
+            _ => unreachable!(),
+        }
+
+        Ok(None)
     }
 
     async fn yield_now() {
