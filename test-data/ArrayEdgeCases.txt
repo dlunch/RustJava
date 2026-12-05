@@ -6,6 +6,9 @@ null read
 null write
 caught
 caught
+index at length:
+caught
+caught
 2d array:
 hello
 world
