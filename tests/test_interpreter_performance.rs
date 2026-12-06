@@ -18,8 +18,8 @@ async fn interpreter_loops() -> Result<()> {
     let expected = (0..count).fold(0i32, |sum, i| {
         sum.wrapping_add(i.wrapping_mul(31).wrapping_sub(count).wrapping_abs().clamp(7, 10000))
     });
-    let methods = ["pure", "javaCalls", "runtimeCalls"];
-    let mut timings = [Vec::new(), Vec::new(), Vec::new()];
+    let methods = ["pure", "javaCalls", "runtimeCalls", "specialCalls", "virtualCalls"];
+    let mut timings = methods.map(|_| Vec::new());
 
     // Warm each path before timing so class loading and initialization are excluded.
     for method in methods {

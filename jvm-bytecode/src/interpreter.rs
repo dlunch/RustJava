@@ -1,5 +1,5 @@
 use alloc::{boxed::Box, format, vec::Vec};
-use core::{future::poll_fn, iter, task::Poll};
+use core::{future::poll_fn, mem, task::Poll};
 
 use classfile::{AttributeInfoCode, ConstantPoolReference, Opcode};
 use jvm::{ClassInstance, JavaChar, JavaError, JavaValue, Jvm, Result};
@@ -662,7 +662,7 @@ impl Interpreter {
                 }
                 Opcode::Invokeinterface(x, _count, _zero) => {
                     let x = x.as_interface_method_ref();
-                    let params = Self::extract_invoke_params(stack_frame, &x.r#type);
+                    let params = Self::extract_invoke_args(stack_frame, &x.r#type, false);
 
                     let instance: Option<Box<dyn ClassInstance>> = stack_frame.operand_stack.pop().unwrap().into();
                     if instance.is_none() {
@@ -682,9 +682,9 @@ impl Interpreter {
                 }
                 Opcode::Invokespecial(x) => {
                     let x = x.as_method_ref();
-                    let params = Self::extract_invoke_params(stack_frame, &x.r#type);
+                    let args = Self::extract_invoke_args(stack_frame, &x.r#type, true).into_boxed_slice();
 
-                    let instance: Option<Box<dyn ClassInstance>> = stack_frame.operand_stack.pop().unwrap().into();
+                    let instance: &Option<Box<dyn ClassInstance>> = (&args[0]).into();
                     if instance.is_none() {
                         return Err(jvm
                             .exception(
@@ -702,13 +702,12 @@ impl Interpreter {
                                 .await?
                         }
                     };
-                    let args = iter::once(JavaValue::Object(instance)).chain(params).collect();
                     let result = jvm.invoke_resolved(&method, args).await?;
                     Self::push_invoke_result(stack_frame, result);
                 }
                 Opcode::Invokestatic(x) => {
                     let x = x.as_method_ref();
-                    let params = Self::extract_invoke_params(stack_frame, &x.r#type);
+                    let params = Self::extract_invoke_args(stack_frame, &x.r#type, false);
 
                     let method = match resolved_references.method(*next_index - 1) {
                         Some(method) => method,
@@ -723,17 +722,17 @@ impl Interpreter {
                 }
                 Opcode::Invokevirtual(x) => {
                     let x = x.as_method_ref();
-                    let params = Self::extract_invoke_params(stack_frame, &x.r#type);
+                    let args = Self::extract_invoke_args(stack_frame, &x.r#type, true).into_boxed_slice();
 
-                    let instance: Option<Box<dyn ClassInstance>> = stack_frame.operand_stack.pop().unwrap().into();
-                    if instance.is_none() {
+                    let instance: &Option<Box<dyn ClassInstance>> = (&args[0]).into();
+                    let Some(instance) = instance.as_deref() else {
                         return Err(jvm
                             .exception(
                                 "java/lang/NullPointerException",
                                 &format!("Method {}::{}:{} is called on null", x.class, x.name, x.descriptor),
                             )
                             .await);
-                    }
+                    };
 
                     let method = match resolved_references.virtual_method(*next_index - 1) {
                         Some(method) => method,
@@ -743,9 +742,7 @@ impl Interpreter {
                                 .await?
                         }
                     };
-                    let instance = instance.unwrap();
-                    let selected = jvm.select_virtual_method(&*instance, &method).await?;
-                    let args = iter::once(JavaValue::Object(Some(instance))).chain(params).collect();
+                    let selected = jvm.select_virtual_method(instance, &method).await?;
                     let result = jvm.invoke_resolved(&selected, args).await?;
                     Self::push_invoke_result(stack_frame, result);
                 }
@@ -1094,18 +1091,15 @@ impl Interpreter {
         pred(value)
     }
 
-    fn extract_invoke_params(stack_frame: &mut StackFrame, method_type: &JavaType) -> Vec<JavaValue> {
+    fn extract_invoke_args(stack_frame: &mut StackFrame, method_type: &JavaType, include_receiver: bool) -> Vec<JavaValue> {
         let (param_types, _) = method_type.as_method();
-
-        let mut values = param_types
-            .iter()
-            .rev()
-            .map(|x| Self::to_field_type(x, stack_frame.operand_stack.pop().unwrap()))
-            .collect::<Vec<_>>();
-
-        values.reverse();
-
-        values
+        let receiver_count = usize::from(include_receiver);
+        let start = stack_frame.operand_stack.len() - param_types.len() - receiver_count;
+        let mut args = stack_frame.operand_stack.split_off(start);
+        for (value, param_type) in args[receiver_count..].iter_mut().zip(param_types) {
+            *value = Self::to_field_type(param_type, mem::replace(value, JavaValue::Void));
+        }
+        args
     }
 
     fn push_invoke_result(stack_frame: &mut StackFrame, value: JavaValue) {
