@@ -5,7 +5,7 @@ use syn::{
     meta::ParseNestedMeta, parenthesized, parse_macro_input, punctuated::Punctuated,
 };
 
-/// Declares a Java class from a struct, which becomes the unit marker type of the class.
+/// Declares a Java class from a struct, which becomes the unit marker type of the class and carries the class name as `NAME`.
 ///
 /// Class metadata comes from the attribute arguments, with bare arguments being access flags written as in Java. A class extends
 /// `java/lang/Object` unless `extends = ".."` names another superclass. Each struct field declares a Java field of the same name whose
@@ -193,11 +193,14 @@ fn expand_class(class: Class, item: ItemStruct) -> Result<proc_macro2::TokenStre
         }
 
         impl #ident {
+            /// The internal name of the Java class.
+            pub const NAME: &'static str = #class_name;
+
             // Consumed by the `as_proto()` that `java_methods` generates.
             #[doc(hidden)]
             pub(crate) fn __class_proto<C>(methods: #private::Vec<::jvm_class_proto::JavaMethodProto<C>>) -> ::jvm_class_proto::JavaClassProto<C> {
                 ::jvm_class_proto::JavaClassProto {
-                    name: #class_name,
+                    name: Self::NAME,
                     parent_class: #parent_class,
                     interfaces: #private::Vec::from([#(#interfaces),*]),
                     methods,
