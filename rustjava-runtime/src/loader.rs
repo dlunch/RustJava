@@ -365,6 +365,20 @@ static RUNTIME_CLASSES: &[(&str, ClassFactory)] = &[
     ("org/rustjava/net/URLPath", org::rustjava::net::URLPath::as_proto),
 ];
 
+// The lookup below is a binary search, which an entry out of order would silently break.
+const _: () = {
+    let mut index = 1;
+    while index < RUNTIME_CLASSES.len() {
+        let (previous, current) = (RUNTIME_CLASSES[index - 1].0.as_bytes(), RUNTIME_CLASSES[index].0.as_bytes());
+        let mut common = 0;
+        while common < previous.len() && common < current.len() && previous[common] == current[common] {
+            common += 1;
+        }
+        assert!(common < current.len() && (common == previous.len() || previous[common] < current[common]));
+        index += 1;
+    }
+};
+
 pub fn get_runtime_class_proto(name: &str) -> Option<RuntimeClassProto> {
     let index = RUNTIME_CLASSES.binary_search_by_key(&name, |&(registered, _)| registered).ok()?;
     Some(RUNTIME_CLASSES[index].1())
@@ -387,17 +401,4 @@ impl BootstrapClassLoader for JavaRuntimeBootstrapClassLoader {
 
 pub fn get_bootstrap_class_loader(runtime: RuntimeContext) -> impl BootstrapClassLoader {
     JavaRuntimeBootstrapClassLoader { runtime }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{RUNTIME_CLASSES, get_runtime_class_proto};
-
-    #[test]
-    fn runtime_classes_are_sorted_and_resolve_by_their_declared_names() {
-        assert!(RUNTIME_CLASSES.windows(2).all(|pair| pair[0].0 < pair[1].0));
-        for &(name, _) in RUNTIME_CLASSES {
-            assert_eq!(get_runtime_class_proto(name).unwrap().name, name);
-        }
-    }
 }

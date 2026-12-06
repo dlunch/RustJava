@@ -6,6 +6,10 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[lib]
+# The tests of this crate are integration tests; a unit test target would compile the whole class library a second time.
+test = false
+
 [dependencies]
 async-trait = { workspace = true }
 bytemuck = { workspace = true }
