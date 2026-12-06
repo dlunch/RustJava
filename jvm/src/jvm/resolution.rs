@@ -1,4 +1,4 @@
-use alloc::{borrow::Cow, boxed::Box, format, string::String, sync::Arc, vec::Vec};
+use alloc::{borrow::Cow, format, string::String, sync::Arc, vec::Vec};
 
 use hashbrown::{HashMap, HashSet};
 use parking_lot::RwLock;
@@ -23,7 +23,7 @@ pub struct ResolvedInstanceField(Arc<dyn Field>);
 /// and every frame executing it shares it.
 pub struct ResolvedMethod {
     class: Class,
-    method: Box<dyn Method>,
+    method: Arc<dyn Method>,
 }
 
 /// A method reference one VM resolved for invokevirtual; it becomes invocable only through `select_virtual_method`.
@@ -201,9 +201,7 @@ impl Jvm {
                         .exception("java/lang/NoSuchFieldError", &format!("{class_name}.{name}:{descriptor}"))
                         .await);
                 };
-                self.inner
-                    .resolution_cache
-                    .insert_field(key, Arc::new(ResolvedField { class, field: field.into() }))
+                self.inner.resolution_cache.insert_field(key, Arc::new(ResolvedField { class, field }))
             }
         };
         if resolved.field.access_flags().contains(FieldAccessFlags::STATIC) != is_static {
@@ -342,7 +340,7 @@ impl Jvm {
 
     // JVMS 5.4.3.2 field resolution: search the class, then its superinterfaces, then its superclass.
     // Matching is by name and descriptor only; the caller checks static-ness afterwards.
-    fn resolve_field(&self, class: &Class, name: &str, descriptor: &str, expected_static: bool) -> Option<(Class, Box<dyn Field>)> {
+    fn resolve_field(&self, class: &Class, name: &str, descriptor: &str, expected_static: bool) -> Option<(Class, Arc<dyn Field>)> {
         if let Some(field) = class
             .definition
             .field(name, descriptor, expected_static)
@@ -391,7 +389,7 @@ impl Jvm {
     }
 
     // JVMS 5.4.3.3 method resolution searches the class hierarchy before inherited interface methods.
-    fn resolve_method(&self, class: &Class, name: &str, descriptor: &str, expected_static: bool) -> Option<(Class, Box<dyn Method>)> {
+    fn resolve_method(&self, class: &Class, name: &str, descriptor: &str, expected_static: bool) -> Option<(Class, Arc<dyn Method>)> {
         let mut candidate = Some(class.clone());
         while let Some(current) = candidate {
             if let Some(method) = current
@@ -414,7 +412,7 @@ impl Jvm {
         }
 
         let mut visited = HashSet::new();
-        let mut candidates: Vec<(Class, Box<dyn Method>)> = Vec::new();
+        let mut candidates: Vec<(Class, Arc<dyn Method>)> = Vec::new();
         while let Some(interface_name) = interfaces.pop() {
             if !visited.insert(interface_name.clone()) {
                 continue;

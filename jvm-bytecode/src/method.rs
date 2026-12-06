@@ -2,7 +2,6 @@ use alloc::{
     borrow::Cow,
     boxed::Box,
     string::{String, ToString},
-    sync::Arc,
     vec::Vec,
 };
 use core::{
@@ -38,7 +37,7 @@ impl Debug for MethodBody {
 }
 
 #[derive(Debug)]
-struct MethodInner {
+pub struct MethodImpl {
     name: String,
     descriptor: String,
     return_type: JavaType,
@@ -47,22 +46,15 @@ struct MethodInner {
     access_flags: MethodAccessFlags,
 }
 
-#[derive(Clone, Debug)]
-pub struct MethodImpl {
-    inner: Arc<MethodInner>,
-}
-
 impl MethodImpl {
     pub fn new(name: &str, descriptor: &str, body: MethodBody, access_flags: MethodAccessFlags) -> Self {
         Self {
-            inner: Arc::new(MethodInner {
-                name: name.to_string(),
-                descriptor: descriptor.to_string(),
-                return_type: JavaType::parse(descriptor).as_method().1.clone(),
-                resolved_references: Self::resolved_references(Some(&body)),
-                body: Some(body),
-                access_flags,
-            }),
+            name: name.to_string(),
+            descriptor: descriptor.to_string(),
+            return_type: JavaType::parse(descriptor).as_method().1.clone(),
+            resolved_references: Self::resolved_references(Some(&body)),
+            body: Some(body),
+            access_flags,
         }
     }
 
@@ -105,14 +97,12 @@ impl MethodImpl {
         let body = Self::extract_body(method_info.attributes).map(MethodBody::ByteCode);
 
         Self {
-            inner: Arc::new(MethodInner {
-                name: method_info.name.to_string(),
-                descriptor: method_info.descriptor.to_string(),
-                return_type: JavaType::parse(&method_info.descriptor).as_method().1.clone(),
-                resolved_references: Self::resolved_references(body.as_ref()),
-                body,
-                access_flags: method_info.access_flags,
-            }),
+            name: method_info.name.to_string(),
+            descriptor: method_info.descriptor.to_string(),
+            return_type: JavaType::parse(&method_info.descriptor).as_method().1.clone(),
+            resolved_references: Self::resolved_references(body.as_ref()),
+            body,
+            access_flags: method_info.access_flags,
         }
     }
 
@@ -136,15 +126,15 @@ impl MethodImpl {
 
 impl Method for MethodImpl {
     fn name(&self) -> Cow<'_, str> {
-        (&self.inner.name).into()
+        (&self.name).into()
     }
 
     fn descriptor(&self) -> Cow<'_, str> {
-        (&self.inner.descriptor).into()
+        (&self.descriptor).into()
     }
 
     fn access_flags(&self) -> MethodAccessFlags {
-        self.inner.access_flags
+        self.access_flags
     }
 
     fn run<'method, 'jvm, 'future>(
@@ -157,20 +147,20 @@ impl Method for MethodImpl {
         'jvm: 'future,
         Self: 'future,
     {
-        match &self.inner.body {
+        match &self.body {
             // Build the roughly 2 KB future in its box to avoid copying it from the stack.
             Some(MethodBody::ByteCode(code)) => Box::into_pin(Box::write(
                 Box::new_uninit(),
-                Interpreter::run(jvm, code, &self.inner.resolved_references, args, &self.inner.return_type),
+                Interpreter::run(jvm, code, &self.resolved_references, args, &self.return_type),
             )),
             Some(MethodBody::Rust(callback)) => callback.call(jvm, args),
             None => Box::pin(async move {
-                let class_name = if self.inner.access_flags.contains(MethodAccessFlags::NATIVE) {
+                let class_name = if self.access_flags.contains(MethodAccessFlags::NATIVE) {
                     "java/lang/UnsatisfiedLinkError"
                 } else {
                     "java/lang/AbstractMethodError"
                 };
-                Err(jvm.exception(class_name, &self.inner.name).await)
+                Err(jvm.exception(class_name, &self.name).await)
             }),
         }
     }

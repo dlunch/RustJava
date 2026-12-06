@@ -14,7 +14,7 @@ use crate::{FieldImpl, class_definition::ClassDefinitionImpl};
 pub struct ClassInstanceImpl {
     class: Arc<ClassDefinitionImpl>,
     // instance fields of the class hierarchy; a field's position is its slot in storage
-    fields: Arc<[FieldImpl]>,
+    fields: Arc<[Arc<FieldImpl>]>,
     storage: RwLock<Box<[JavaValue]>>,
 }
 
@@ -63,7 +63,7 @@ impl ClassInstance for ClassInstanceImpl {
     fn get_field(&self, field: &dyn Field) -> Result<JavaValue> {
         let field = field.as_any().downcast_ref::<FieldImpl>().unwrap();
 
-        let slot = self.fields.iter().position(|x| x == field).unwrap();
+        let slot = self.fields.iter().position(|x| **x == *field).unwrap();
 
         Ok(self.storage.read()[slot].clone())
     }
@@ -71,7 +71,7 @@ impl ClassInstance for ClassInstanceImpl {
     fn put_field(&self, field: &dyn Field, value: JavaValue) -> Result<()> {
         let field = field.as_any().downcast_ref::<FieldImpl>().unwrap();
 
-        let slot = self.fields.iter().position(|x| x == field).unwrap();
+        let slot = self.fields.iter().position(|x| **x == *field).unwrap();
         self.storage.write()[slot] = value;
 
         Ok(())

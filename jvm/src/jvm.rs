@@ -1223,7 +1223,7 @@ impl Jvm {
         monitors.entry(key).or_insert_with(|| Arc::new(Monitor::new())).clone()
     }
 
-    pub(crate) fn find_field(&self, class: &dyn ClassDefinition, name: &str, descriptor: &str) -> Result<Option<Box<dyn Field>>> {
+    pub(crate) fn find_field(&self, class: &dyn ClassDefinition, name: &str, descriptor: &str) -> Result<Option<Arc<dyn Field>>> {
         let field = class.field(name, descriptor, false);
 
         if let Some(x) = field {

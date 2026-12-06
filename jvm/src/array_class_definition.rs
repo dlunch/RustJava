@@ -43,15 +43,15 @@ impl<T: ArrayClassDefinition + 'static> ClassDefinition for T {
         Ok(())
     }
 
-    fn method(&self, _name: &str, _descriptor: &str, _is_static: bool) -> Option<Box<dyn Method>> {
+    fn method(&self, _name: &str, _descriptor: &str, _is_static: bool) -> Option<Arc<dyn Method>> {
         None
     }
 
-    fn field(&self, _name: &str, _descriptor: &str, _is_static: bool) -> Option<Box<dyn Field>> {
+    fn field(&self, _name: &str, _descriptor: &str, _is_static: bool) -> Option<Arc<dyn Field>> {
         None
     }
 
-    fn fields(&self) -> Vec<Box<dyn Field>> {
+    fn fields(&self) -> Vec<Arc<dyn Field>> {
         Vec::new()
     }
 
