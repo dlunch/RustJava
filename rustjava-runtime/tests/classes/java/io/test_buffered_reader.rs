@@ -45,28 +45,28 @@ impl ChunkedReader {
     async fn init(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         data: ClassInstanceRef<Array<JavaChar>>,
         chunk_size: i32,
     ) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/io/Reader", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "ChunkedReader", "data", "[C", data).await?;
-        jvm.put_field(&mut this, "ChunkedReader", "position", "I", 0).await?;
-        jvm.put_field(&mut this, "ChunkedReader", "chunkSize", "I", chunk_size).await?;
+        jvm.put_field(&this, "ChunkedReader", "data", "[C", data).await?;
+        jvm.put_field(&this, "ChunkedReader", "position", "I", 0).await?;
+        jvm.put_field(&this, "ChunkedReader", "chunkSize", "I", chunk_size).await?;
         let data: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(&this, "ChunkedReader", "data", "[C").await?;
         let data_length = jvm.array_length(&data).await? as i32;
-        jvm.put_field(&mut this, "ChunkedReader", "visibleLength", "I", data_length).await?;
-        jvm.put_field(&mut this, "ChunkedReader", "zeroReads", "I", 0).await?;
-        jvm.put_field(&mut this, "ChunkedReader", "closed", "Z", false).await?;
-        jvm.put_field(&mut this, "ChunkedReader", "closeCount", "I", 0).await?;
+        jvm.put_field(&this, "ChunkedReader", "visibleLength", "I", data_length).await?;
+        jvm.put_field(&this, "ChunkedReader", "zeroReads", "I", 0).await?;
+        jvm.put_field(&this, "ChunkedReader", "closed", "Z", false).await?;
+        jvm.put_field(&this, "ChunkedReader", "closeCount", "I", 0).await?;
         Ok(())
     }
 
     async fn read(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
-        mut target: ClassInstanceRef<Array<JavaChar>>,
+        this: ClassInstanceRef<Self>,
+        target: ClassInstanceRef<Array<JavaChar>>,
         offset: i32,
         length: i32,
     ) -> Result<i32> {
@@ -84,7 +84,7 @@ impl ChunkedReader {
 
         let zero_reads: i32 = jvm.get_field(&this, "ChunkedReader", "zeroReads", "I").await?;
         if zero_reads > 0 {
-            jvm.put_field(&mut this, "ChunkedReader", "zeroReads", "I", zero_reads - 1).await?;
+            jvm.put_field(&this, "ChunkedReader", "zeroReads", "I", zero_reads - 1).await?;
             return Ok(0);
         }
 
@@ -99,8 +99,8 @@ impl ChunkedReader {
         let chunk_size: i32 = jvm.get_field(&this, "ChunkedReader", "chunkSize", "I").await?;
         let count = length.min(available).min(chunk_size);
         let values: Vec<JavaChar> = jvm.load_array(&data, position as usize, count as usize).await?;
-        jvm.store_array(&mut target, offset as usize, values).await?;
-        jvm.put_field(&mut this, "ChunkedReader", "position", "I", position + count).await?;
+        jvm.store_array(&target, offset as usize, values).await?;
+        jvm.put_field(&this, "ChunkedReader", "position", "I", position + count).await?;
         Ok(count)
     }
 
@@ -115,10 +115,10 @@ impl ChunkedReader {
         Ok(position < visible_length.min(jvm.array_length(&data).await? as i32))
     }
 
-    async fn close(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn close(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         let close_count: i32 = jvm.get_field(&this, "ChunkedReader", "closeCount", "I").await?;
-        jvm.put_field(&mut this, "ChunkedReader", "closeCount", "I", close_count + 1).await?;
-        jvm.put_field(&mut this, "ChunkedReader", "closed", "Z", true).await?;
+        jvm.put_field(&this, "ChunkedReader", "closeCount", "I", close_count + 1).await?;
+        jvm.put_field(&this, "ChunkedReader", "closed", "Z", true).await?;
         Ok(())
     }
 }
@@ -145,24 +145,24 @@ impl ReadRunner {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, reader: ClassInstanceRef<BufferedReader>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, reader: ClassInstanceRef<BufferedReader>) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "BufferedReaderReadRunner", "reader", "Ljava/io/BufferedReader;", reader)
+        jvm.put_field(&this, "BufferedReaderReadRunner", "reader", "Ljava/io/BufferedReader;", reader)
             .await?;
-        jvm.put_field(&mut this, "BufferedReaderReadRunner", "started", "Z", false).await?;
-        jvm.put_field(&mut this, "BufferedReaderReadRunner", "done", "Z", false).await?;
-        jvm.put_field(&mut this, "BufferedReaderReadRunner", "value", "I", -1).await?;
+        jvm.put_field(&this, "BufferedReaderReadRunner", "started", "Z", false).await?;
+        jvm.put_field(&this, "BufferedReaderReadRunner", "done", "Z", false).await?;
+        jvm.put_field(&this, "BufferedReaderReadRunner", "value", "I", -1).await?;
         Ok(())
     }
 
-    async fn run(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
-        jvm.put_field(&mut this, "BufferedReaderReadRunner", "started", "Z", true).await?;
+    async fn run(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
+        jvm.put_field(&this, "BufferedReaderReadRunner", "started", "Z", true).await?;
         let reader: ClassInstanceRef<BufferedReader> = jvm
             .get_field(&this, "BufferedReaderReadRunner", "reader", "Ljava/io/BufferedReader;")
             .await?;
         let value: i32 = jvm.invoke_virtual(&reader, "java/io/BufferedReader", "read", "()I", ()).await?;
-        jvm.put_field(&mut this, "BufferedReaderReadRunner", "value", "I", value).await?;
-        jvm.put_field(&mut this, "BufferedReaderReadRunner", "done", "Z", true).await?;
+        jvm.put_field(&this, "BufferedReaderReadRunner", "value", "I", value).await?;
+        jvm.put_field(&this, "BufferedReaderReadRunner", "done", "Z", true).await?;
         Ok(())
     }
 }
@@ -186,8 +186,8 @@ async fn buffered_reader(
     .await?;
 
     let utf16: Vec<JavaChar> = value.encode_utf16().collect();
-    let mut data = jvm.instantiate_array("C", utf16.len()).await?;
-    jvm.store_array(&mut data, 0, utf16).await?;
+    let data = jvm.instantiate_array("C", utf16.len()).await?;
+    jvm.store_array(&data, 0, utf16).await?;
     let source = jvm.new_class("ChunkedReader", "([CI)V", (data, chunk_size)).await?;
     let reader = jvm
         .new_class("java/io/BufferedReader", "(Ljava/io/Reader;I)V", (source.clone(), buffer_size))
@@ -200,8 +200,8 @@ async fn buffered_reader(
 async fn test_buffered_reader_constructors_and_read_contract() -> Result<()> {
     let (jvm, _, reader) = buffered_reader("abc", 1, 2).await?;
 
-    let mut chars = jvm.instantiate_array("C", 4).await?;
-    jvm.store_array(&mut chars, 0, ['?' as JavaChar; 4]).await?;
+    let chars = jvm.instantiate_array("C", 4).await?;
+    jvm.store_array(&chars, 0, ['?' as JavaChar; 4]).await?;
 
     let invalid_range: Result<i32> = jvm
         .invoke_virtual(&reader, "java/io/BufferedReader", "read", "([CII)I", (chars.clone(), -1, 1))
@@ -469,8 +469,8 @@ async fn test_buffered_reader_mark_restores_pending_crlf_state() -> Result<()> {
 
 #[tokio::test]
 async fn test_buffered_reader_ready_preserves_pending_lf_until_input_is_available() -> Result<()> {
-    let (jvm, mut source, reader) = buffered_reader("\r\nX", 3, 2).await?;
-    jvm.put_field(&mut source, "ChunkedReader", "visibleLength", "I", 1).await?;
+    let (jvm, source, reader) = buffered_reader("\r\nX", 3, 2).await?;
+    jvm.put_field(&source, "ChunkedReader", "visibleLength", "I", 1).await?;
 
     let line: ClassInstanceRef<String> = jvm
         .invoke_virtual(&reader, "java/io/BufferedReader", "readLine", "()Ljava/lang/String;", ())
@@ -481,7 +481,7 @@ async fn test_buffered_reader_ready_preserves_pending_lf_until_input_is_availabl
             .await?
     );
 
-    jvm.put_field(&mut source, "ChunkedReader", "visibleLength", "I", 3).await?;
+    jvm.put_field(&source, "ChunkedReader", "visibleLength", "I", 3).await?;
     assert_eq!(
         jvm.invoke_virtual::<_, i32>(&reader, "java/io/BufferedReader", "read", "()I", ()).await?,
         'X' as i32
@@ -492,8 +492,8 @@ async fn test_buffered_reader_ready_preserves_pending_lf_until_input_is_availabl
 
 #[tokio::test]
 async fn test_buffered_reader_fill_retries_temporary_zero_read() -> Result<()> {
-    let (jvm, mut source, reader) = buffered_reader("a", 1, 1).await?;
-    jvm.put_field(&mut source, "ChunkedReader", "zeroReads", "I", 1).await?;
+    let (jvm, source, reader) = buffered_reader("a", 1, 1).await?;
+    jvm.put_field(&source, "ChunkedReader", "zeroReads", "I", 1).await?;
 
     assert_eq!(
         jvm.invoke_virtual::<_, i32>(&reader, "java/io/BufferedReader", "read", "()I", ()).await?,

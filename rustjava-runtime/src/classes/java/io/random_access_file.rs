@@ -26,7 +26,7 @@ impl RandomAccessFile {
     async fn init(
         jvm: &Jvm,
         context: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         name: ClassInstanceRef<String>,
         mode: ClassInstanceRef<String>,
     ) -> Result<()> {
@@ -57,7 +57,7 @@ impl RandomAccessFile {
             return Err(jvm.exception("java/io/FileNotFoundException", "File not found").await);
         }
         let fd = FileDescriptor::from_fd(jvm, fd_id.unwrap()).await?;
-        jvm.put_field(&mut this, "java/io/RandomAccessFile", "fd", "Ljava/io/FileDescriptor;", fd)
+        jvm.put_field(&this, "java/io/RandomAccessFile", "fd", "Ljava/io/FileDescriptor;", fd)
             .await?;
 
         Ok(())
@@ -111,7 +111,7 @@ impl RandomAccessFile {
         jvm: &Jvm,
         context: &mut RuntimeContext,
         this: ClassInstanceRef<Self>,
-        mut buf: ClassInstanceRef<Array<i8>>,
+        buf: ClassInstanceRef<Array<i8>>,
         offset: i32,
         length: i32,
     ) -> Result<i32> {
@@ -128,7 +128,7 @@ impl RandomAccessFile {
             return Err(jvm.exception("java/io/IOException", "I/O error").await);
         };
 
-        jvm.array_raw_buffer_mut(&mut buf).await?.write(offset as _, &rust_buf)?;
+        buf.as_array_instance().unwrap().write(offset as _, &rust_buf)?;
 
         Ok(read as i32)
     }
@@ -166,7 +166,7 @@ impl RandomAccessFile {
         let mut rust_file = FileDescriptor::file(jvm, context, fd).await?;
 
         let mut rust_buf = vec![0; length as usize];
-        jvm.array_raw_buffer(&buf).await?.read(offset as _, &mut rust_buf)?;
+        buf.as_array_instance().unwrap().read(offset as _, &mut rust_buf)?;
         let rust_buf = cast_vec(rust_buf);
         let mut written = 0;
         while written < rust_buf.len() {

@@ -25,7 +25,7 @@ pub struct StreamHandler {
 #[java_methods]
 impl StreamHandler {
     #[method(constructor, public)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.util.logging.StreamHandler::<init>({this:?})");
 
         let _: () = jvm.invoke_special(&this, "java/util/logging/Handler", "<init>", "()V", ()).await?;
@@ -45,8 +45,7 @@ impl StreamHandler {
         let _: () = jvm
             .invoke_special(&this, "java/util/logging/Handler", "setLevel", "(Ljava/util/logging/Level;)V", (level,))
             .await?;
-        jvm.put_field(&mut this, "java/util/logging/StreamHandler", "headerWritten", "Z", false)
-            .await
+        jvm.put_field(&this, "java/util/logging/StreamHandler", "headerWritten", "Z", false).await
     }
 
     #[method(constructor, public)]
@@ -87,7 +86,7 @@ impl StreamHandler {
     }
 
     #[method(public, synchronized)]
-    async fn close(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn close(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.util.logging.StreamHandler::close({this:?})");
 
         let writer: ClassInstanceRef<OutputStreamWriter> = jvm
@@ -102,18 +101,11 @@ impl StreamHandler {
         let _: () = jvm.invoke_virtual(&writer, "java/io/OutputStreamWriter", "close", "()V", ()).await?;
         let output: ClassInstanceRef<OutputStream> = None.into();
         let writer: ClassInstanceRef<OutputStreamWriter> = None.into();
-        jvm.put_field(&mut this, "java/util/logging/StreamHandler", "output", "Ljava/io/OutputStream;", output)
+        jvm.put_field(&this, "java/util/logging/StreamHandler", "output", "Ljava/io/OutputStream;", output)
             .await?;
-        jvm.put_field(
-            &mut this,
-            "java/util/logging/StreamHandler",
-            "writer",
-            "Ljava/io/OutputStreamWriter;",
-            writer,
-        )
-        .await?;
-        jvm.put_field(&mut this, "java/util/logging/StreamHandler", "headerWritten", "Z", false)
-            .await
+        jvm.put_field(&this, "java/util/logging/StreamHandler", "writer", "Ljava/io/OutputStreamWriter;", writer)
+            .await?;
+        jvm.put_field(&this, "java/util/logging/StreamHandler", "headerWritten", "Z", false).await
     }
 
     #[method(public, synchronized)]
@@ -242,7 +234,7 @@ impl StreamHandler {
     }
 
     #[method(public, synchronized)]
-    async fn set_encoding(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, encoding: ClassInstanceRef<String>) -> Result<()> {
+    async fn set_encoding(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, encoding: ClassInstanceRef<String>) -> Result<()> {
         tracing::debug!("java.util.logging.StreamHandler::setEncoding({this:?}, {encoding:?})");
 
         let _: () = jvm
@@ -279,21 +271,15 @@ impl StreamHandler {
             .await?
             .into()
         };
-        jvm.put_field(
-            &mut this,
-            "java/util/logging/StreamHandler",
-            "writer",
-            "Ljava/io/OutputStreamWriter;",
-            writer,
-        )
-        .await
+        jvm.put_field(&this, "java/util/logging/StreamHandler", "writer", "Ljava/io/OutputStreamWriter;", writer)
+            .await
     }
 
     #[method(protected, synchronized)]
     async fn set_output_stream(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         output: ClassInstanceRef<OutputStream>,
     ) -> Result<()> {
         tracing::debug!("java.util.logging.StreamHandler::setOutputStream({this:?}, {output:?})");
@@ -331,18 +317,11 @@ impl StreamHandler {
             .await?
             .into()
         };
-        jvm.put_field(&mut this, "java/util/logging/StreamHandler", "output", "Ljava/io/OutputStream;", output)
+        jvm.put_field(&this, "java/util/logging/StreamHandler", "output", "Ljava/io/OutputStream;", output)
             .await?;
-        jvm.put_field(
-            &mut this,
-            "java/util/logging/StreamHandler",
-            "writer",
-            "Ljava/io/OutputStreamWriter;",
-            writer,
-        )
-        .await?;
-        jvm.put_field(&mut this, "java/util/logging/StreamHandler", "headerWritten", "Z", false)
-            .await
+        jvm.put_field(&this, "java/util/logging/StreamHandler", "writer", "Ljava/io/OutputStreamWriter;", writer)
+            .await?;
+        jvm.put_field(&this, "java/util/logging/StreamHandler", "headerWritten", "Z", false).await
     }
 
     async fn write_head(jvm: &Jvm, this: &ClassInstanceRef<Self>) -> Result<()> {
@@ -371,9 +350,8 @@ impl StreamHandler {
         let _: () = jvm
             .invoke_virtual(&writer, "java/io/OutputStreamWriter", "write", "(Ljava/lang/String;)V", (head,))
             .await?;
-        let mut this = this.clone();
-        jvm.put_field(&mut this, "java/util/logging/StreamHandler", "headerWritten", "Z", true)
-            .await
+        let this = this.clone();
+        jvm.put_field(&this, "java/util/logging/StreamHandler", "headerWritten", "Z", true).await
     }
 
     async fn write_tail(jvm: &Jvm, this: &ClassInstanceRef<Self>) -> Result<()> {

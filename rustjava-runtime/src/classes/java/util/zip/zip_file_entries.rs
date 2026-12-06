@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, vec::Vec};
+use alloc::{sync::Arc, vec::Vec};
 
 use jvm::{Array, ClassInstance, ClassInstanceRef, Jvm, Result};
 use jvm_class_proto::{java_class, java_methods};
@@ -28,7 +28,7 @@ impl ZipFileEntries {
     async fn init(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         zip_file: ClassInstanceRef<ZipFile>,
         names: ClassInstanceRef<Array<String>>,
     ) -> Result<()> {
@@ -36,11 +36,11 @@ impl ZipFileEntries {
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
 
-        jvm.put_field(&mut this, "java/util/zip/ZipFile$Entries", "zipFile", "Ljava/util/zip/ZipFile;", zip_file)
+        jvm.put_field(&this, "java/util/zip/ZipFile$Entries", "zipFile", "Ljava/util/zip/ZipFile;", zip_file)
             .await?;
-        jvm.put_field(&mut this, "java/util/zip/ZipFile$Entries", "names", "[Ljava/lang/String;", names)
+        jvm.put_field(&this, "java/util/zip/ZipFile$Entries", "names", "[Ljava/lang/String;", names)
             .await?;
-        jvm.put_field(&mut this, "java/util/zip/ZipFile$Entries", "i", "I", 0).await?;
+        jvm.put_field(&this, "java/util/zip/ZipFile$Entries", "i", "I", 0).await?;
 
         Ok(())
     }
@@ -59,7 +59,7 @@ impl ZipFileEntries {
     }
 
     #[method(public)]
-    async fn next_element(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
+    async fn next_element(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
         tracing::debug!("java.util.zip.ZipFile$Entries::nextElement({this:?})");
 
         let i: i32 = jvm.get_field(&this, "java/util/zip/ZipFile$Entries", "i", "I").await?;
@@ -68,7 +68,7 @@ impl ZipFileEntries {
             .await?;
         let name: Vec<ClassInstanceRef<String>> = jvm.load_array(&names, i as _, 1).await?;
 
-        let zip_file: Box<dyn ClassInstance> = jvm
+        let zip_file: Arc<dyn ClassInstance> = jvm
             .get_field(&this, "java/util/zip/ZipFile$Entries", "zipFile", "Ljava/util/zip/ZipFile;")
             .await?;
         let entry = jvm
@@ -81,7 +81,7 @@ impl ZipFileEntries {
             )
             .await?;
 
-        jvm.put_field(&mut this, "java/util/zip/ZipFile$Entries", "i", "I", i + 1).await?;
+        jvm.put_field(&this, "java/util/zip/ZipFile$Entries", "i", "I", i + 1).await?;
 
         Ok(entry)
     }

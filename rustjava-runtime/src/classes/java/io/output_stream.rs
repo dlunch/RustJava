@@ -51,7 +51,7 @@ impl OutputStream {
             return Err(jvm.exception("java/lang/NullPointerException", "buffer is null").await);
         }
         let mut bytes = vec![0; length as usize];
-        jvm.array_raw_buffer(&buffer).await?.read(offset as _, &mut bytes)?;
+        buffer.as_array_instance().unwrap().read(offset as _, &mut bytes)?;
         for byte in bytes {
             let _: () = jvm.invoke_virtual(&this, "java/io/OutputStream", "write", "(I)V", (byte as i32,)).await?;
         }

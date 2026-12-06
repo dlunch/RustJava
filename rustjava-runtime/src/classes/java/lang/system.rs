@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, format, string::String as RustString, vec, vec::Vec};
+use alloc::{format, string::String as RustString, sync::Arc, vec, vec::Vec};
 
 use jvm::{ClassInstance, ClassInstanceRef, JavaValue, Jvm, Result, runtime::JavaLangString};
 use jvm_class_proto::{java_class, java_methods};
@@ -92,7 +92,7 @@ impl System {
         _: &mut RuntimeContext,
         src: ClassInstanceRef<Object>,
         src_pos: i32,
-        mut dest: ClassInstanceRef<Object>,
+        dest: ClassInstanceRef<Object>,
         dest_pos: i32,
         length: i32,
     ) -> Result<()> {
@@ -128,7 +128,7 @@ impl System {
         if let Some(element_size) = element_size {
             let mut bytes = vec![0; count * element_size];
             source.read(src_pos as usize, &mut bytes)?;
-            return jvm.array_raw_buffer_mut(&mut dest).await?.write(dest_pos as usize, &bytes);
+            return destination.write(dest_pos as usize, &bytes);
         }
 
         let values: Vec<JavaValue> = jvm.load_array(&src, src_pos as usize, count).await?;
@@ -137,10 +137,10 @@ impl System {
                 .iter()
                 .position(|value| matches!(value, JavaValue::Object(Some(object)) if !jvm.array_store_allowed(&**dest, &**object)))
         {
-            jvm.store_array(&mut dest, dest_pos as usize, values.into_iter().take(index)).await?;
+            jvm.store_array(&dest, dest_pos as usize, values.into_iter().take(index)).await?;
             return Err(jvm.exception("java/lang/ArrayStoreException", "incompatible array element").await);
         }
-        jvm.store_array(&mut dest, dest_pos as usize, values).await
+        jvm.store_array(&dest, dest_pos as usize, values).await
     }
 
     #[method(static)]
@@ -151,7 +151,7 @@ impl System {
             return Err(jvm.exception("java/lang/NullPointerException", "key").await);
         }
 
-        let props: Box<dyn ClassInstance> = jvm.get_static_field("java/lang/System", "props", "Ljava/util/Properties;").await?;
+        let props: Arc<dyn ClassInstance> = jvm.get_static_field("java/lang/System", "props", "Ljava/util/Properties;").await?;
         let value = jvm
             .invoke_virtual(
                 &props,
@@ -178,7 +178,7 @@ impl System {
             return Err(jvm.exception("java/lang/NullPointerException", "key").await);
         }
 
-        let props: Box<dyn ClassInstance> = jvm.get_static_field("java/lang/System", "props", "Ljava/util/Properties;").await?;
+        let props: Arc<dyn ClassInstance> = jvm.get_static_field("java/lang/System", "props", "Ljava/util/Properties;").await?;
         jvm.invoke_virtual(
             &props,
             "java/util/Properties",
@@ -237,7 +237,7 @@ impl System {
     ) -> Result<ClassInstanceRef<String>> {
         tracing::debug!("java.lang.System::setProperty({key:?}, {value:?})");
 
-        let props: Box<dyn ClassInstance> = jvm.get_static_field("java/lang/System", "props", "Ljava/util/Properties;").await?;
+        let props: Arc<dyn ClassInstance> = jvm.get_static_field("java/lang/System", "props", "Ljava/util/Properties;").await?;
         let value = jvm
             .invoke_virtual(
                 &props,

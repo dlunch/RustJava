@@ -170,8 +170,8 @@ impl ClassDefinition for ClassDefinitionImpl {
         self.inner.access_flags
     }
 
-    async fn instantiate(&self, _: &Jvm) -> Result<Box<dyn ClassInstance>> {
-        Ok(Box::new(ClassInstanceImpl::new(self)))
+    async fn instantiate(&self, _: &Jvm) -> Result<Arc<dyn ClassInstance>> {
+        Ok(Arc::new(ClassInstanceImpl::new(self)))
     }
 
     async fn prepare(&self, jvm: &Jvm) -> Result<()> {

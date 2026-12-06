@@ -15,9 +15,9 @@ pub struct IllegalFormatCodePointException {
 #[java_methods]
 impl IllegalFormatCodePointException {
     #[method(constructor, public)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, code_point: i32) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, code_point: i32) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/util/IllegalFormatException", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/IllegalFormatCodePointException", "codePoint", "I", code_point)
+        jvm.put_field(&this, "java/util/IllegalFormatCodePointException", "codePoint", "I", code_point)
             .await
     }
 

@@ -18,9 +18,9 @@ pub struct CollectionsSingletonSet {
 #[java_methods]
 impl CollectionsSingletonSet {
     #[method(constructor)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, element: ClassInstanceRef<Object>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, element: ClassInstanceRef<Object>) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/util/AbstractSet", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/Collections$SingletonSet", "element", "Ljava/lang/Object;", element)
+        jvm.put_field(&this, "java/util/Collections$SingletonSet", "element", "Ljava/lang/Object;", element)
             .await
     }
 

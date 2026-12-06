@@ -13,12 +13,12 @@ pub struct FilterOutputStream {
 #[java_methods]
 impl FilterOutputStream {
     #[method(constructor, public)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, out: ClassInstanceRef<OutputStream>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, out: ClassInstanceRef<OutputStream>) -> Result<()> {
         tracing::debug!("java.io.FilterOutputStream::<init>({this:?}, {out:?})");
 
         let _: () = jvm.invoke_special(&this, "java/io/OutputStream", "<init>", "()V", ()).await?;
 
-        jvm.put_field(&mut this, "java/io/FilterOutputStream", "out", "Ljava/io/OutputStream;", out)
+        jvm.put_field(&this, "java/io/FilterOutputStream", "out", "Ljava/io/OutputStream;", out)
             .await?;
 
         Ok(())
@@ -86,7 +86,7 @@ impl FilterOutputStream {
     }
 
     #[method(public)]
-    async fn close(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn close(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.io.FilterOutputStream::close({this:?})");
 
         let out: ClassInstanceRef<OutputStream> = jvm
@@ -101,7 +101,7 @@ impl FilterOutputStream {
             Err(JavaError::JavaException(exception)) if jvm.is_instance(&*exception, "java/io/IOException") => {}
             Err(error) => {
                 let null_output: ClassInstanceRef<OutputStream> = None.into();
-                jvm.put_field(&mut this, "java/io/FilterOutputStream", "out", "Ljava/io/OutputStream;", null_output)
+                jvm.put_field(&this, "java/io/FilterOutputStream", "out", "Ljava/io/OutputStream;", null_output)
                     .await?;
                 return Err(error);
             }
@@ -109,7 +109,7 @@ impl FilterOutputStream {
 
         let close_result: Result<()> = jvm.invoke_virtual(&out, "java/io/OutputStream", "close", "()V", ()).await;
         let null_output: ClassInstanceRef<OutputStream> = None.into();
-        jvm.put_field(&mut this, "java/io/FilterOutputStream", "out", "Ljava/io/OutputStream;", null_output)
+        jvm.put_field(&this, "java/io/FilterOutputStream", "out", "Ljava/io/OutputStream;", null_output)
             .await?;
         close_result
     }

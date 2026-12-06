@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use jvm::{Array, ClassInstance, ClassInstanceRef, JavaChar, JavaError, Result, runtime::JavaLangString};
 use jvm_types::{ClassAccessFlags, MethodAccessFlags};
 use rustjava_runtime::{
@@ -448,7 +450,7 @@ async fn test_string_concat() -> Result<()> {
     let string1 = JavaLangString::from_rust_string(&jvm, "test1").await?;
     let string2 = JavaLangString::from_rust_string(&jvm, "test2").await?;
 
-    let result: Box<dyn ClassInstance> = jvm
+    let result: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &string1,
             &string1.class_definition().name(),
@@ -781,7 +783,7 @@ async fn test_to_lower_case() -> Result<()> {
     let jvm = test_jvm().await?;
 
     let string = JavaLangString::from_rust_string(&jvm, "HELLO 테스트").await?;
-    let result: Box<dyn ClassInstance> = jvm
+    let result: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&string, &string.class_definition().name(), "toLowerCase", "()Ljava/lang/String;", ())
         .await?;
     let result_string = JavaLangString::to_rust_string(&jvm, &result).await?;
@@ -795,7 +797,7 @@ async fn test_replace() -> Result<()> {
     let jvm = test_jvm().await?;
 
     let string = JavaLangString::from_rust_string(&jvm, "a.b.c.d").await?;
-    let result: Box<dyn ClassInstance> = jvm
+    let result: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &string,
             &string.class_definition().name(),
@@ -881,36 +883,35 @@ async fn test_last_index_of_from() -> Result<()> {
 async fn test_value_of_overloads() -> Result<()> {
     let jvm = test_jvm().await?;
 
-    let result: Box<dyn ClassInstance> = jvm.invoke_static("java/lang/String", "valueOf", "(Z)Ljava/lang/String;", (true,)).await?;
+    let result: Arc<dyn ClassInstance> = jvm.invoke_static("java/lang/String", "valueOf", "(Z)Ljava/lang/String;", (true,)).await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &result).await?, "true");
 
-    let result: Box<dyn ClassInstance> = jvm
+    let result: Arc<dyn ClassInstance> = jvm
         .invoke_static("java/lang/String", "valueOf", "(J)Ljava/lang/String;", (12345i64,))
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &result).await?, "12345");
 
     let chars = jvm.instantiate_array("C", 3).await?;
-    jvm.store_array(&mut chars.clone(), 0, vec![b'a' as u16, b'b' as u16, b'c' as u16])
-        .await?;
-    let result: Box<dyn ClassInstance> = jvm
+    jvm.store_array(&chars.clone(), 0, vec![b'a' as u16, b'b' as u16, b'c' as u16]).await?;
+    let result: Arc<dyn ClassInstance> = jvm
         .invoke_static("java/lang/String", "valueOf", "([C)Ljava/lang/String;", (chars,))
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &result).await?, "abc");
 
-    let result: Box<dyn ClassInstance> = jvm
+    let result: Arc<dyn ClassInstance> = jvm
         .invoke_static("java/lang/String", "valueOf", "(F)Ljava/lang/String;", (1.5f32,))
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &result).await?, "1.5");
 
-    let result: Box<dyn ClassInstance> = jvm
+    let result: Arc<dyn ClassInstance> = jvm
         .invoke_static("java/lang/String", "valueOf", "(D)Ljava/lang/String;", (3.15f64,))
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &result).await?, "3.15");
 
-    let mut chars = jvm.instantiate_array("C", 5).await?;
-    jvm.store_array(&mut chars, 0, vec![b'h' as u16, b'e' as u16, b'l' as u16, b'l' as u16, b'o' as u16])
+    let chars = jvm.instantiate_array("C", 5).await?;
+    jvm.store_array(&chars, 0, vec![b'h' as u16, b'e' as u16, b'l' as u16, b'l' as u16, b'o' as u16])
         .await?;
-    let result: Box<dyn ClassInstance> = jvm
+    let result: Arc<dyn ClassInstance> = jvm
         .invoke_static("java/lang/String", "valueOf", "([CII)Ljava/lang/String;", (chars, 1i32, 3i32))
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &result).await?, "ell");
@@ -961,8 +962,8 @@ async fn test_init_byte_array_charset() -> Result<()> {
     let jvm = test_jvm().await?;
 
     let bytes = vec![b'H' as i8, b'i' as i8, b'!' as i8];
-    let mut array = jvm.instantiate_array("B", 3).await?;
-    jvm.store_array(&mut array, 0, bytes).await?;
+    let array = jvm.instantiate_array("B", 3).await?;
+    jvm.store_array(&array, 0, bytes).await?;
 
     let charset = JavaLangString::from_rust_string(&jvm, "UTF-8").await?;
     let string = jvm.new_class("java/lang/String", "([BLjava/lang/String;)V", (array, charset)).await?;
@@ -970,15 +971,15 @@ async fn test_init_byte_array_charset() -> Result<()> {
 
     // KSC5601 and KSC5601-1987 name EUC-KR, as on the Korean handsets that report it as their encoding
     for name in ["KSC5601", "ksc5601-1987"] {
-        let mut array = jvm.instantiate_array("B", 2).await?;
-        jvm.store_array(&mut array, 0, vec![0xc7u8 as i8, 0xd1u8 as i8]).await?;
+        let array = jvm.instantiate_array("B", 2).await?;
+        jvm.store_array(&array, 0, vec![0xc7u8 as i8, 0xd1u8 as i8]).await?;
         let charset = JavaLangString::from_rust_string(&jvm, name).await?;
         let string = jvm
             .new_class("java/lang/String", "([BLjava/lang/String;)V", (array, charset.clone()))
             .await?;
         assert_eq!(JavaLangString::to_rust_string(&jvm, &string).await?, "한", "{name}");
 
-        let bytes: Box<dyn ClassInstance> = jvm
+        let bytes: Arc<dyn ClassInstance> = jvm
             .invoke_virtual(&string, "java/lang/String", "getBytes", "(Ljava/lang/String;)[B", (charset,))
             .await?;
         assert_eq!(jvm.load_array::<i8>(&bytes, 0, 2).await?, [0xc7u8 as i8, 0xd1u8 as i8], "{name}");
@@ -1020,7 +1021,7 @@ async fn test_get_bytes_unmappable_charset() -> Result<()> {
     let string = JavaLangString::from_rust_string(&jvm, "a한b").await?;
     let charset = JavaLangString::from_rust_string(&jvm, "ISO-8859-1").await?;
 
-    let bytes: Box<dyn ClassInstance> = jvm
+    let bytes: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &string,
             &string.class_definition().name(),
@@ -1068,7 +1069,7 @@ async fn test_get_bytes_ascii_replaces_non_ascii() -> Result<()> {
     let string = JavaLangString::from_rust_string(&jvm, "aé한").await?;
     let charset = JavaLangString::from_rust_string(&jvm, "US-ASCII").await?;
 
-    let bytes: Box<dyn ClassInstance> = jvm
+    let bytes: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &string,
             &string.class_definition().name(),
@@ -1158,8 +1159,8 @@ async fn test_unknown_string_charset_throws_unsupported_encoding() -> Result<()>
     };
     assert!(jvm.is_instance(&*exception, "java/io/UnsupportedEncodingException"));
 
-    let mut bytes = jvm.instantiate_array("B", 1).await?;
-    jvm.store_array(&mut bytes, 0, [b'a' as i8]).await?;
+    let bytes = jvm.instantiate_array("B", 1).await?;
+    jvm.store_array(&bytes, 0, [b'a' as i8]).await?;
     let result = jvm.new_class("java/lang/String", "([BLjava/lang/String;)V", (bytes, charset)).await;
     let Err(JavaError::JavaException(exception)) = result else {
         panic!("unknown constructor charset must throw UnsupportedEncodingException");
@@ -1270,8 +1271,8 @@ async fn test_nested_substring_shares_root_value() -> Result<()> {
 async fn test_init_partial_char_array_is_defensive_copy() -> Result<()> {
     let jvm = test_jvm().await?;
 
-    let mut chars = jvm.instantiate_array("C", 5).await?;
-    jvm.store_array(&mut chars, 0, "Hello".encode_utf16().collect::<Vec<_>>()).await?;
+    let chars = jvm.instantiate_array("C", 5).await?;
+    jvm.store_array(&chars, 0, "Hello".encode_utf16().collect::<Vec<_>>()).await?;
 
     let string = jvm.new_class("java/lang/String", "([CII)V", (chars.clone(), 1, 3)).await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &string).await?, "ell");
@@ -1279,7 +1280,7 @@ async fn test_init_partial_char_array_is_defensive_copy() -> Result<()> {
     let value: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(&string, "java/lang/String", "value", "[C").await?;
     assert_ne!(value.identity(), chars.identity());
 
-    jvm.store_array(&mut chars, 0, "zzzzz".encode_utf16().collect::<Vec<_>>()).await?;
+    jvm.store_array(&chars, 0, "zzzzz".encode_utf16().collect::<Vec<_>>()).await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &string).await?, "ell");
 
     Ok(())
@@ -1290,7 +1291,7 @@ async fn test_to_char_array_returns_copy() -> Result<()> {
     let jvm = test_jvm().await?;
 
     let string = JavaLangString::from_rust_string(&jvm, "abc").await?;
-    let mut chars: ClassInstanceRef<Array<JavaChar>> = jvm
+    let chars: ClassInstanceRef<Array<JavaChar>> = jvm
         .invoke_virtual(&string, &string.class_definition().name(), "toCharArray", "()[C", ())
         .await?;
 
@@ -1298,7 +1299,7 @@ async fn test_to_char_array_returns_copy() -> Result<()> {
     assert_ne!(chars.identity(), value.identity());
     assert_eq!(jvm.array_length(&chars).await?, 3);
 
-    jvm.store_array(&mut chars, 0, [b'z' as JavaChar]).await?;
+    jvm.store_array(&chars, 0, [b'z' as JavaChar]).await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &string).await?, "abc");
 
     Ok(())
@@ -1593,8 +1594,8 @@ async fn test_substring_bounds_on_substring() -> Result<()> {
 async fn test_substring_preserves_unpaired_surrogate() -> Result<()> {
     let jvm = test_jvm().await?;
 
-    let mut chars = jvm.instantiate_array("C", 3).await?;
-    jvm.store_array(&mut chars, 0, [0x61 as JavaChar, 0xd800, 0x62]).await?;
+    let chars = jvm.instantiate_array("C", 3).await?;
+    jvm.store_array(&chars, 0, [0x61 as JavaChar, 0xd800, 0x62]).await?;
     let string = jvm.new_class("java/lang/String", "([C)V", (chars,)).await?;
 
     let sub: ClassInstanceRef<JavaString> = jvm
@@ -1623,16 +1624,16 @@ async fn test_substring_preserves_unpaired_surrogate() -> Result<()> {
 async fn test_equals_uses_utf16_code_units() -> Result<()> {
     let jvm = test_jvm().await?;
 
-    let mut first_chars = jvm.instantiate_array("C", 1).await?;
-    jvm.store_array(&mut first_chars, 0, [0xd800 as JavaChar]).await?;
+    let first_chars = jvm.instantiate_array("C", 1).await?;
+    jvm.store_array(&first_chars, 0, [0xd800 as JavaChar]).await?;
     let first = jvm.new_class("java/lang/String", "([C)V", (first_chars,)).await?;
 
-    let mut second_chars = jvm.instantiate_array("C", 1).await?;
-    jvm.store_array(&mut second_chars, 0, [0xd801 as JavaChar]).await?;
+    let second_chars = jvm.instantiate_array("C", 1).await?;
+    jvm.store_array(&second_chars, 0, [0xd801 as JavaChar]).await?;
     let second = jvm.new_class("java/lang/String", "([C)V", (second_chars,)).await?;
 
-    let mut third_chars = jvm.instantiate_array("C", 1).await?;
-    jvm.store_array(&mut third_chars, 0, [0xd800 as JavaChar]).await?;
+    let third_chars = jvm.instantiate_array("C", 1).await?;
+    jvm.store_array(&third_chars, 0, [0xd800 as JavaChar]).await?;
     let third = jvm.new_class("java/lang/String", "([C)V", (third_chars,)).await?;
 
     assert!(
@@ -1791,12 +1792,11 @@ async fn test_str_01_string_declares_jdk12_interfaces_and_access() -> Result<()>
 async fn test_str_02_compare_to_uses_utf16_code_units_and_bridge_exceptions() -> Result<()> {
     let jvm = test_jvm().await?;
 
-    let mut supplementary_chars = jvm.instantiate_array("C", 2).await?;
-    jvm.store_array(&mut supplementary_chars, 0, [0xd83d as JavaChar, 0xde00 as JavaChar])
-        .await?;
+    let supplementary_chars = jvm.instantiate_array("C", 2).await?;
+    jvm.store_array(&supplementary_chars, 0, [0xd83d as JavaChar, 0xde00 as JavaChar]).await?;
     let supplementary = jvm.new_class("java/lang/String", "([C)V", (supplementary_chars,)).await?;
-    let mut private_use_chars = jvm.instantiate_array("C", 1).await?;
-    jvm.store_array(&mut private_use_chars, 0, [0xe000 as JavaChar]).await?;
+    let private_use_chars = jvm.instantiate_array("C", 1).await?;
+    jvm.store_array(&private_use_chars, 0, [0xe000 as JavaChar]).await?;
     let private_use = jvm.new_class("java/lang/String", "([C)V", (private_use_chars,)).await?;
 
     assert_eq!(
@@ -1811,11 +1811,11 @@ async fn test_str_02_compare_to_uses_utf16_code_units_and_bridge_exceptions() ->
         0xd83d - 0xe000
     );
 
-    let mut first_unpaired_chars = jvm.instantiate_array("C", 1).await?;
-    jvm.store_array(&mut first_unpaired_chars, 0, [0xd800 as JavaChar]).await?;
+    let first_unpaired_chars = jvm.instantiate_array("C", 1).await?;
+    jvm.store_array(&first_unpaired_chars, 0, [0xd800 as JavaChar]).await?;
     let first_unpaired = jvm.new_class("java/lang/String", "([C)V", (first_unpaired_chars,)).await?;
-    let mut second_unpaired_chars = jvm.instantiate_array("C", 1).await?;
-    jvm.store_array(&mut second_unpaired_chars, 0, [0xd801 as JavaChar]).await?;
+    let second_unpaired_chars = jvm.instantiate_array("C", 1).await?;
+    jvm.store_array(&second_unpaired_chars, 0, [0xd801 as JavaChar]).await?;
     let second_unpaired = jvm.new_class("java/lang/String", "([C)V", (second_unpaired_chars,)).await?;
     assert_eq!(
         jvm.invoke_virtual::<_, i32>(
@@ -2031,8 +2031,8 @@ async fn test_str_04_last_index_of_string_uses_utf16_indices() -> Result<()> {
 #[tokio::test]
 async fn test_str_05_copy_value_of_copies_and_checks_ranges() -> Result<()> {
     let jvm = test_jvm().await?;
-    let mut chars = jvm.instantiate_array("C", 4).await?;
-    jvm.store_array(&mut chars, 0, ['a' as JavaChar, 'b' as JavaChar, 'c' as JavaChar, 'd' as JavaChar])
+    let chars = jvm.instantiate_array("C", 4).await?;
+    jvm.store_array(&chars, 0, ['a' as JavaChar, 'b' as JavaChar, 'c' as JavaChar, 'd' as JavaChar])
         .await?;
 
     let full: ClassInstanceRef<JavaString> = jvm
@@ -2041,7 +2041,7 @@ async fn test_str_05_copy_value_of_copies_and_checks_ranges() -> Result<()> {
     let partial: ClassInstanceRef<JavaString> = jvm
         .invoke_static("java/lang/String", "copyValueOf", "([CII)Ljava/lang/String;", (chars.clone(), 1, 2))
         .await?;
-    jvm.store_array(&mut chars, 0, ['z' as JavaChar]).await?;
+    jvm.store_array(&chars, 0, ['z' as JavaChar]).await?;
 
     assert_eq!(JavaLangString::to_rust_string(&jvm, &full).await?, "abcd");
     assert_eq!(JavaLangString::to_rust_string(&jvm, &partial).await?, "bc");
@@ -2120,11 +2120,11 @@ async fn test_str_06_region_matches_without_ignore_case() -> Result<()> {
         .await?
     );
 
-    let mut first_surrogate = jvm.instantiate_array("C", 1).await?;
-    jvm.store_array(&mut first_surrogate, 0, [0xd800 as JavaChar]).await?;
+    let first_surrogate = jvm.instantiate_array("C", 1).await?;
+    jvm.store_array(&first_surrogate, 0, [0xd800 as JavaChar]).await?;
     let first_surrogate = jvm.new_class("java/lang/String", "([C)V", (first_surrogate,)).await?;
-    let mut second_surrogate = jvm.instantiate_array("C", 1).await?;
-    jvm.store_array(&mut second_surrogate, 0, [0xd801 as JavaChar]).await?;
+    let second_surrogate = jvm.instantiate_array("C", 1).await?;
+    jvm.store_array(&second_surrogate, 0, [0xd801 as JavaChar]).await?;
     let second_surrogate = jvm.new_class("java/lang/String", "([C)V", (second_surrogate,)).await?;
     assert!(
         !jvm.invoke_virtual::<_, bool>(
@@ -2430,8 +2430,8 @@ async fn test_shared_constructor_rejects_invalid_range() -> Result<()> {
     let jvm = test_jvm().await?;
 
     let make_chars = async || -> Result<_> {
-        let mut chars = jvm.instantiate_array("C", 5).await?;
-        jvm.store_array(&mut chars, 0, "Hello".encode_utf16().collect::<Vec<_>>()).await?;
+        let chars = jvm.instantiate_array("C", 5).await?;
+        jvm.store_array(&chars, 0, "Hello".encode_utf16().collect::<Vec<_>>()).await?;
         Ok(chars)
     };
 
@@ -2463,8 +2463,8 @@ async fn test_corrupted_length_fields_raise_java_exceptions() -> Result<()> {
     let jvm = test_jvm().await?;
 
     for field in ["offset", "count"] {
-        let mut string = JavaLangString::from_rust_string(&jvm, "Hello").await?;
-        jvm.put_field(&mut string, "java/lang/String", field, "I", -1i32).await?;
+        let string = JavaLangString::from_rust_string(&jvm, "Hello").await?;
+        jvm.put_field(&string, "java/lang/String", field, "I", -1i32).await?;
 
         let result: Result<i32> = jvm
             .invoke_virtual(&string, &string.class_definition().name(), "hashCode", "()I", ())
@@ -2483,8 +2483,8 @@ async fn test_corrupted_length_fields_raise_java_exceptions() -> Result<()> {
         assert!(matches!(result, Err(JavaError::JavaException(_))));
     }
 
-    let mut string = JavaLangString::from_rust_string(&jvm, "Hello").await?;
-    jvm.put_field(&mut string, "java/lang/String", "count", "I", i32::MAX).await?;
+    let string = JavaLangString::from_rust_string(&jvm, "Hello").await?;
+    jvm.put_field(&string, "java/lang/String", "count", "I", i32::MAX).await?;
     let result: Result<i32> = jvm
         .invoke_virtual(&string, &string.class_definition().name(), "hashCode", "()I", ())
         .await;

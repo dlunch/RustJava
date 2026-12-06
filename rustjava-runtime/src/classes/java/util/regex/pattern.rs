@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, format, string::ToString, vec::Vec};
+use alloc::{format, string::ToString, sync::Arc, vec::Vec};
 
 use jvm::{Array, ClassInstance, ClassInstanceRef, JavaError, Jvm, Result, runtime::JavaLangString};
 use jvm_class_proto::{java_class, java_methods};
@@ -50,13 +50,13 @@ impl Pattern {
     }
 
     #[method(constructor, private)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, pattern: ClassInstanceRef<String>, flags: i32) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, pattern: ClassInstanceRef<String>, flags: i32) -> Result<()> {
         tracing::debug!("java.util.regex.Pattern::<init>({this:?}, {pattern:?}, {flags})");
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/regex/Pattern", "pattern", "Ljava/lang/String;", pattern)
+        jvm.put_field(&this, "java/util/regex/Pattern", "pattern", "Ljava/lang/String;", pattern)
             .await?;
-        jvm.put_field(&mut this, "java/util/regex/Pattern", "flags", "I", flags).await
+        jvm.put_field(&this, "java/util/regex/Pattern", "flags", "I", flags).await
     }
 
     #[method(public, static)]
@@ -190,7 +190,7 @@ impl Pattern {
         let input_length: i32 = jvm.invoke_virtual(&input, &input.class_definition().name(), "length", "()I", ()).await?;
         let match_limited = limit > 0;
         let mut index = 0;
-        let mut parts: Vec<Box<dyn ClassInstance>> = Vec::new();
+        let mut parts: Vec<Arc<dyn ClassInstance>> = Vec::new();
 
         while jvm
             .invoke_virtual::<_, bool>(&matcher, "java/util/regex/Matcher", "find", "()Z", ())
@@ -266,8 +266,8 @@ impl Pattern {
             }
         }
 
-        let mut result: ClassInstanceRef<Array<String>> = jvm.instantiate_array("Ljava/lang/String;", parts.len()).await?.into();
-        jvm.store_array(&mut result, 0, parts).await?;
+        let result: ClassInstanceRef<Array<String>> = jvm.instantiate_array("Ljava/lang/String;", parts.len()).await?.into();
+        jvm.store_array(&result, 0, parts).await?;
         Ok(result)
     }
 

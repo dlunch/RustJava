@@ -26,9 +26,9 @@ impl SnapshotCollection {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, elements: ClassInstanceRef<Array<Object>>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, elements: ClassInstanceRef<Array<Object>>) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/util/AbstractCollection", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "SnapshotCollection", "elements", "[Ljava/lang/Object;", elements)
+        jvm.put_field(&this, "SnapshotCollection", "elements", "[Ljava/lang/Object;", elements)
             .await
     }
 
@@ -65,11 +65,11 @@ impl SnapshotIterator {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, elements: ClassInstanceRef<Array<Object>>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, elements: ClassInstanceRef<Array<Object>>) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "SnapshotIterator", "elements", "[Ljava/lang/Object;", elements)
+        jvm.put_field(&this, "SnapshotIterator", "elements", "[Ljava/lang/Object;", elements)
             .await?;
-        jvm.put_field(&mut this, "SnapshotIterator", "index", "I", 0).await
+        jvm.put_field(&this, "SnapshotIterator", "index", "I", 0).await
     }
 
     async fn has_next(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<bool> {
@@ -78,14 +78,14 @@ impl SnapshotIterator {
         Ok(index < jvm.array_length(&elements).await? as i32)
     }
 
-    async fn next(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
+    async fn next(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
         let elements: ClassInstanceRef<Array<Object>> = jvm.get_field(&this, "SnapshotIterator", "elements", "[Ljava/lang/Object;").await?;
         let index: i32 = jvm.get_field(&this, "SnapshotIterator", "index", "I").await?;
         if index >= jvm.array_length(&elements).await? as i32 {
             return Err(jvm.exception("java/util/NoSuchElementException", "snapshot iterator exhausted").await);
         }
         let value = jvm.load_array::<ClassInstanceRef<Object>>(&elements, index as usize, 1).await?.remove(0);
-        jvm.put_field(&mut this, "SnapshotIterator", "index", "I", index + 1).await?;
+        jvm.put_field(&this, "SnapshotIterator", "index", "I", index + 1).await?;
         Ok(value)
     }
 
@@ -178,15 +178,15 @@ impl ConfigurableEqualsValue {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, result: bool) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, result: bool) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "ConfigurableEqualsValue", "result", "Z", result).await?;
-        jvm.put_field(&mut this, "ConfigurableEqualsValue", "equalsCalls", "I", 0).await
+        jvm.put_field(&this, "ConfigurableEqualsValue", "result", "Z", result).await?;
+        jvm.put_field(&this, "ConfigurableEqualsValue", "equalsCalls", "I", 0).await
     }
 
-    async fn equals(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, _: ClassInstanceRef<Object>) -> Result<bool> {
+    async fn equals(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, _: ClassInstanceRef<Object>) -> Result<bool> {
         let calls: i32 = jvm.get_field(&this, "ConfigurableEqualsValue", "equalsCalls", "I").await?;
-        jvm.put_field(&mut this, "ConfigurableEqualsValue", "equalsCalls", "I", calls + 1).await?;
+        jvm.put_field(&this, "ConfigurableEqualsValue", "equalsCalls", "I", calls + 1).await?;
         jvm.get_field(&this, "ConfigurableEqualsValue", "result", "Z").await
     }
 }
@@ -230,26 +230,26 @@ impl StatefulMapEntry {
     async fn init(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         first_key: ClassInstanceRef<Object>,
         later_key: ClassInstanceRef<Object>,
         value: ClassInstanceRef<Object>,
         mode: i32,
     ) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "StatefulMapEntry", "firstKey", "Ljava/lang/Object;", first_key)
+        jvm.put_field(&this, "StatefulMapEntry", "firstKey", "Ljava/lang/Object;", first_key)
             .await?;
-        jvm.put_field(&mut this, "StatefulMapEntry", "laterKey", "Ljava/lang/Object;", later_key)
+        jvm.put_field(&this, "StatefulMapEntry", "laterKey", "Ljava/lang/Object;", later_key)
             .await?;
-        jvm.put_field(&mut this, "StatefulMapEntry", "value", "Ljava/lang/Object;", value).await?;
-        jvm.put_field(&mut this, "StatefulMapEntry", "mode", "I", mode).await?;
-        jvm.put_field(&mut this, "StatefulMapEntry", "keyCalls", "I", 0).await?;
-        jvm.put_field(&mut this, "StatefulMapEntry", "valueCalls", "I", 0).await
+        jvm.put_field(&this, "StatefulMapEntry", "value", "Ljava/lang/Object;", value).await?;
+        jvm.put_field(&this, "StatefulMapEntry", "mode", "I", mode).await?;
+        jvm.put_field(&this, "StatefulMapEntry", "keyCalls", "I", 0).await?;
+        jvm.put_field(&this, "StatefulMapEntry", "valueCalls", "I", 0).await
     }
 
-    async fn get_key(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
+    async fn get_key(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
         let calls: i32 = jvm.get_field(&this, "StatefulMapEntry", "keyCalls", "I").await?;
-        jvm.put_field(&mut this, "StatefulMapEntry", "keyCalls", "I", calls + 1).await?;
+        jvm.put_field(&this, "StatefulMapEntry", "keyCalls", "I", calls + 1).await?;
         if jvm.get_field::<i32>(&this, "StatefulMapEntry", "mode", "I").await? == 1 {
             return Err(jvm.exception("java/lang/IllegalStateException", "getKey failure").await);
         }
@@ -260,9 +260,9 @@ impl StatefulMapEntry {
         }
     }
 
-    async fn get_value(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
+    async fn get_value(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
         let calls: i32 = jvm.get_field(&this, "StatefulMapEntry", "valueCalls", "I").await?;
-        jvm.put_field(&mut this, "StatefulMapEntry", "valueCalls", "I", calls + 1).await?;
+        jvm.put_field(&this, "StatefulMapEntry", "valueCalls", "I", calls + 1).await?;
         if jvm.get_field::<i32>(&this, "StatefulMapEntry", "mode", "I").await? == 2 {
             return Err(jvm.exception("java/lang/IllegalStateException", "getValue failure").await);
         }
@@ -272,11 +272,11 @@ impl StatefulMapEntry {
     async fn set_value(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         value: ClassInstanceRef<Object>,
     ) -> Result<ClassInstanceRef<Object>> {
         let previous: ClassInstanceRef<Object> = jvm.get_field(&this, "StatefulMapEntry", "value", "Ljava/lang/Object;").await?;
-        jvm.put_field(&mut this, "StatefulMapEntry", "value", "Ljava/lang/Object;", value).await?;
+        jvm.put_field(&this, "StatefulMapEntry", "value", "Ljava/lang/Object;", value).await?;
         Ok(previous)
     }
 }
@@ -302,10 +302,10 @@ impl ThrowingMap {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, size: i32, mode: i32) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, size: i32, mode: i32) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "ThrowingMap", "size", "I", size).await?;
-        jvm.put_field(&mut this, "ThrowingMap", "mode", "I", mode).await
+        jvm.put_field(&this, "ThrowingMap", "size", "I", size).await?;
+        jvm.put_field(&this, "ThrowingMap", "mode", "I", mode).await
     }
 
     async fn size(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<i32> {
@@ -908,13 +908,9 @@ async fn col_12_typed_to_array_reuses_grows_terminates_and_preserves_on_ase() ->
     }
 
     let sentinel = JavaLangString::from_rust_string(&jvm, "sentinel").await?;
-    let mut oversized: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/String;", 4).await?.into();
-    jvm.store_array(
-        &mut oversized,
-        0,
-        [sentinel.clone(), sentinel.clone(), sentinel.clone(), sentinel.clone()],
-    )
-    .await?;
+    let oversized: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/String;", 4).await?.into();
+    jvm.store_array(&oversized, 0, [sentinel.clone(), sentinel.clone(), sentinel.clone(), sentinel.clone()])
+        .await?;
     let oversized_identity = oversized.identity();
     let reused: ClassInstanceRef<Array<Object>> = jvm
         .invoke_virtual(
@@ -1057,8 +1053,8 @@ async fn col_12_typed_to_array_reuses_grows_terminates_and_preserves_on_ase() ->
         .await?;
     let before_first = JavaLangString::from_rust_string(&jvm, "before-first").await?;
     let before_second = JavaLangString::from_rust_string(&jvm, "before-second").await?;
-    let mut destination: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/String;", 2).await?.into();
-    jvm.store_array(&mut destination, 0, [before_first, before_second]).await?;
+    let destination: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/String;", 2).await?.into();
+    jvm.store_array(&destination, 0, [before_first, before_second]).await?;
     let result: Result<ClassInstanceRef<Array<Object>>> = jvm
         .invoke_virtual(
             &incompatible,
@@ -1100,8 +1096,8 @@ async fn col_07_08_copy_constructors_preserve_custom_snapshot_order_duplicates_a
     let beta: ClassInstanceRef<Object> = JavaLangString::from_rust_string(&jvm, "beta").await?.into();
     let alpha: ClassInstanceRef<Object> = JavaLangString::from_rust_string(&jvm, "alpha").await?.into();
     let null: ClassInstanceRef<Object> = None.into();
-    let mut elements: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 5).await?.into();
-    jvm.store_array(&mut elements, 0, [beta.clone(), null.clone(), alpha.clone(), beta.clone(), null])
+    let elements: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 5).await?.into();
+    jvm.store_array(&elements, 0, [beta.clone(), null.clone(), alpha.clone(), beta.clone(), null])
         .await?;
     let source = jvm.new_class("SnapshotCollection", "([Ljava/lang/Object;)V", (elements,)).await?;
 
@@ -1465,9 +1461,9 @@ async fn col_12_typed_to_array_preserves_multidimensional_components_and_jdk_ase
             .await?;
     }
     let sentinel_int_row: ClassInstanceRef<Array<i32>> = jvm.instantiate_array("I", 3).await?.into();
-    let mut int_matrix: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("[I", 3).await?.into();
+    let int_matrix: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("[I", 3).await?.into();
     jvm.store_array(
-        &mut int_matrix,
+        &int_matrix,
         0,
         [sentinel_int_row.clone(), sentinel_int_row.clone(), sentinel_int_row.clone()],
     )
@@ -1510,9 +1506,9 @@ async fn col_12_typed_to_array_preserves_multidimensional_components_and_jdk_ase
         )
         .await?;
     let sentinel_string_row: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/String;", 4).await?.into();
-    let mut destination: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("[Ljava/lang/String;", 3).await?.into();
+    let destination: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("[Ljava/lang/String;", 3).await?.into();
     jvm.store_array(
-        &mut destination,
+        &destination,
         0,
         [sentinel_string_row.clone(), sentinel_string_row.clone(), sentinel_string_row.clone()],
     )
@@ -1543,8 +1539,8 @@ async fn col_01_bulk_unsupported_mutations_respect_empty_and_pre_mutation_state(
     let jvm = collection_contract_fixture_jvm().await?;
     let first = JavaLangString::from_rust_string(&jvm, "first").await?;
     let second = JavaLangString::from_rust_string(&jvm, "second").await?;
-    let mut elements: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
-    jvm.store_array(&mut elements, 0, [first.clone(), second.clone()]).await?;
+    let elements: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 2).await?.into();
+    jvm.store_array(&elements, 0, [first.clone(), second.clone()]).await?;
     let immutable = jvm.new_class("SnapshotCollection", "([Ljava/lang/Object;)V", (elements,)).await?;
     let empty_elements: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 0).await?.into();
     let empty = jvm.new_class("SnapshotCollection", "([Ljava/lang/Object;)V", (empty_elements,)).await?;

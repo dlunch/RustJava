@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, collections::BTreeMap, sync::Arc};
+use alloc::{collections::BTreeMap, sync::Arc};
 use core::{ops::Deref, sync::atomic::AtomicU64};
 
 use parking_lot::RwLock;
@@ -7,7 +7,7 @@ use crate::{AsClassInstance, ClassInstance, ClassInstanceRef};
 
 pub(crate) struct GlobalReferences {
     pub(crate) next_id: AtomicU64,
-    pub(crate) objects: RwLock<BTreeMap<u64, Box<dyn ClassInstance>>>,
+    pub(crate) objects: RwLock<BTreeMap<u64, Arc<dyn ClassInstance>>>,
 }
 
 pub struct GlobalRef<T> {

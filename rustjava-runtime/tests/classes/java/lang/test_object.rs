@@ -151,13 +151,13 @@ async fn test_clone_creates_shallow_object_and_array_copies() -> Result<()> {
     )
     .await?;
 
-    let mut original = jvm.instantiate_class("CloneableObject").await?;
+    let original = jvm.instantiate_class("CloneableObject").await?;
     let reference = jvm.new_class("java/lang/Object", "()V", ()).await?;
-    jvm.put_field(&mut original, "CloneableObject", "value", "I", 7i32).await?;
-    jvm.put_field(&mut original, "CloneableObject", "reference", "Ljava/lang/Object;", reference.clone())
+    jvm.put_field(&original, "CloneableObject", "value", "I", 7i32).await?;
+    jvm.put_field(&original, "CloneableObject", "reference", "Ljava/lang/Object;", reference.clone())
         .await?;
 
-    let mut cloned: ClassInstanceRef<CloneableObject> = jvm
+    let cloned: ClassInstanceRef<CloneableObject> = jvm
         .invoke_virtual(&original, &original.class_definition().name(), "clone", "()Ljava/lang/Object;", ())
         .await?;
     assert_ne!(original.identity(), cloned.identity());
@@ -167,22 +167,22 @@ async fn test_clone_creates_shallow_object_and_array_copies() -> Result<()> {
         .await?;
     assert_eq!(reference.identity(), cloned_reference.identity());
 
-    jvm.put_field(&mut cloned, "CloneableObject", "value", "I", 9i32).await?;
+    jvm.put_field(&cloned, "CloneableObject", "value", "I", 9i32).await?;
     assert_eq!(jvm.get_field::<i32>(&original, "CloneableObject", "value", "I").await?, 7);
 
-    let mut array = jvm.instantiate_array("I", 2).await?;
-    jvm.store_array(&mut array, 0, [1i32, 2i32]).await?;
-    let mut cloned_array: ClassInstanceRef<Array<i32>> = jvm
+    let array = jvm.instantiate_array("I", 2).await?;
+    jvm.store_array(&array, 0, [1i32, 2i32]).await?;
+    let cloned_array: ClassInstanceRef<Array<i32>> = jvm
         .invoke_virtual(&array, &array.class_definition().name(), "clone", "()Ljava/lang/Object;", ())
         .await?;
     assert_ne!(array.identity(), cloned_array.identity());
-    jvm.store_array(&mut cloned_array, 0, [9i32]).await?;
+    jvm.store_array(&cloned_array, 0, [9i32]).await?;
     assert_eq!(jvm.load_array::<i32>(&array, 0, 2).await?, [1, 2]);
     assert_eq!(jvm.load_array::<i32>(&cloned_array, 0, 2).await?, [9, 2]);
 
-    let mut reference_array = jvm.instantiate_array("Ljava/lang/Object;", 1).await?;
-    jvm.store_array(&mut reference_array, 0, [reference.clone()]).await?;
-    let mut cloned_reference_array: ClassInstanceRef<Array<Object>> = jvm
+    let reference_array = jvm.instantiate_array("Ljava/lang/Object;", 1).await?;
+    jvm.store_array(&reference_array, 0, [reference.clone()]).await?;
+    let cloned_reference_array: ClassInstanceRef<Array<Object>> = jvm
         .invoke_virtual(
             &reference_array,
             &reference_array.class_definition().name(),
@@ -194,7 +194,7 @@ async fn test_clone_creates_shallow_object_and_array_copies() -> Result<()> {
     let cloned_element = jvm.load_array::<ClassInstanceRef<Object>>(&cloned_reference_array, 0, 1).await?;
     assert_eq!(cloned_element[0].identity(), reference.identity());
     let replacement: ClassInstanceRef<Object> = jvm.new_class("java/lang/Object", "()V", ()).await?.into();
-    jvm.store_array(&mut cloned_reference_array, 0, [replacement]).await?;
+    jvm.store_array(&cloned_reference_array, 0, [replacement]).await?;
     let original_element = jvm.load_array::<ClassInstanceRef<Object>>(&reference_array, 0, 1).await?;
     assert_eq!(original_element[0].identity(), reference.identity());
 

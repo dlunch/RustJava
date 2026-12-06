@@ -36,7 +36,7 @@ impl PrintWriter {
     async fn init_writer_auto_flush(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         out: ClassInstanceRef<Writer>,
         auto_flush: bool,
     ) -> Result<()> {
@@ -49,9 +49,9 @@ impl PrintWriter {
         let _: () = jvm
             .invoke_special(&this, "java/io/Writer", "<init>", "(Ljava/lang/Object;)V", (out.clone(),))
             .await?;
-        jvm.put_field(&mut this, "java/io/PrintWriter", "out", "Ljava/io/Writer;", out).await?;
-        jvm.put_field(&mut this, "java/io/PrintWriter", "autoFlush", "Z", auto_flush).await?;
-        jvm.put_field(&mut this, "java/io/PrintWriter", "trouble", "Z", false).await
+        jvm.put_field(&this, "java/io/PrintWriter", "out", "Ljava/io/Writer;", out).await?;
+        jvm.put_field(&this, "java/io/PrintWriter", "autoFlush", "Z", auto_flush).await?;
+        jvm.put_field(&this, "java/io/PrintWriter", "trouble", "Z", false).await
     }
 
     #[method(constructor, public)]
@@ -184,8 +184,8 @@ impl PrintWriter {
         Self::with_lock(jvm, &lock, async {
             let out: ClassInstanceRef<Writer> = jvm.get_field(&this, "java/io/PrintWriter", "out", "Ljava/io/Writer;").await?;
             if out.is_null() {
-                let mut this = this.clone();
-                jvm.put_field(&mut this, "java/io/PrintWriter", "trouble", "Z", true).await?;
+                let this = this.clone();
+                jvm.put_field(&this, "java/io/PrintWriter", "trouble", "Z", true).await?;
                 return Ok(());
             }
 
@@ -234,8 +234,8 @@ impl PrintWriter {
 
             let out: ClassInstanceRef<Writer> = jvm.get_field(&this, "java/io/PrintWriter", "out", "Ljava/io/Writer;").await?;
             if out.is_null() {
-                let mut this = this.clone();
-                jvm.put_field(&mut this, "java/io/PrintWriter", "trouble", "Z", true).await?;
+                let this = this.clone();
+                jvm.put_field(&this, "java/io/PrintWriter", "trouble", "Z", true).await?;
                 return Ok(());
             }
 
@@ -286,8 +286,8 @@ impl PrintWriter {
 
             let out: ClassInstanceRef<Writer> = jvm.get_field(&this, "java/io/PrintWriter", "out", "Ljava/io/Writer;").await?;
             if out.is_null() {
-                let mut this = this.clone();
-                jvm.put_field(&mut this, "java/io/PrintWriter", "trouble", "Z", true).await?;
+                let this = this.clone();
+                jvm.put_field(&this, "java/io/PrintWriter", "trouble", "Z", true).await?;
                 return Ok(());
             }
 
@@ -385,8 +385,8 @@ impl PrintWriter {
         Self::with_lock(jvm, &lock, async {
             let out: ClassInstanceRef<Writer> = jvm.get_field(&this, "java/io/PrintWriter", "out", "Ljava/io/Writer;").await?;
             if out.is_null() {
-                let mut this = this.clone();
-                jvm.put_field(&mut this, "java/io/PrintWriter", "trouble", "Z", true).await?;
+                let this = this.clone();
+                jvm.put_field(&this, "java/io/PrintWriter", "trouble", "Z", true).await?;
                 return Ok(());
             }
 
@@ -405,8 +405,8 @@ impl PrintWriter {
             {
                 Ok(()) => {}
                 Err(JavaError::JavaException(exception)) if jvm.is_instance(&*exception, "java/io/IOException") => {
-                    let mut this = this.clone();
-                    jvm.put_field(&mut this, "java/io/PrintWriter", "trouble", "Z", true).await?;
+                    let this = this.clone();
+                    jvm.put_field(&this, "java/io/PrintWriter", "trouble", "Z", true).await?;
                     return Ok(());
                 }
                 Err(error) => return Err(error),
@@ -524,8 +524,8 @@ impl PrintWriter {
         Self::with_lock(jvm, &lock, async {
             let out: ClassInstanceRef<Writer> = jvm.get_field(&this, "java/io/PrintWriter", "out", "Ljava/io/Writer;").await?;
             if out.is_null() {
-                let mut this = this.clone();
-                jvm.put_field(&mut this, "java/io/PrintWriter", "trouble", "Z", true).await?;
+                let this = this.clone();
+                jvm.put_field(&this, "java/io/PrintWriter", "trouble", "Z", true).await?;
                 return Ok(());
             }
 
@@ -548,13 +548,13 @@ impl PrintWriter {
 
             match jvm.invoke_virtual(&out, "java/io/Writer", "close", "()V", ()).await {
                 Ok(()) => {
-                    let mut this = this.clone();
+                    let this = this.clone();
                     let closed: ClassInstanceRef<Writer> = None.into();
-                    jvm.put_field(&mut this, "java/io/PrintWriter", "out", "Ljava/io/Writer;", closed).await
+                    jvm.put_field(&this, "java/io/PrintWriter", "out", "Ljava/io/Writer;", closed).await
                 }
                 Err(JavaError::JavaException(exception)) if jvm.is_instance(&*exception, "java/io/IOException") => {
-                    let mut this = this.clone();
-                    jvm.put_field(&mut this, "java/io/PrintWriter", "trouble", "Z", true).await
+                    let this = this.clone();
+                    jvm.put_field(&this, "java/io/PrintWriter", "trouble", "Z", true).await
                 }
                 Err(error) => Err(error),
             }
@@ -581,8 +581,8 @@ impl PrintWriter {
     }
 
     #[method(protected)]
-    async fn set_error(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
-        jvm.put_field(&mut this, "java/io/PrintWriter", "trouble", "Z", true).await
+    async fn set_error(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
+        jvm.put_field(&this, "java/io/PrintWriter", "trouble", "Z", true).await
     }
 
     #[method(public, varargs)]
@@ -744,8 +744,8 @@ impl PrintWriter {
         match result {
             Ok(()) => Ok(()),
             Err(JavaError::JavaException(exception)) if jvm.is_instance(&*exception, "java/io/IOException") => {
-                let mut this = this.clone();
-                jvm.put_field(&mut this, "java/io/PrintWriter", "trouble", "Z", true).await
+                let this = this.clone();
+                jvm.put_field(&this, "java/io/PrintWriter", "trouble", "Z", true).await
             }
             Err(error) => Err(error),
         }

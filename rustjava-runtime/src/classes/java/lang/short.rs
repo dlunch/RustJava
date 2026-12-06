@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, format};
+use alloc::{format, sync::Arc};
 
 use jvm::{
     ClassInstance, ClassInstanceRef, Jvm, Result,
@@ -40,9 +40,9 @@ impl Short {
     }
 
     #[method(constructor, public)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, value: i16) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: i16) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Number", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/lang/Short", "value", "S", value).await
+        jvm.put_field(&this, "java/lang/Short", "value", "S", value).await
     }
 
     #[method(constructor, public)]
@@ -50,9 +50,9 @@ impl Short {
         let value: i16 = jvm
             .invoke_static("java/lang/Short", "parseShort", "(Ljava/lang/String;)S", (value,))
             .await?;
-        let mut this = this;
+        let this = this;
         let _: () = jvm.invoke_special(&this, "java/lang/Number", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/lang/Short", "value", "S", value).await
+        jvm.put_field(&this, "java/lang/Short", "value", "S", value).await
     }
 
     #[method(public, static)]
@@ -100,7 +100,7 @@ impl Short {
 
     #[method(public, static)]
     async fn decode(jvm: &Jvm, _: &mut RuntimeContext, value: ClassInstanceRef<String>) -> Result<ClassInstanceRef<Self>> {
-        let integer: Box<dyn ClassInstance> = jvm
+        let integer: Arc<dyn ClassInstance> = jvm
             .invoke_static("java/lang/Integer", "decode", "(Ljava/lang/String;)Ljava/lang/Integer;", (value,))
             .await?;
         let value: i32 = jvm.invoke_virtual(&integer, "java/lang/Integer", "intValue", "()I", ()).await?;

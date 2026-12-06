@@ -1,4 +1,4 @@
-use alloc::boxed::Box;
+use alloc::sync::Arc;
 
 use jvm::{ClassInstance, ClassInstanceRef, JavaChar, Jvm, Result, runtime::JavaLangString};
 use jvm_class_proto::{java_class, java_methods};
@@ -54,7 +54,7 @@ impl File {
     }
 
     #[method(constructor, public)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, pathname: ClassInstanceRef<String>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, pathname: ClassInstanceRef<String>) -> Result<()> {
         tracing::debug!("java.io.File::<init>({this:?}, {pathname:?})");
         if pathname.is_null() {
             return Err(jvm.exception("java/lang/NullPointerException", "argument is null").await);
@@ -62,7 +62,7 @@ impl File {
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
 
-        jvm.put_field(&mut this, "java/io/File", "path", "Ljava/lang/String;", pathname).await?;
+        jvm.put_field(&this, "java/io/File", "path", "Ljava/lang/String;", pathname).await?;
 
         Ok(())
     }
@@ -78,7 +78,7 @@ impl File {
     async fn exists(jvm: &Jvm, context: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<bool> {
         tracing::debug!("java.io.File::exists({this:?})");
 
-        let path: Box<dyn ClassInstance> = jvm.invoke_virtual(&this, "java/io/File", "getPath", "()Ljava/lang/String;", ()).await?;
+        let path: Arc<dyn ClassInstance> = jvm.invoke_virtual(&this, "java/io/File", "getPath", "()Ljava/lang/String;", ()).await?;
         let path = JavaLangString::to_rust_string(jvm, &path).await?;
 
         Ok(context.metadata(&path).await.is_ok())
@@ -88,7 +88,7 @@ impl File {
     async fn is_directory(jvm: &Jvm, context: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<bool> {
         tracing::debug!("java.io.File::isDirectory({this:?})");
 
-        let path: Box<dyn ClassInstance> = jvm.invoke_virtual(&this, "java/io/File", "getPath", "()Ljava/lang/String;", ()).await?;
+        let path: Arc<dyn ClassInstance> = jvm.invoke_virtual(&this, "java/io/File", "getPath", "()Ljava/lang/String;", ()).await?;
         let path = JavaLangString::to_rust_string(jvm, &path).await?;
 
         Ok(context.metadata(&path).await.is_ok_and(|x| x.r#type == FileType::Directory))
@@ -98,7 +98,7 @@ impl File {
     async fn is_file(jvm: &Jvm, context: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<bool> {
         tracing::debug!("java.io.File::isFile({this:?})");
 
-        let path: Box<dyn ClassInstance> = jvm.invoke_virtual(&this, "java/io/File", "getPath", "()Ljava/lang/String;", ()).await?;
+        let path: Arc<dyn ClassInstance> = jvm.invoke_virtual(&this, "java/io/File", "getPath", "()Ljava/lang/String;", ()).await?;
         let path = JavaLangString::to_rust_string(jvm, &path).await?;
 
         Ok(context.metadata(&path).await.is_ok_and(|x| x.r#type == FileType::File))
@@ -108,7 +108,7 @@ impl File {
     async fn delete(jvm: &Jvm, context: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<bool> {
         tracing::debug!("java.io.File::delete({this:?})");
 
-        let path: Box<dyn ClassInstance> = jvm.invoke_virtual(&this, "java/io/File", "getPath", "()Ljava/lang/String;", ()).await?;
+        let path: Arc<dyn ClassInstance> = jvm.invoke_virtual(&this, "java/io/File", "getPath", "()Ljava/lang/String;", ()).await?;
         let path = JavaLangString::to_rust_string(jvm, &path).await?;
 
         Ok(context.unlink(&path).await.is_ok())
@@ -118,7 +118,7 @@ impl File {
     async fn length(jvm: &Jvm, context: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<i64> {
         tracing::debug!("java.io.File::length({this:?})");
 
-        let path: Box<dyn ClassInstance> = jvm.invoke_virtual(&this, "java/io/File", "getPath", "()Ljava/lang/String;", ()).await?;
+        let path: Arc<dyn ClassInstance> = jvm.invoke_virtual(&this, "java/io/File", "getPath", "()Ljava/lang/String;", ()).await?;
         let path = JavaLangString::to_rust_string(jvm, &path).await?;
 
         // File.length() is 0 when the file does not exist

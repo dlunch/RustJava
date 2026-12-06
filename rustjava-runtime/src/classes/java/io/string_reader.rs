@@ -24,7 +24,7 @@ pub struct StringReader {
 #[java_methods]
 impl StringReader {
     #[method(constructor, public)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, value: ClassInstanceRef<String>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: ClassInstanceRef<String>) -> Result<()> {
         tracing::debug!("java.io.StringReader::<init>({this:?}, {value:?})");
 
         if value.is_null() {
@@ -32,11 +32,10 @@ impl StringReader {
         }
         let _: () = jvm.invoke_special(&this, "java/io/Reader", "<init>", "()V", ()).await?;
         let length: i32 = jvm.invoke_virtual(&value, "java/lang/String", "length", "()I", ()).await?;
-        jvm.put_field(&mut this, "java/io/StringReader", "str", "Ljava/lang/String;", value)
-            .await?;
-        jvm.put_field(&mut this, "java/io/StringReader", "length", "I", length).await?;
-        jvm.put_field(&mut this, "java/io/StringReader", "next", "I", 0).await?;
-        jvm.put_field(&mut this, "java/io/StringReader", "mark", "I", 0).await
+        jvm.put_field(&this, "java/io/StringReader", "str", "Ljava/lang/String;", value).await?;
+        jvm.put_field(&this, "java/io/StringReader", "length", "I", length).await?;
+        jvm.put_field(&this, "java/io/StringReader", "next", "I", 0).await?;
+        jvm.put_field(&this, "java/io/StringReader", "mark", "I", 0).await
     }
 
     async fn with_lock<T, F>(jvm: &Jvm, lock: &ClassInstanceRef<Object>, operation: F) -> Result<T>
@@ -64,7 +63,7 @@ impl StringReader {
         Self::with_lock(jvm, &lock, Self::read_char_locked(jvm, this)).await
     }
 
-    async fn read_char_locked(jvm: &Jvm, mut this: ClassInstanceRef<Self>) -> Result<i32> {
+    async fn read_char_locked(jvm: &Jvm, this: ClassInstanceRef<Self>) -> Result<i32> {
         tracing::debug!("java.io.StringReader::read({this:?})");
 
         let value: ClassInstanceRef<String> = jvm.get_field(&this, "java/io/StringReader", "str", "Ljava/lang/String;").await?;
@@ -77,7 +76,7 @@ impl StringReader {
             return Ok(-1);
         }
         let result: JavaChar = jvm.invoke_virtual(&value, "java/lang/String", "charAt", "(I)C", (next,)).await?;
-        jvm.put_field(&mut this, "java/io/StringReader", "next", "I", next + 1).await?;
+        jvm.put_field(&this, "java/io/StringReader", "next", "I", next + 1).await?;
         Ok(result as i32)
     }
 
@@ -96,7 +95,7 @@ impl StringReader {
 
     async fn read_locked(
         jvm: &Jvm,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         target: ClassInstanceRef<Array<JavaChar>>,
         offset: i32,
         length: i32,
@@ -127,7 +126,7 @@ impl StringReader {
         let _: () = jvm
             .invoke_virtual(&value, "java/lang/String", "getChars", "(II[CI)V", (next, next + copied, target, offset))
             .await?;
-        jvm.put_field(&mut this, "java/io/StringReader", "next", "I", next + copied).await?;
+        jvm.put_field(&this, "java/io/StringReader", "next", "I", next + copied).await?;
         Ok(copied)
     }
 
@@ -137,7 +136,7 @@ impl StringReader {
         Self::with_lock(jvm, &lock, Self::skip_locked(jvm, this, amount)).await
     }
 
-    async fn skip_locked(jvm: &Jvm, mut this: ClassInstanceRef<Self>, amount: i64) -> Result<i64> {
+    async fn skip_locked(jvm: &Jvm, this: ClassInstanceRef<Self>, amount: i64) -> Result<i64> {
         tracing::debug!("java.io.StringReader::skip({this:?}, {amount})");
 
         let value: ClassInstanceRef<String> = jvm.get_field(&this, "java/io/StringReader", "str", "Ljava/lang/String;").await?;
@@ -150,8 +149,7 @@ impl StringReader {
         let next: i32 = jvm.get_field(&this, "java/io/StringReader", "next", "I").await?;
         let length: i32 = jvm.get_field(&this, "java/io/StringReader", "length", "I").await?;
         let skipped = amount.min((length - next) as i64);
-        jvm.put_field(&mut this, "java/io/StringReader", "next", "I", next + skipped as i32)
-            .await?;
+        jvm.put_field(&this, "java/io/StringReader", "next", "I", next + skipped as i32).await?;
         Ok(skipped)
     }
 
@@ -188,13 +186,13 @@ impl StringReader {
         Self::with_lock(jvm, &lock, Self::mark_locked(jvm, this)).await
     }
 
-    async fn mark_locked(jvm: &Jvm, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn mark_locked(jvm: &Jvm, this: ClassInstanceRef<Self>) -> Result<()> {
         let value: ClassInstanceRef<String> = jvm.get_field(&this, "java/io/StringReader", "str", "Ljava/lang/String;").await?;
         if value.is_null() {
             return Err(jvm.exception("java/io/IOException", "Stream closed").await);
         }
         let next: i32 = jvm.get_field(&this, "java/io/StringReader", "next", "I").await?;
-        jvm.put_field(&mut this, "java/io/StringReader", "mark", "I", next).await
+        jvm.put_field(&this, "java/io/StringReader", "mark", "I", next).await
     }
 
     #[method(public)]
@@ -203,7 +201,7 @@ impl StringReader {
         Self::with_lock(jvm, &lock, Self::reset_locked(jvm, this)).await
     }
 
-    async fn reset_locked(jvm: &Jvm, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn reset_locked(jvm: &Jvm, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.io.StringReader::reset({this:?})");
 
         let value: ClassInstanceRef<String> = jvm.get_field(&this, "java/io/StringReader", "str", "Ljava/lang/String;").await?;
@@ -211,7 +209,7 @@ impl StringReader {
             return Err(jvm.exception("java/io/IOException", "Stream closed").await);
         }
         let mark: i32 = jvm.get_field(&this, "java/io/StringReader", "mark", "I").await?;
-        jvm.put_field(&mut this, "java/io/StringReader", "next", "I", mark).await
+        jvm.put_field(&this, "java/io/StringReader", "next", "I", mark).await
     }
 
     #[method(public)]
@@ -220,11 +218,11 @@ impl StringReader {
         Self::with_lock(jvm, &lock, Self::close_locked(jvm, this)).await
     }
 
-    async fn close_locked(jvm: &Jvm, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn close_locked(jvm: &Jvm, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.io.StringReader::close({this:?})");
 
         let null_string: ClassInstanceRef<String> = None.into();
-        jvm.put_field(&mut this, "java/io/StringReader", "str", "Ljava/lang/String;", null_string)
+        jvm.put_field(&this, "java/io/StringReader", "str", "Ljava/lang/String;", null_string)
             .await
     }
 }

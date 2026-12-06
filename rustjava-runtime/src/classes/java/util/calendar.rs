@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, vec};
+use alloc::{sync::Arc, vec};
 
 use jvm::{Array, ClassInstance, ClassInstanceRef, Jvm, Result};
 use jvm_class_proto::{java_class, java_methods};
@@ -55,26 +55,26 @@ impl Calendar {
     }
 
     #[method(constructor, protected)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.util.Calendar::<init>({this:?})");
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
 
         // TODO constant
         let fields = jvm.instantiate_array("I", 17).await?;
-        jvm.put_field(&mut this, "java/util/Calendar", "fields", "[I", fields).await?;
+        jvm.put_field(&this, "java/util/Calendar", "fields", "[I", fields).await?;
         let time_zone: ClassInstanceRef<TimeZone> = jvm
             .invoke_static("java/util/TimeZone", "getDefault", "()Ljava/util/TimeZone;", ())
             .await?;
-        jvm.put_field(&mut this, "java/util/Calendar", "timeZone", "Ljava/util/TimeZone;", time_zone)
+        jvm.put_field(&this, "java/util/Calendar", "timeZone", "Ljava/util/TimeZone;", time_zone)
             .await?;
-        jvm.put_field(&mut this, "java/util/Calendar", "lenient", "Z", true).await?;
+        jvm.put_field(&this, "java/util/Calendar", "lenient", "Z", true).await?;
 
         Ok(())
     }
 
     #[method(public, final)]
-    async fn set_time(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, date: ClassInstanceRef<Date>) -> Result<()> {
+    async fn set_time(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, date: ClassInstanceRef<Date>) -> Result<()> {
         tracing::debug!("java.util.Calendar::setTime({this:?}, {date:?})");
 
         if date.is_null() {
@@ -82,7 +82,7 @@ impl Calendar {
         }
 
         let time: i64 = jvm.invoke_virtual(&date, "java/util/Date", "getTime", "()J", ()).await?;
-        jvm.put_field(&mut this, "java/util/Calendar", "time", "J", time).await?;
+        jvm.put_field(&this, "java/util/Calendar", "time", "J", time).await?;
 
         let _: () = jvm.invoke_virtual(&this, "java/util/Calendar", "computeFields", "()V", ()).await?;
 
@@ -100,10 +100,10 @@ impl Calendar {
     }
 
     #[method(public)]
-    async fn set_time_in_millis(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, time: i64) -> Result<()> {
+    async fn set_time_in_millis(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, time: i64) -> Result<()> {
         tracing::debug!("java.util.Calendar::setTimeInMillis({this:?}, {time:?})");
 
-        jvm.put_field(&mut this, "java/util/Calendar", "time", "J", time).await?;
+        jvm.put_field(&this, "java/util/Calendar", "time", "J", time).await?;
         jvm.invoke_virtual(&this, "java/util/Calendar", "computeFields", "()V", ()).await
     }
 
@@ -120,10 +120,10 @@ impl Calendar {
     }
 
     #[method(public)]
-    async fn set_time_zone(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, time_zone: ClassInstanceRef<TimeZone>) -> Result<()> {
+    async fn set_time_zone(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, time_zone: ClassInstanceRef<TimeZone>) -> Result<()> {
         tracing::debug!("java.util.Calendar::setTimeZone({this:?}, {time_zone:?})");
         let has_time_zone = !time_zone.is_null();
-        jvm.put_field(&mut this, "java/util/Calendar", "timeZone", "Ljava/util/TimeZone;", time_zone)
+        jvm.put_field(&this, "java/util/Calendar", "timeZone", "Ljava/util/TimeZone;", time_zone)
             .await?;
         if has_time_zone {
             let _: () = jvm.invoke_virtual(&this, "java/util/Calendar", "computeFields", "()V", ()).await?;
@@ -138,9 +138,9 @@ impl Calendar {
     }
 
     #[method(public)]
-    async fn set_lenient(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, lenient: bool) -> Result<()> {
+    async fn set_lenient(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, lenient: bool) -> Result<()> {
         tracing::debug!("java.util.Calendar::setLenient({this:?}, {lenient:?})");
-        jvm.put_field(&mut this, "java/util/Calendar", "lenient", "Z", lenient).await
+        jvm.put_field(&this, "java/util/Calendar", "lenient", "Z", lenient).await
     }
 
     #[method(public)]
@@ -244,8 +244,8 @@ impl Calendar {
             return Err(jvm.exception("java/lang/ArrayIndexOutOfBoundsException", "calendar field").await);
         }
 
-        let mut fields = jvm.get_field(&this, "java/util/Calendar", "fields", "[I").await?;
-        jvm.store_array(&mut fields, field as usize, vec![value]).await?;
+        let fields: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/util/Calendar", "fields", "[I").await?;
+        jvm.store_array(&fields, field as usize, vec![value]).await?;
 
         let _: () = jvm.invoke_virtual(&this, "java/util/Calendar", "computeTime", "()V", ()).await?;
         let _: () = jvm.invoke_virtual(&this, "java/util/Calendar", "computeFields", "()V", ()).await?;
@@ -266,7 +266,7 @@ impl Calendar {
             return Err(jvm.exception("java/lang/ArrayIndexOutOfBoundsException", "calendar field").await);
         }
 
-        let fields: Box<dyn ClassInstance> = jvm.get_field(&this, "java/util/Calendar", "fields", "[I").await?;
+        let fields: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/util/Calendar", "fields", "[I").await?;
         let value = jvm.load_array(&fields, field as usize, 1).await?[0];
 
         Ok(value)

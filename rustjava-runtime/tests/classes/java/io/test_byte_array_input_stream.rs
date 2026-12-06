@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use jvm::{Array, ClassInstance, ClassInstanceRef, JavaError, Result};
 
 use test_utils::test_jvm;
@@ -7,13 +9,13 @@ async fn null_byte_arrays_throw_null_pointer_exception() -> Result<()> {
     let jvm = test_jvm().await?;
     let null: ClassInstanceRef<Array<i8>> = None.into();
 
-    let result: Result<Box<dyn ClassInstance>> = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (null.clone(),)).await;
+    let result: Result<Arc<dyn ClassInstance>> = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (null.clone(),)).await;
     let Err(JavaError::JavaException(exception)) = result else {
         panic!("null constructor buffer must throw NullPointerException");
     };
     assert!(jvm.is_instance(&*exception, "java/lang/NullPointerException"));
 
-    let result: Result<Box<dyn ClassInstance>> = jvm.new_class("java/io/ByteArrayInputStream", "([BII)V", (null.clone(), 0, 0)).await;
+    let result: Result<Arc<dyn ClassInstance>> = jvm.new_class("java/io/ByteArrayInputStream", "([BII)V", (null.clone(), 0, 0)).await;
     let Err(JavaError::JavaException(exception)) = result else {
         panic!("null ranged constructor buffer must throw NullPointerException");
     };
@@ -45,8 +47,8 @@ async fn null_byte_arrays_throw_null_pointer_exception() -> Result<()> {
 async fn test_mark_reset() -> Result<()> {
     let jvm = test_jvm().await?;
 
-    let mut buffer = jvm.instantiate_array("B", 5).await?;
-    jvm.array_raw_buffer_mut(&mut buffer).await?.write(0, &[10, 20, 30, 40, 50])?;
+    let buffer = jvm.instantiate_array("B", 5).await?;
+    buffer.as_array_instance().unwrap().write(0, &[10, 20, 30, 40, 50])?;
 
     let stream = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (buffer,)).await?;
 
@@ -72,8 +74,8 @@ async fn test_mark_reset() -> Result<()> {
 async fn test_input_stream_default_contract() -> Result<()> {
     let jvm = test_jvm().await?;
 
-    let mut data = jvm.instantiate_array("B", 3).await?;
-    jvm.store_array(&mut data, 0, [10i8, 20, 30]).await?;
+    let data = jvm.instantiate_array("B", 3).await?;
+    jvm.store_array(&data, 0, [10i8, 20, 30]).await?;
     let stream = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (data,)).await?;
     let target = jvm.instantiate_array("B", 5).await?;
 
@@ -102,8 +104,8 @@ async fn test_input_stream_default_contract() -> Result<()> {
     };
     assert!(jvm.is_instance(&*exception, "java/lang/IndexOutOfBoundsException"));
 
-    let mut data = jvm.instantiate_array("B", 3).await?;
-    jvm.store_array(&mut data, 0, [1i8, 2, 3]).await?;
+    let data = jvm.instantiate_array("B", 3).await?;
+    jvm.store_array(&data, 0, [1i8, 2, 3]).await?;
     let stream = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (data,)).await?;
     assert_eq!(
         jvm.invoke_special::<_, i64>(&stream, "java/io/InputStream", "skip", "(J)J", (2i64,))

@@ -71,8 +71,8 @@ async fn test_data_input_stream() -> Result<()> {
     ];
     let data_len = data.len();
 
-    let mut data_array = jvm.instantiate_array("B", data_len).await?;
-    jvm.array_raw_buffer_mut(&mut data_array).await?.write(0, &data)?;
+    let data_array = jvm.instantiate_array("B", data_len).await?;
+    data_array.as_array_instance().unwrap().write(0, &data)?;
 
     let input_stream = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (data_array,)).await?;
     let data_input_stream = jvm
@@ -139,8 +139,8 @@ async fn test_data_input_stream_high_bit() -> Result<()> {
     ]);
     let data_len = data.len();
 
-    let mut data_array = jvm.instantiate_array("B", data_len).await?;
-    jvm.array_raw_buffer_mut(&mut data_array).await?.write(0, &data)?;
+    let data_array = jvm.instantiate_array("B", data_len).await?;
+    data_array.as_array_instance().unwrap().write(0, &data)?;
 
     let input_stream = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (data_array,)).await?;
     let data_input_stream = jvm
@@ -193,7 +193,7 @@ async fn test_data_input_stream_high_bit() -> Result<()> {
         )
         .await?;
     let mut buffer = vec![0; 6];
-    jvm.array_raw_buffer(&array).await?.read(0, &mut buffer)?;
+    array.as_array_instance().unwrap().read(0, &mut buffer)?;
     assert_eq!(buffer, vec![0x10, 0x11, 0x12, 0x13, 0x14, 0x15]);
 
     let skipped: i32 = jvm
@@ -225,8 +225,8 @@ async fn test_data_input_stream_high_bit() -> Result<()> {
 async fn test_skip_past_eof() -> Result<()> {
     let jvm = test_jvm().await?;
 
-    let mut buffer = jvm.instantiate_array("B", 5).await?;
-    jvm.array_raw_buffer_mut(&mut buffer).await?.write(0, b"hello")?;
+    let buffer = jvm.instantiate_array("B", 5).await?;
+    buffer.as_array_instance().unwrap().write(0, b"hello")?;
 
     let bais = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (buffer,)).await?;
     let dis = jvm.new_class("java/io/DataInputStream", "(Ljava/io/InputStream;)V", (bais,)).await?;

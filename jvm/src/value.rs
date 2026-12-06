@@ -1,4 +1,4 @@
-use alloc::boxed::Box;
+use alloc::sync::Arc;
 
 use jvm_types::JavaType;
 
@@ -17,7 +17,7 @@ pub enum JavaValue {
     Long(i64),
     Float(f32),
     Double(f64),
-    Object(Option<Box<dyn ClassInstance>>),
+    Object(Option<Arc<dyn ClassInstance>>),
 }
 
 impl JavaValue {
@@ -111,7 +111,7 @@ impl From<JavaValue> for f64 {
     }
 }
 
-impl<'a> From<&'a JavaValue> for &'a Option<Box<dyn ClassInstance>> {
+impl<'a> From<&'a JavaValue> for &'a Option<Arc<dyn ClassInstance>> {
     fn from(x: &'a JavaValue) -> Self {
         match x {
             JavaValue::Object(x) => x,
@@ -120,7 +120,7 @@ impl<'a> From<&'a JavaValue> for &'a Option<Box<dyn ClassInstance>> {
     }
 }
 
-impl From<JavaValue> for Option<Box<dyn ClassInstance>> {
+impl From<JavaValue> for Option<Arc<dyn ClassInstance>> {
     fn from(x: JavaValue) -> Self {
         match x {
             JavaValue::Object(x) => x,
@@ -129,7 +129,7 @@ impl From<JavaValue> for Option<Box<dyn ClassInstance>> {
     }
 }
 
-impl From<JavaValue> for Box<dyn ClassInstance> {
+impl From<JavaValue> for Arc<dyn ClassInstance> {
     fn from(x: JavaValue) -> Self {
         match x {
             JavaValue::Object(x) => x.unwrap(),
@@ -195,14 +195,14 @@ impl From<f64> for JavaValue {
     }
 }
 
-impl From<Box<dyn ClassInstance>> for JavaValue {
-    fn from(x: Box<dyn ClassInstance>) -> Self {
+impl From<Arc<dyn ClassInstance>> for JavaValue {
+    fn from(x: Arc<dyn ClassInstance>) -> Self {
         JavaValue::Object(Some(x))
     }
 }
 
-impl From<Option<Box<dyn ClassInstance>>> for JavaValue {
-    fn from(x: Option<Box<dyn ClassInstance>>) -> Self {
+impl From<Option<Arc<dyn ClassInstance>>> for JavaValue {
+    fn from(x: Option<Arc<dyn ClassInstance>>) -> Self {
         JavaValue::Object(x)
     }
 }

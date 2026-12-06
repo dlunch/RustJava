@@ -1,28 +1,28 @@
-use alloc::boxed::Box;
+use alloc::{boxed::Box, sync::Arc};
 use core::{
     fmt::{self, Debug, Formatter},
     marker::PhantomData,
-    ops::{Deref, DerefMut},
+    ops::Deref,
 };
 
-use dyn_clone::{DynClone, clone_trait_object};
 use dyn_hash::{DynHash, hash_trait_object};
 
 use crate::{ArrayClassInstance, ClassDefinition, Field, Result, as_any::AsAny, value::JavaValue};
 
+/// A Java object, shared through `Arc` handles and therefore mutated through `&self`.
+///
+/// The collector calls `destroy` once the object is unreachable; that, not the last handle being dropped, is where an
+/// implementation releases storage it manages itself.
 #[async_trait::async_trait]
-pub trait ClassInstance: Sync + Send + AsAny + Debug + DynHash + DynClone + 'static {
-    fn destroy(self: Box<Self>);
+pub trait ClassInstance: Sync + Send + AsAny + Debug + DynHash + 'static {
+    fn destroy(&self);
     fn identity(&self) -> usize;
-    fn shallow_clone(&self) -> Result<Box<dyn ClassInstance>>;
+    fn shallow_clone(&self) -> Result<Arc<dyn ClassInstance>>;
     fn class_definition(&self) -> Box<dyn ClassDefinition>;
     fn equals(&self, other: &dyn ClassInstance) -> Result<bool>;
     fn get_field(&self, field: &dyn Field) -> Result<JavaValue>;
-    fn put_field(&mut self, field: &dyn Field, value: JavaValue) -> Result<()>;
+    fn put_field(&self, field: &dyn Field, value: JavaValue) -> Result<()>;
     fn as_array_instance(&self) -> Option<&dyn ArrayClassInstance> {
-        None
-    }
-    fn as_array_instance_mut(&mut self) -> Option<&mut dyn ArrayClassInstance> {
         None
     }
 }
@@ -43,13 +43,12 @@ impl AsClassInstance for dyn ClassInstance {
     }
 }
 
-impl AsClassInstance for Box<dyn ClassInstance> {
+impl AsClassInstance for Arc<dyn ClassInstance> {
     fn as_class_instance(&self) -> &dyn ClassInstance {
         self.as_ref()
     }
 }
 
-clone_trait_object!(ClassInstance);
 hash_trait_object!(ClassInstance);
 
 impl Eq for dyn ClassInstance {}
@@ -64,12 +63,12 @@ pub struct Array<T>(PhantomData<T>);
 
 // typesafe wrapper for ClassInstance
 pub struct ClassInstanceRef<T> {
-    pub instance: Option<Box<dyn ClassInstance>>,
+    pub instance: Option<Arc<dyn ClassInstance>>,
     _phantom: PhantomData<T>,
 }
 
 impl<T> ClassInstanceRef<T> {
-    pub fn new(instance: Option<Box<dyn ClassInstance>>) -> Self {
+    pub fn new(instance: Option<Arc<dyn ClassInstance>>) -> Self {
         Self {
             instance,
             _phantom: PhantomData,
@@ -103,15 +102,9 @@ impl<T> Debug for ClassInstanceRef<T> {
 }
 
 impl<T> Deref for ClassInstanceRef<T> {
-    type Target = Box<dyn ClassInstance>;
+    type Target = Arc<dyn ClassInstance>;
     fn deref(&self) -> &Self::Target {
         self.instance.as_ref().unwrap()
-    }
-}
-
-impl<T> DerefMut for ClassInstanceRef<T> {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        self.instance.as_mut().unwrap()
     }
 }
 
@@ -127,8 +120,8 @@ impl<T> From<ClassInstanceRef<T>> for JavaValue {
     }
 }
 
-impl<T> From<Box<dyn ClassInstance>> for ClassInstanceRef<T> {
-    fn from(value: Box<dyn ClassInstance>) -> Self {
+impl<T> From<Arc<dyn ClassInstance>> for ClassInstanceRef<T> {
+    fn from(value: Arc<dyn ClassInstance>) -> Self {
         Self {
             instance: Some(value),
             _phantom: PhantomData,
@@ -136,8 +129,8 @@ impl<T> From<Box<dyn ClassInstance>> for ClassInstanceRef<T> {
     }
 }
 
-impl<T> From<Option<Box<dyn ClassInstance>>> for ClassInstanceRef<T> {
-    fn from(value: Option<Box<dyn ClassInstance>>) -> Self {
+impl<T> From<Option<Arc<dyn ClassInstance>>> for ClassInstanceRef<T> {
+    fn from(value: Option<Arc<dyn ClassInstance>>) -> Self {
         Self {
             instance: value,
             _phantom: PhantomData,
@@ -154,13 +147,13 @@ impl<T> From<JavaValue> for ClassInstanceRef<T> {
     }
 }
 
-impl<T> From<ClassInstanceRef<T>> for Box<dyn ClassInstance> {
+impl<T> From<ClassInstanceRef<T>> for Arc<dyn ClassInstance> {
     fn from(value: ClassInstanceRef<T>) -> Self {
         value.instance.unwrap()
     }
 }
 
-impl<T> From<ClassInstanceRef<T>> for Option<Box<dyn ClassInstance>> {
+impl<T> From<ClassInstanceRef<T>> for Option<Arc<dyn ClassInstance>> {
     fn from(value: ClassInstanceRef<T>) -> Self {
         value.instance
     }

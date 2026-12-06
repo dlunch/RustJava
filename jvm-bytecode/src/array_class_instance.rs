@@ -2,11 +2,12 @@ use alloc::{boxed::Box, sync::Arc, vec, vec::Vec};
 use core::{
     fmt::{self, Debug, Formatter},
     hash::{Hash, Hasher},
+    ptr,
 };
 
 use parking_lot::RwLock;
 
-use jvm::{ArrayClassDefinition, ArrayClassInstance, ArrayRawBuffer, ArrayRawBufferMut, ClassDefinition, ClassInstance, Field, JavaValue, Result};
+use jvm::{ArrayClassDefinition, ArrayClassInstance, ClassDefinition, ClassInstance, Field, JavaValue, Result};
 use jvm_types::JavaType;
 
 use crate::array_class_definition::ArrayClassDefinitionImpl;
@@ -17,16 +18,11 @@ enum ArrayElements {
     NonPrimitive(Vec<JavaValue>),
 }
 
-struct ArrayClassInstanceInner {
+pub struct ArrayClassInstanceImpl {
     class: Box<dyn ClassDefinition>,
     length: usize,
     element_type: JavaType,
     elements: RwLock<ArrayElements>,
-}
-
-#[derive(Clone)]
-pub struct ArrayClassInstanceImpl {
-    inner: Arc<ArrayClassInstanceInner>,
 }
 
 impl ArrayClassInstanceImpl {
@@ -42,12 +38,10 @@ impl ArrayClassInstanceImpl {
         };
 
         Self {
-            inner: Arc::new(ArrayClassInstanceInner {
-                class: Box::new(class.clone()),
-                length,
-                element_type,
-                elements: RwLock::new(elements),
-            }),
+            class: Box::new(class.clone()),
+            length,
+            element_type,
+            elements: RwLock::new(elements),
         }
     }
 
@@ -82,25 +76,23 @@ impl ArrayClassInstanceImpl {
 
 #[async_trait::async_trait]
 impl ClassInstance for ArrayClassInstanceImpl {
-    fn destroy(self: Box<Self>) {}
+    fn destroy(&self) {}
 
     fn identity(&self) -> usize {
-        Arc::as_ptr(&self.inner) as usize
+        self as *const Self as usize
     }
 
-    fn shallow_clone(&self) -> Result<Box<dyn ClassInstance>> {
-        Ok(Box::new(Self {
-            inner: Arc::new(ArrayClassInstanceInner {
-                class: self.inner.class.clone(),
-                length: self.inner.length,
-                element_type: self.inner.element_type.clone(),
-                elements: RwLock::new(self.inner.elements.read().clone()),
-            }),
+    fn shallow_clone(&self) -> Result<Arc<dyn ClassInstance>> {
+        Ok(Arc::new(Self {
+            class: self.class.clone(),
+            length: self.length,
+            element_type: self.element_type.clone(),
+            elements: RwLock::new(self.elements.read().clone()),
         }))
     }
 
     fn class_definition(&self) -> Box<dyn ClassDefinition> {
-        self.inner.class.clone()
+        self.class.clone()
     }
 
     fn equals(&self, other: &dyn ClassInstance) -> Result<bool> {
@@ -110,14 +102,10 @@ impl ClassInstance for ArrayClassInstanceImpl {
         }
         let other = other.unwrap();
 
-        Ok(Arc::ptr_eq(&self.inner, &other.inner))
+        Ok(ptr::eq(self, other))
     }
 
     fn as_array_instance(&self) -> Option<&dyn ArrayClassInstance> {
-        Some(self)
-    }
-
-    fn as_array_instance_mut(&mut self) -> Option<&mut dyn ArrayClassInstance> {
         Some(self)
     }
 
@@ -125,15 +113,15 @@ impl ClassInstance for ArrayClassInstanceImpl {
         panic!("Array classes do not have fields")
     }
 
-    fn put_field(&mut self, _field: &dyn Field, _value: JavaValue) -> Result<()> {
+    fn put_field(&self, _field: &dyn Field, _value: JavaValue) -> Result<()> {
         panic!("Array classes do not have fields")
     }
 }
 
 impl ArrayClassInstance for ArrayClassInstanceImpl {
-    fn store(&mut self, offset: usize, values: Box<[JavaValue]>) -> Result<()> {
-        match &mut *self.inner.elements.write() {
-            ArrayElements::Primitive(x) => match self.inner.element_type {
+    fn store(&self, offset: usize, values: Box<[JavaValue]>) -> Result<()> {
+        match &mut *self.elements.write() {
+            ArrayElements::Primitive(x) => match self.element_type {
                 JavaType::Boolean => Self::store_primitives(x, offset, values, |value| [bool::from(value) as u8]),
                 JavaType::Byte => Self::store_primitives(x, offset, values, |value| i8::from(value).to_le_bytes()),
                 JavaType::Char => Self::store_primitives(x, offset, values, |value| u16::from(value).to_le_bytes()),
@@ -153,8 +141,8 @@ impl ArrayClassInstance for ArrayClassInstanceImpl {
     }
 
     fn load(&self, offset: usize, length: usize) -> Result<Vec<JavaValue>> {
-        Ok(match &*self.inner.elements.read() {
-            ArrayElements::Primitive(x) => match self.inner.element_type {
+        Ok(match &*self.elements.read() {
+            ArrayElements::Primitive(x) => match self.element_type {
                 JavaType::Boolean => Self::load_primitives(x, offset, length, |bytes| JavaValue::Boolean(u8::from_le_bytes(bytes) != 0)),
                 JavaType::Byte => Self::load_primitives(x, offset, length, |bytes| JavaValue::Byte(i8::from_le_bytes(bytes))),
                 JavaType::Char => Self::load_primitives(x, offset, length, |bytes| JavaValue::Char(u16::from_le_bytes(bytes))),
@@ -170,31 +158,17 @@ impl ArrayClassInstance for ArrayClassInstanceImpl {
     }
 
     fn element_type(&self) -> JavaType {
-        self.inner.element_type.clone()
+        self.element_type.clone()
     }
 
     fn length(&self) -> usize {
-        self.inner.length
+        self.length
     }
-}
 
-impl Hash for ArrayClassInstanceImpl {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        Arc::as_ptr(&self.inner).hash(state);
-    }
-}
-
-impl Debug for ArrayClassInstanceImpl {
-    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        write!(f, "ArrayClassInstance({})", self.inner.class.name())
-    }
-}
-
-impl ArrayRawBuffer for ArrayClassInstanceImpl {
     fn read(&self, offset: usize, buffer: &mut [u8]) -> Result<()> {
-        match &*self.inner.elements.read() {
+        match &*self.elements.read() {
             ArrayElements::Primitive(x) => {
-                let start = offset * ArrayClassInstanceImpl::primitive_element_size(&self.inner.element_type);
+                let start = offset * ArrayClassInstanceImpl::primitive_element_size(&self.element_type);
                 let values_raw = &x[start..start + buffer.len()];
 
                 buffer.copy_from_slice(values_raw);
@@ -206,12 +180,10 @@ impl ArrayRawBuffer for ArrayClassInstanceImpl {
 
         Ok(())
     }
-}
 
-impl ArrayRawBufferMut for ArrayClassInstanceImpl {
-    fn write(&mut self, offset: usize, buffer: &[u8]) -> Result<()> {
-        if let ArrayElements::Primitive(x) = &mut *self.inner.elements.write() {
-            let start = offset * ArrayClassInstanceImpl::primitive_element_size(&self.inner.element_type);
+    fn write(&self, offset: usize, buffer: &[u8]) -> Result<()> {
+        if let ArrayElements::Primitive(x) = &mut *self.elements.write() {
+            let start = offset * ArrayClassInstanceImpl::primitive_element_size(&self.element_type);
 
             x[start..start + buffer.len()].copy_from_slice(buffer);
         } else {
@@ -219,5 +191,17 @@ impl ArrayRawBufferMut for ArrayClassInstanceImpl {
         }
 
         Ok(())
+    }
+}
+
+impl Hash for ArrayClassInstanceImpl {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        ptr::hash(self, state);
+    }
+}
+
+impl Debug for ArrayClassInstanceImpl {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        write!(f, "ArrayClassInstance({})", self.class.name())
     }
 }

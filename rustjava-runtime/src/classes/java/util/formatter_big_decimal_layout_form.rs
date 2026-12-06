@@ -49,8 +49,8 @@ impl FormatterBigDecimalLayoutForm {
             decimal_float.clone(),
         )
         .await?;
-        let mut values = jvm.instantiate_array("Ljava/util/Formatter$BigDecimalLayoutForm;", 2).await?;
-        jvm.store_array(&mut values, 0, [scientific, decimal_float]).await?;
+        let values = jvm.instantiate_array("Ljava/util/Formatter$BigDecimalLayoutForm;", 2).await?;
+        jvm.store_array(&values, 0, [scientific, decimal_float]).await?;
         jvm.put_static_field(
             "java/util/Formatter$BigDecimalLayoutForm",
             "$VALUES",
@@ -77,8 +77,8 @@ impl FormatterBigDecimalLayoutForm {
             .await?;
         let length = jvm.array_length(&values).await?;
         let contents: Vec<ClassInstanceRef<Self>> = jvm.load_array(&values, 0, length).await?;
-        let mut copy = jvm.instantiate_array("Ljava/util/Formatter$BigDecimalLayoutForm;", length).await?;
-        jvm.store_array(&mut copy, 0, contents).await?;
+        let copy = jvm.instantiate_array("Ljava/util/Formatter$BigDecimalLayoutForm;", length).await?;
+        jvm.store_array(&copy, 0, contents).await?;
         Ok(copy.into())
     }
 

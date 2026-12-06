@@ -20,7 +20,7 @@ pub struct CollectionsUnmodifiableList {
 #[java_methods]
 impl CollectionsUnmodifiableList {
     #[method(constructor, descriptor = "(Ljava/util/List;)V")]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, list: ClassInstanceRef<Object>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, list: ClassInstanceRef<Object>) -> Result<()> {
         let _: () = jvm
             .invoke_special(
                 &this,
@@ -30,7 +30,7 @@ impl CollectionsUnmodifiableList {
                 (list.clone(),),
             )
             .await?;
-        jvm.put_field(&mut this, "java/util/Collections$UnmodifiableList", "list", "Ljava/util/List;", list)
+        jvm.put_field(&this, "java/util/Collections$UnmodifiableList", "list", "Ljava/util/List;", list)
             .await
     }
 

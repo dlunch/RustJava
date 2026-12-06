@@ -1,4 +1,4 @@
-use alloc::vec;
+use alloc::{sync::Arc, vec};
 
 use jvm::{ClassInstance, ClassInstanceRef, JavaChar, JavaError, Result, runtime::JavaLangString};
 use rustjava_runtime::classes::java::lang::Object;
@@ -11,9 +11,9 @@ async fn test_string_writer() -> Result<()> {
 
     let string_writer = jvm.new_class("java/io/StringWriter", "()V", ()).await.unwrap();
 
-    let mut buf = jvm.instantiate_array("C", 3).await?;
+    let buf = jvm.instantiate_array("C", 3).await?;
 
-    jvm.store_array(&mut buf, 0, vec![b'a' as JavaChar, b'b' as JavaChar, b'c' as JavaChar])
+    jvm.store_array(&buf, 0, vec![b'a' as JavaChar, b'b' as JavaChar, b'c' as JavaChar])
         .await?;
 
     let _: () = jvm
@@ -68,7 +68,7 @@ async fn test_string_writer() -> Result<()> {
         .invoke_virtual(&string_writer, &string_writer.class_definition().name(), "close", "()V", ())
         .await?;
 
-    let string: Box<dyn ClassInstance> = jvm
+    let string: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &string_writer,
             &string_writer.class_definition().name(),

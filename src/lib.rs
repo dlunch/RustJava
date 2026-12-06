@@ -35,7 +35,7 @@ where
             .await
             .unwrap();
 
-        let trace: Box<dyn ClassInstance> = jvm
+        let trace: Arc<dyn ClassInstance> = jvm
             .invoke_virtual(&string_writer, "java/io/StringWriter", "toString", "()Ljava/lang/String;", [])
             .await
             .unwrap();
@@ -93,8 +93,8 @@ where
     for arg in args {
         java_args.push(JavaLangString::from_rust_string(jvm, arg.as_ref()).await?);
     }
-    let mut array = jvm.instantiate_array("Ljava/lang/String;", args.len()).await?;
-    jvm.store_array(&mut array, 0, java_args).await.unwrap();
+    let array = jvm.instantiate_array("Ljava/lang/String;", args.len()).await?;
+    jvm.store_array(&array, 0, java_args).await.unwrap();
 
     let normalized_name = main_class_name.replace('.', "/");
     let _: () = jvm
@@ -109,13 +109,13 @@ async fn get_jar_main_class(jvm: &Jvm, jar_path: &Path) -> Result<String> {
     let file = jvm.new_class("java/io/File", "(Ljava/lang/String;)V", (filename,)).await?;
     let jar_file = jvm.new_class("java/util/jar/JarFile", "(Ljava/io/File;)V", (file,)).await?;
 
-    let manifest: Option<Box<dyn ClassInstance>> = jvm
+    let manifest: Option<Arc<dyn ClassInstance>> = jvm
         .invoke_virtual(&jar_file, "java/util/jar/JarFile", "getManifest", "()Ljava/util/jar/Manifest;", ())
         .await?;
     let Some(manifest) = manifest else {
         return Err(jvm.exception("java/io/IOException", "JAR has no manifest").await);
     };
-    let attributes: Box<dyn ClassInstance> = jvm
+    let attributes: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &manifest,
             "java/util/jar/Manifest",
@@ -125,7 +125,7 @@ async fn get_jar_main_class(jvm: &Jvm, jar_path: &Path) -> Result<String> {
         )
         .await?;
 
-    let main_class: Option<Box<dyn ClassInstance>> = jvm
+    let main_class: Option<Arc<dyn ClassInstance>> = jvm
         .invoke_virtual(
             &attributes,
             "java/util/jar/Attributes",

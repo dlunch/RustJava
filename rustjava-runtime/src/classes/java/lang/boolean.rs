@@ -42,13 +42,13 @@ impl Boolean {
     }
 
     #[method(constructor, public)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, value: bool) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: bool) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/lang/Boolean", "value", "Z", value).await
+        jvm.put_field(&this, "java/lang/Boolean", "value", "Z", value).await
     }
 
     #[method(constructor, public)]
-    async fn init_string(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, value: ClassInstanceRef<String>) -> Result<()> {
+    async fn init_string(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: ClassInstanceRef<String>) -> Result<()> {
         let parsed = if value.is_null() {
             false
         } else {
@@ -56,7 +56,7 @@ impl Boolean {
         };
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/lang/Boolean", "value", "Z", parsed).await
+        jvm.put_field(&this, "java/lang/Boolean", "value", "Z", parsed).await
     }
 
     #[method(public)]

@@ -51,8 +51,8 @@ async fn test_arraycopy_checks_types_and_preserves_the_copied_prefix() -> Result
     }
 
     let string = JavaLangString::from_rust_string(&jvm, "copied").await?;
-    let mut source = jvm.instantiate_array("Ljava/lang/Object;", 3).await?;
-    jvm.store_array(&mut source, 0, [string.clone(), object, string.clone()]).await?;
+    let source = jvm.instantiate_array("Ljava/lang/Object;", 3).await?;
+    jvm.store_array(&source, 0, [string.clone(), object, string.clone()]).await?;
     let destination = jvm.instantiate_array("Ljava/lang/String;", 3).await?;
     for (offset, expected) in [(1, "java/lang/ArrayIndexOutOfBoundsException"), (0, "java/lang/ArrayStoreException")] {
         let result: Result<()> = jvm
@@ -81,9 +81,9 @@ async fn test_arraycopy_checks_types_and_preserves_the_copied_prefix() -> Result
 #[tokio::test]
 async fn test_arraycopy_preserves_primitive_values() -> Result<()> {
     async fn check<T: bytemuck::NoUninit + ArrayElement + Send>(jvm: &Jvm, descriptor: &str, values: [T; 2]) -> Result<()> {
-        let mut src = jvm.instantiate_array(descriptor, 2).await?;
+        let src = jvm.instantiate_array(descriptor, 2).await?;
         let dest = jvm.instantiate_array(descriptor, 2).await?;
-        jvm.store_array(&mut src, 0, values).await?;
+        jvm.store_array(&src, 0, values).await?;
         jvm.invoke_static::<_, ()>(
             "java/lang/System",
             "arraycopy",
@@ -110,8 +110,8 @@ async fn test_arraycopy_preserves_primitive_values() -> Result<()> {
 #[tokio::test]
 async fn test_arraycopy_overlapping_int_ranges() -> Result<()> {
     let jvm = create_test_jvm(Arc::new(TestRuntime::new(BTreeMap::new()))).await?;
-    let mut array = jvm.instantiate_array("I", 4).await?;
-    jvm.store_array(&mut array, 0, [1, -2, 3, 4]).await?;
+    let array = jvm.instantiate_array("I", 4).await?;
+    jvm.store_array(&array, 0, [1, -2, 3, 4]).await?;
     for (from, to, expected) in [(0, 1, [1, 1, -2, 3]), (1, 0, [1, -2, 3, 3])] {
         jvm.invoke_static::<_, ()>(
             "java/lang/System",
@@ -186,8 +186,8 @@ async fn sys_01_to_06_descriptors_streams_properties_and_identity_hash() -> Resu
         0x41
     );
 
-    let mut bytes = jvm.instantiate_array("B", 1).await?;
-    jvm.store_array(&mut bytes, 0, [7i8]).await?;
+    let bytes = jvm.instantiate_array("B", 1).await?;
+    jvm.store_array(&bytes, 0, [7i8]).await?;
     let replacement_in: ClassInstanceRef<InputStream> = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (bytes,)).await?.into();
     let _: () = jvm
         .invoke_static("java/lang/System", "setIn", "(Ljava/io/InputStream;)V", (replacement_in.clone(),))

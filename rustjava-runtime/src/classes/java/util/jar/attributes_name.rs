@@ -1,4 +1,4 @@
-use alloc::boxed::Box;
+use alloc::sync::Arc;
 
 use jvm::{ClassInstance, ClassInstanceRef, Jvm, Result, runtime::JavaLangString};
 use jvm_class_proto::{java_class, java_methods};
@@ -85,7 +85,7 @@ impl AttributesName {
     }
 
     #[method(constructor, public)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, name: ClassInstanceRef<String>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, name: ClassInstanceRef<String>) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
         if name.is_null() {
             return Err(jvm.exception("java/lang/NullPointerException", "name is null").await);
@@ -94,7 +94,7 @@ impl AttributesName {
         if !(1..=70).contains(&spelling.len()) || !spelling.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_') {
             return Err(jvm.exception("java/lang/IllegalArgumentException", "invalid attribute name").await);
         }
-        jvm.put_field(&mut this, "java/util/jar/Attributes$Name", "name", "Ljava/lang/String;", name)
+        jvm.put_field(&this, "java/util/jar/Attributes$Name", "name", "Ljava/lang/String;", name)
             .await
     }
 
@@ -103,10 +103,10 @@ impl AttributesName {
         if other.is_null() || !jvm.is_instance(&**other, "java/util/jar/Attributes$Name") {
             return Ok(false);
         }
-        let name: Box<dyn ClassInstance> = jvm
+        let name: Arc<dyn ClassInstance> = jvm
             .get_field(&this, "java/util/jar/Attributes$Name", "name", "Ljava/lang/String;")
             .await?;
-        let other_name: Box<dyn ClassInstance> = jvm
+        let other_name: Arc<dyn ClassInstance> = jvm
             .get_field(&other, "java/util/jar/Attributes$Name", "name", "Ljava/lang/String;")
             .await?;
         Ok(JavaLangString::to_rust_string(jvm, &name)
@@ -116,7 +116,7 @@ impl AttributesName {
 
     #[method(public)]
     async fn hash_code(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<i32> {
-        let name: Box<dyn ClassInstance> = jvm
+        let name: Arc<dyn ClassInstance> = jvm
             .get_field(&this, "java/util/jar/Attributes$Name", "name", "Ljava/lang/String;")
             .await?;
         let spelling = JavaLangString::to_rust_string(jvm, &name).await?;

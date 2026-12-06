@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, vec};
+use alloc::{sync::Arc, vec};
 
 use bytemuck::cast_slice;
 
@@ -32,7 +32,7 @@ impl FileOutputStream {
     async fn init_with_append(
         jvm: &Jvm,
         context: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         file: ClassInstanceRef<File>,
         append: bool,
     ) -> Result<()> {
@@ -41,7 +41,7 @@ impl FileOutputStream {
             return Err(jvm.exception("java/lang/NullPointerException", "argument is null").await);
         }
 
-        let path: Box<dyn ClassInstance> = jvm.invoke_virtual(&file, "java/io/File", "getPath", "()Ljava/lang/String;", ()).await?;
+        let path: Arc<dyn ClassInstance> = jvm.invoke_virtual(&file, "java/io/File", "getPath", "()Ljava/lang/String;", ()).await?;
         let path = JavaLangString::to_rust_string(jvm, &path).await?;
 
         let fd = context
@@ -62,16 +62,16 @@ impl FileOutputStream {
 
         let fd = FileDescriptor::from_fd(jvm, fd.unwrap()).await?;
         let _: () = jvm.invoke_special(&this, "java/io/OutputStream", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/io/FileOutputStream", "fd", "Ljava/io/FileDescriptor;", fd)
+        jvm.put_field(&this, "java/io/FileOutputStream", "fd", "Ljava/io/FileDescriptor;", fd)
             .await?;
-        jvm.put_field(&mut this, "java/io/FileOutputStream", "append", "Z", append).await
+        jvm.put_field(&this, "java/io/FileOutputStream", "append", "Z", append).await
     }
 
     #[method(constructor, public)]
     async fn init_with_file_descriptor(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         file_descriptor: ClassInstanceRef<FileDescriptor>,
     ) -> Result<()> {
         tracing::debug!("java.io.FileOutputStream::<init>({this:?}, {file_descriptor:?})");
@@ -81,9 +81,9 @@ impl FileOutputStream {
 
         let _: () = jvm.invoke_special(&this, "java/io/OutputStream", "<init>", "()V", ()).await?;
 
-        jvm.put_field(&mut this, "java/io/FileOutputStream", "fd", "Ljava/io/FileDescriptor;", file_descriptor)
+        jvm.put_field(&this, "java/io/FileOutputStream", "fd", "Ljava/io/FileDescriptor;", file_descriptor)
             .await?;
-        jvm.put_field(&mut this, "java/io/FileOutputStream", "append", "Z", false).await?;
+        jvm.put_field(&this, "java/io/FileOutputStream", "append", "Z", false).await?;
 
         Ok(())
     }
@@ -106,7 +106,7 @@ impl FileOutputStream {
         let mut file = FileDescriptor::file(jvm, context, fd).await?;
 
         let mut buf = vec![0; length as _];
-        jvm.array_raw_buffer(&buffer).await?.read(offset as _, &mut buf)?;
+        buffer.as_array_instance().unwrap().read(offset as _, &mut buf)?;
 
         let bytes = cast_slice(&buf);
         let mut written = 0;

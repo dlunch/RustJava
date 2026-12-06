@@ -17,23 +17,17 @@ impl LinkedListEntry {
     async fn init(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         element: ClassInstanceRef<Object>,
         next: ClassInstanceRef<Self>,
         previous: ClassInstanceRef<Self>,
     ) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/LinkedList$Entry", "element", "Ljava/lang/Object;", element)
+        jvm.put_field(&this, "java/util/LinkedList$Entry", "element", "Ljava/lang/Object;", element)
             .await?;
-        jvm.put_field(&mut this, "java/util/LinkedList$Entry", "next", "Ljava/util/LinkedList$Entry;", next)
+        jvm.put_field(&this, "java/util/LinkedList$Entry", "next", "Ljava/util/LinkedList$Entry;", next)
             .await?;
-        jvm.put_field(
-            &mut this,
-            "java/util/LinkedList$Entry",
-            "previous",
-            "Ljava/util/LinkedList$Entry;",
-            previous,
-        )
-        .await
+        jvm.put_field(&this, "java/util/LinkedList$Entry", "previous", "Ljava/util/LinkedList$Entry;", previous)
+            .await
     }
 }

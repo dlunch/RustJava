@@ -1,4 +1,4 @@
-use alloc::vec;
+use alloc::{sync::Arc, vec};
 
 use jvm::{Array, ClassInstance, ClassInstanceRef, JavaError, Result, runtime::JavaLangString};
 
@@ -111,13 +111,13 @@ async fn test_data_output_stream() -> Result<()> {
         )
         .await?;
 
-    let bytes: Box<dyn ClassInstance> = jvm
+    let bytes: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&stream, &stream.class_definition().name(), "toByteArray", "()[B", ())
         .await?;
 
     let length = jvm.array_length(&bytes).await?;
     let mut buf = vec![0; length];
-    jvm.array_raw_buffer(&bytes).await?.read(0, &mut buf)?;
+    bytes.as_array_instance().unwrap().read(0, &mut buf)?;
 
     assert_eq!(
         buf,
@@ -150,13 +150,13 @@ async fn test_data_output_stream_utf() -> Result<()> {
         )
         .await?;
 
-    let bytes: Box<dyn ClassInstance> = jvm
+    let bytes: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&stream, &stream.class_definition().name(), "toByteArray", "()[B", ())
         .await?;
 
     let length = jvm.array_length(&bytes).await?;
     let mut buf = vec![0; length];
-    jvm.array_raw_buffer(&bytes).await?.read(0, &mut buf)?;
+    bytes.as_array_instance().unwrap().read(0, &mut buf)?;
 
     assert_eq!(buf, vec![0, 12, b'h', b'e', b'l', b'l', b'o', b',', b' ', b'w', b'o', b'r', b'l', b'd']);
 
@@ -323,8 +323,8 @@ async fn test_data_stream_modified_utf_round_trip_and_malformed_input() -> Resul
     ] {
         let mut data = (payload.len() as u16).to_be_bytes().to_vec();
         data.extend_from_slice(payload);
-        let mut malformed = jvm.instantiate_array("B", data.len()).await?;
-        jvm.store_array(&mut malformed, 0, data.into_iter().map(|byte| byte as i8).collect::<Vec<_>>())
+        let malformed = jvm.instantiate_array("B", data.len()).await?;
+        jvm.store_array(&malformed, 0, data.into_iter().map(|byte| byte as i8).collect::<Vec<_>>())
             .await?;
         let input = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (malformed,)).await?;
         let data_input = jvm.new_class("java/io/DataInputStream", "(Ljava/io/InputStream;)V", (input,)).await?;

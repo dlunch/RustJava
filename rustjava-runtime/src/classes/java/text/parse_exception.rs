@@ -16,15 +16,14 @@ impl ParseException {
     async fn init(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         message: ClassInstanceRef<String>,
         error_offset: i32,
     ) -> Result<()> {
         let _: () = jvm
             .invoke_special(&this, "java/lang/Exception", "<init>", "(Ljava/lang/String;)V", (message,))
             .await?;
-        jvm.put_field(&mut this, "java/text/ParseException", "errorOffset", "I", error_offset)
-            .await
+        jvm.put_field(&this, "java/text/ParseException", "errorOffset", "I", error_offset).await
     }
 
     #[method(public)]

@@ -32,8 +32,8 @@ impl TreeSet {
     async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/util/AbstractSet", "<init>", "()V", ()).await?;
         let map: ClassInstanceRef<Object> = jvm.new_class("java/util/TreeMap", "()V", ()).await?.into();
-        let mut this = this;
-        jvm.put_field(&mut this, "java/util/TreeSet", "m", "Ljava/util/SortedMap;", map).await
+        let this = this;
+        jvm.put_field(&this, "java/util/TreeSet", "m", "Ljava/util/SortedMap;", map).await
     }
 
     #[method(constructor, descriptor = "(Ljava/util/Comparator;)V", public)]
@@ -43,8 +43,8 @@ impl TreeSet {
             .new_class("java/util/TreeMap", "(Ljava/util/Comparator;)V", (comparator,))
             .await?
             .into();
-        let mut this = this;
-        jvm.put_field(&mut this, "java/util/TreeSet", "m", "Ljava/util/SortedMap;", map).await
+        let this = this;
+        jvm.put_field(&this, "java/util/TreeSet", "m", "Ljava/util/SortedMap;", map).await
     }
 
     #[method(constructor, descriptor = "(Ljava/util/Collection;)V", public)]
@@ -77,12 +77,12 @@ impl TreeSet {
     }
 
     #[method(constructor, descriptor = "(Ljava/util/SortedMap;)V", private)]
-    async fn init_sorted_map(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, map: ClassInstanceRef<Object>) -> Result<()> {
+    async fn init_sorted_map(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, map: ClassInstanceRef<Object>) -> Result<()> {
         if map.is_null() {
             return Err(jvm.exception("java/lang/NullPointerException", "map").await);
         }
         let _: () = jvm.invoke_special(&this, "java/util/AbstractSet", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/TreeSet", "m", "Ljava/util/SortedMap;", map).await
+        jvm.put_field(&this, "java/util/TreeSet", "m", "Ljava/util/SortedMap;", map).await
     }
 
     #[method(public)]

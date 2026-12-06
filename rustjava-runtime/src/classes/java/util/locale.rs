@@ -367,7 +367,7 @@ impl Locale {
     async fn init(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         language: ClassInstanceRef<String>,
         country: ClassInstanceRef<String>,
         variant: ClassInstanceRef<String>,
@@ -388,12 +388,10 @@ impl Locale {
         let country = JavaLangString::from_rust_string(jvm, &country).await?;
         let variant = JavaLangString::from_rust_string(jvm, &variant).await?;
 
-        jvm.put_field(&mut this, "java/util/Locale", "language", "Ljava/lang/String;", language)
+        jvm.put_field(&this, "java/util/Locale", "language", "Ljava/lang/String;", language)
             .await?;
-        jvm.put_field(&mut this, "java/util/Locale", "country", "Ljava/lang/String;", country)
-            .await?;
-        jvm.put_field(&mut this, "java/util/Locale", "variant", "Ljava/lang/String;", variant)
-            .await?;
+        jvm.put_field(&this, "java/util/Locale", "country", "Ljava/lang/String;", country).await?;
+        jvm.put_field(&this, "java/util/Locale", "variant", "Ljava/lang/String;", variant).await?;
 
         Ok(())
     }
@@ -444,11 +442,11 @@ impl Locale {
             "CANADA",
             "CANADA_FRENCH",
         ];
-        let mut array: ClassInstanceRef<Array<Self>> = jvm.instantiate_array("Ljava/util/Locale;", fields.len()).await?.into();
+        let array: ClassInstanceRef<Array<Self>> = jvm.instantiate_array("Ljava/util/Locale;", fields.len()).await?.into();
 
         for (i, field) in fields.iter().enumerate() {
             let locale: ClassInstanceRef<Self> = jvm.get_static_field("java/util/Locale", field, "Ljava/util/Locale;").await?;
-            jvm.store_array(&mut array, i, iter::once(locale)).await?;
+            jvm.store_array(&array, i, iter::once(locale)).await?;
         }
 
         Ok(array)
@@ -469,10 +467,10 @@ impl Locale {
     }
 
     async fn string_array(jvm: &Jvm, values: &[&str]) -> Result<ClassInstanceRef<Array<String>>> {
-        let mut array: ClassInstanceRef<Array<String>> = jvm.instantiate_array("Ljava/lang/String;", values.len()).await?.into();
+        let array: ClassInstanceRef<Array<String>> = jvm.instantiate_array("Ljava/lang/String;", values.len()).await?.into();
         for (i, value) in values.iter().enumerate() {
             let value: ClassInstanceRef<String> = JavaLangString::from_rust_string(jvm, value).await?.into();
-            jvm.store_array(&mut array, i, iter::once(value)).await?;
+            jvm.store_array(&array, i, iter::once(value)).await?;
         }
         Ok(array)
     }

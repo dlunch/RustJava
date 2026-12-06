@@ -13,13 +13,13 @@ pub struct UnknownFormatConversionException {
 #[java_methods]
 impl UnknownFormatConversionException {
     #[method(constructor, public)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, conversion: ClassInstanceRef<String>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, conversion: ClassInstanceRef<String>) -> Result<()> {
         if conversion.is_null() {
             return Err(jvm.exception("java/lang/NullPointerException", "conversion is null").await);
         }
         let _: () = jvm.invoke_special(&this, "java/util/IllegalFormatException", "<init>", "()V", ()).await?;
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/UnknownFormatConversionException",
             "conversion",
             "Ljava/lang/String;",

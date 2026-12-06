@@ -25,9 +25,9 @@ impl FileDescriptor {
         tracing::debug!("java.io.FileDescriptor::<clinit>()");
 
         for (name, host_descriptor) in [("err", runtime.stderr()), ("in", runtime.stdin()), ("out", runtime.stdout())] {
-            let mut descriptor = jvm.new_class("java/io/FileDescriptor", "()V", []).await?;
+            let descriptor = jvm.new_class("java/io/FileDescriptor", "()V", []).await?;
             if let Ok(host_descriptor) = host_descriptor {
-                jvm.put_field(&mut descriptor, "java/io/FileDescriptor", "fd", "I", host_descriptor.id() as i32)
+                jvm.put_field(&descriptor, "java/io/FileDescriptor", "fd", "I", host_descriptor.id() as i32)
                     .await?;
             }
             jvm.put_static_field("java/io/FileDescriptor", name, "Ljava/io/FileDescriptor;", descriptor)
@@ -47,8 +47,8 @@ impl FileDescriptor {
     }
 
     pub async fn from_fd(jvm: &Jvm, fd: crate::FileDescriptorId) -> Result<ClassInstanceRef<Self>> {
-        let mut this = jvm.new_class("java/io/FileDescriptor", "()V", []).await?;
-        jvm.put_field(&mut this, "java/io/FileDescriptor", "fd", "I", fd.id() as i32).await?;
+        let this = jvm.new_class("java/io/FileDescriptor", "()V", []).await?;
+        jvm.put_field(&this, "java/io/FileDescriptor", "fd", "I", fd.id() as i32).await?;
 
         Ok(this.into())
     }

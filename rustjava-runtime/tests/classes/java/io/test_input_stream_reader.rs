@@ -30,15 +30,15 @@ impl OneByteInputStream {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, data: ClassInstanceRef<Array<i8>>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, data: ClassInstanceRef<Array<i8>>) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/io/InputStream", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "OneByteInputStream", "data", "[B", data).await?;
-        jvm.put_field(&mut this, "OneByteInputStream", "position", "I", 0).await?;
+        jvm.put_field(&this, "OneByteInputStream", "data", "[B", data).await?;
+        jvm.put_field(&this, "OneByteInputStream", "position", "I", 0).await?;
 
         Ok(())
     }
 
-    async fn read(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<i32> {
+    async fn read(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<i32> {
         let data: ClassInstanceRef<Array<i8>> = jvm.get_field(&this, "OneByteInputStream", "data", "[B").await?;
         let position: i32 = jvm.get_field(&this, "OneByteInputStream", "position", "I").await?;
         if position == jvm.array_length(&data).await? as i32 {
@@ -46,7 +46,7 @@ impl OneByteInputStream {
         }
 
         let value = jvm.load_array::<i8>(&data, position as usize, 1).await?[0];
-        jvm.put_field(&mut this, "OneByteInputStream", "position", "I", position + 1).await?;
+        jvm.put_field(&this, "OneByteInputStream", "position", "I", position + 1).await?;
 
         Ok(value as u8 as i32)
     }
@@ -55,7 +55,7 @@ impl OneByteInputStream {
         jvm: &Jvm,
         _: &mut RuntimeContext,
         this: ClassInstanceRef<Self>,
-        mut target: ClassInstanceRef<Array<i8>>,
+        target: ClassInstanceRef<Array<i8>>,
         offset: i32,
         length: i32,
     ) -> Result<i32> {
@@ -68,7 +68,7 @@ impl OneByteInputStream {
             return Ok(-1);
         }
 
-        jvm.store_array(&mut target, offset as usize, [value as i8]).await?;
+        jvm.store_array(&target, offset as usize, [value as i8]).await?;
         Ok(1)
     }
 }
@@ -77,8 +77,8 @@ impl OneByteInputStream {
 async fn test_isr() -> Result<()> {
     let jvm = test_jvm().await?;
 
-    let mut buffer = jvm.instantiate_array("B", 11).await?;
-    jvm.array_raw_buffer_mut(&mut buffer).await?.write(0, b"Hello\nWorld")?;
+    let buffer = jvm.instantiate_array("B", 11).await?;
+    buffer.as_array_instance().unwrap().write(0, b"Hello\nWorld")?;
 
     let is = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (buffer,)).await?;
     let isr = jvm.new_class("java/io/InputStreamReader", "(Ljava/io/InputStream;)V", (is,)).await?;
@@ -115,8 +115,8 @@ async fn test_input_stream_reader_drains_available_input() -> Result<()> {
         (encoding_rs::EUC_KR, "KSC5601"),
     ] {
         let (encoded, _, _) = encoding.encode(&value);
-        let mut bytes = jvm.instantiate_array("B", encoded.len()).await?;
-        jvm.store_array(&mut bytes, 0, encoded.iter().map(|byte| *byte as i8)).await?;
+        let bytes = jvm.instantiate_array("B", encoded.len()).await?;
+        jvm.store_array(&bytes, 0, encoded.iter().map(|byte| *byte as i8)).await?;
         let input = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (bytes,)).await?;
         let charset = JavaLangString::from_rust_string(&jvm, name).await?;
         let reader = jvm
@@ -126,8 +126,8 @@ async fn test_input_stream_reader_drains_available_input() -> Result<()> {
                 (input.clone(), charset),
             )
             .await?;
-        let mut chars = jvm.instantiate_array("C", expected.len() + 4).await?;
-        jvm.store_array(&mut chars, 0, vec!['!' as JavaChar; expected.len() + 4]).await?;
+        let chars = jvm.instantiate_array("C", expected.len() + 4).await?;
+        jvm.store_array(&chars, 0, vec!['!' as JavaChar; expected.len() + 4]).await?;
 
         let read: i32 = jvm
             .invoke_virtual(
@@ -160,8 +160,8 @@ async fn test_input_stream_reader_drains_available_input() -> Result<()> {
 async fn test_input_stream_reader_preserves_split_multibyte_and_buffered_eof() -> Result<()> {
     let jvm = test_jvm().await?;
     let value = "123456789한";
-    let mut bytes = jvm.instantiate_array("B", value.len()).await?;
-    jvm.store_array(&mut bytes, 0, value.as_bytes().iter().map(|byte| *byte as i8)).await?;
+    let bytes = jvm.instantiate_array("B", value.len()).await?;
+    jvm.store_array(&bytes, 0, value.as_bytes().iter().map(|byte| *byte as i8)).await?;
     let input = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (bytes,)).await?;
     let reader = jvm.new_class("java/io/InputStreamReader", "(Ljava/io/InputStream;)V", (input,)).await?;
     let chars = jvm.instantiate_array("C", 16).await?;
@@ -202,9 +202,9 @@ async fn test_input_stream_reader_waits_only_until_a_character_is_available() ->
 
     for (encoding, trailing_lead) in [(encoding_rs::UTF_8, 0xed), (encoding_rs::EUC_KR, 0xc7)] {
         let (encoded, _, _) = encoding.encode("한글");
-        let mut bytes = jvm.instantiate_array("B", encoded.len() + 1).await?;
-        jvm.store_array(&mut bytes, 0, encoded.iter().map(|byte| *byte as i8)).await?;
-        jvm.store_array(&mut bytes, encoded.len(), [trailing_lead as i8]).await?;
+        let bytes = jvm.instantiate_array("B", encoded.len() + 1).await?;
+        jvm.store_array(&bytes, 0, encoded.iter().map(|byte| *byte as i8)).await?;
+        jvm.store_array(&bytes, encoded.len(), [trailing_lead as i8]).await?;
         let input = jvm.new_class("OneByteInputStream", "([B)V", (bytes,)).await?;
         let charset = JavaLangString::from_rust_string(&jvm, encoding.name()).await?;
         let reader = jvm
@@ -264,8 +264,8 @@ async fn test_input_stream_reader_rejects_unknown_encoding() -> Result<()> {
 async fn test_reader_default_contract_and_lifecycle() -> Result<()> {
     let jvm = test_jvm().await?;
 
-    let mut bytes = jvm.instantiate_array("B", 3).await?;
-    jvm.store_array(&mut bytes, 0, [b'a' as i8, b'b' as i8, b'c' as i8]).await?;
+    let bytes = jvm.instantiate_array("B", 3).await?;
+    jvm.store_array(&bytes, 0, [b'a' as i8, b'b' as i8, b'c' as i8]).await?;
     let input = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (bytes,)).await?;
     let reader = jvm.new_class("java/io/InputStreamReader", "(Ljava/io/InputStream;)V", (input,)).await?;
 
@@ -324,8 +324,8 @@ async fn test_reader_default_contract_and_lifecycle() -> Result<()> {
     };
     assert!(jvm.is_instance(&*exception, "java/lang/IllegalArgumentException"));
 
-    let mut bytes = jvm.instantiate_array("B", 3).await?;
-    jvm.store_array(&mut bytes, 0, [b'x' as i8, b'y' as i8, b'z' as i8]).await?;
+    let bytes = jvm.instantiate_array("B", 3).await?;
+    jvm.store_array(&bytes, 0, [b'x' as i8, b'y' as i8, b'z' as i8]).await?;
     let input = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (bytes,)).await?;
     let reader = jvm.new_class("java/io/InputStreamReader", "(Ljava/io/InputStream;)V", (input,)).await?;
     assert_eq!(

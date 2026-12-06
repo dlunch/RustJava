@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, string::String as RustString, vec::Vec};
+use alloc::{string::String as RustString, sync::Arc, vec::Vec};
 
 use jvm::{Array, ClassInstance, ClassInstanceRef, Jvm, Result, runtime::JavaLangString};
 use jvm_class_proto::{java_class, java_methods};
@@ -36,23 +36,17 @@ impl LogManager {
     }
 
     #[method(constructor, protected)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.util.logging.LogManager::<init>({this:?})");
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
         let loggers: ClassInstanceRef<Hashtable> = jvm.new_class("java/util/Hashtable", "()V", ()).await?.into();
-        jvm.put_field(
-            &mut this,
-            "java/util/logging/LogManager",
-            "loggers",
-            "Ljava/util/Hashtable;",
-            loggers.clone(),
-        )
-        .await?;
+        jvm.put_field(&this, "java/util/logging/LogManager", "loggers", "Ljava/util/Hashtable;", loggers.clone())
+            .await?;
 
         let root_name = JavaLangString::from_rust_string(jvm, "").await?;
         let resource_bundle_name: ClassInstanceRef<String> = None.into();
-        let mut root: ClassInstanceRef<Logger> = jvm
+        let root: ClassInstanceRef<Logger> = jvm
             .new_class(
                 "java/util/logging/Logger",
                 "(Ljava/lang/String;Ljava/lang/String;)V",
@@ -63,10 +57,9 @@ impl LogManager {
         let info: ClassInstanceRef<Level> = jvm
             .get_static_field("java/util/logging/Level", "INFO", "Ljava/util/logging/Level;")
             .await?;
-        jvm.put_field(&mut root, "java/util/logging/Logger", "level", "Ljava/util/logging/Level;", info)
+        jvm.put_field(&root, "java/util/logging/Logger", "level", "Ljava/util/logging/Level;", info)
             .await?;
-        jvm.put_field(&mut root, "java/util/logging/Logger", "useParentHandlers", "Z", false)
-            .await?;
+        jvm.put_field(&root, "java/util/logging/Logger", "useParentHandlers", "Z", false).await?;
         let console: ClassInstanceRef<ConsoleHandler> = jvm.new_class("java/util/logging/ConsoleHandler", "()V", ()).await?.into();
         let _: () = jvm
             .invoke_virtual(
@@ -86,22 +79,16 @@ impl LogManager {
                 (root_name, root.clone()),
             )
             .await?;
-        jvm.put_field(
-            &mut this,
-            "java/util/logging/LogManager",
-            "root",
-            "Ljava/util/logging/Logger;",
-            root.clone(),
-        )
-        .await?;
+        jvm.put_field(&this, "java/util/logging/LogManager", "root", "Ljava/util/logging/Logger;", root.clone())
+            .await?;
 
         let global_name: ClassInstanceRef<String> = jvm
             .get_static_field("java/util/logging/Logger", "GLOBAL_LOGGER_NAME", "Ljava/lang/String;")
             .await?;
-        let mut global: ClassInstanceRef<Logger> = jvm
+        let global: ClassInstanceRef<Logger> = jvm
             .get_static_field("java/util/logging/Logger", "global", "Ljava/util/logging/Logger;")
             .await?;
-        jvm.put_field(&mut global, "java/util/logging/Logger", "parent", "Ljava/util/logging/Logger;", root)
+        jvm.put_field(&global, "java/util/logging/Logger", "parent", "Ljava/util/logging/Logger;", root)
             .await?;
         let _: ClassInstanceRef<Object> = jvm
             .invoke_virtual(
@@ -264,9 +251,9 @@ impl LogManager {
             );
         }
 
-        let mut result: ClassInstanceRef<Array<Logger>> = jvm.instantiate_array("Ljava/util/logging/Logger;", snapshot.len()).await?.into();
+        let result: ClassInstanceRef<Array<Logger>> = jvm.instantiate_array("Ljava/util/logging/Logger;", snapshot.len()).await?.into();
         for (index, logger) in snapshot.into_iter().enumerate() {
-            jvm.store_array(&mut result, index, [logger]).await?;
+            jvm.store_array(&result, index, [logger]).await?;
         }
         Ok(result)
     }
@@ -281,7 +268,7 @@ impl LogManager {
         let names: ClassInstanceRef<Object> = jvm
             .invoke_virtual(loggers, "java/util/Hashtable", "keys", "()Ljava/util/Enumeration;", ())
             .await?;
-        let mut keys: Vec<Box<dyn ClassInstance>> = Vec::new();
+        let mut keys: Vec<Arc<dyn ClassInstance>> = Vec::new();
         while jvm
             .invoke_virtual::<_, bool>(&names, &names.class_definition().name(), "hasMoreElements", "()Z", ())
             .await?
@@ -300,7 +287,7 @@ impl LogManager {
             if name.is_empty() {
                 continue;
             }
-            let mut logger: ClassInstanceRef<Logger> = jvm
+            let logger: ClassInstanceRef<Logger> = jvm
                 .invoke_virtual(loggers, "java/util/Hashtable", "get", "(Ljava/lang/Object;)Ljava/lang/Object;", (key,))
                 .await?;
             let mut parent = root.clone();
@@ -322,7 +309,7 @@ impl LogManager {
                     break;
                 }
             }
-            jvm.put_field(&mut logger, "java/util/logging/Logger", "parent", "Ljava/util/logging/Logger;", parent)
+            jvm.put_field(&logger, "java/util/logging/Logger", "parent", "Ljava/util/logging/Logger;", parent)
                 .await?;
         }
         Ok(())

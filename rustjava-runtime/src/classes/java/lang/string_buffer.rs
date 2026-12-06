@@ -98,7 +98,7 @@ impl StringBuffer {
     async fn append_string(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         string: ClassInstanceRef<String>,
     ) -> Result<ClassInstanceRef<Self>> {
         tracing::debug!("java.lang.StringBuffer::append({this:?}, {string:?})");
@@ -108,7 +108,7 @@ impl StringBuffer {
         } else {
             JavaLangString::to_utf16(jvm, &string).await?
         };
-        Self::append_utf16(jvm, &mut this, chars).await?;
+        Self::append_utf16(jvm, &this, chars).await?;
         Ok(this)
     }
 
@@ -247,25 +247,20 @@ impl StringBuffer {
         bridge,
         synthetic
     )]
-    async fn append_boolean(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, value: bool) -> Result<ClassInstanceRef<Self>> {
+    async fn append_boolean(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: bool) -> Result<ClassInstanceRef<Self>> {
         tracing::debug!("java.lang.StringBuffer::append({this:?}, {value})");
 
-        Self::append_utf16(jvm, &mut this, (if value { "true" } else { "false" }).encode_utf16().collect()).await?;
+        Self::append_utf16(jvm, &this, (if value { "true" } else { "false" }).encode_utf16().collect()).await?;
         Ok(this)
     }
 
     #[method(name = "append", public, synchronized)]
     #[method(name = "append", descriptor = "(C)Ljava/lang/AbstractStringBuilder;", public, bridge, synthetic)]
     #[method(name = "append", descriptor = "(C)Ljava/lang/Appendable;", public, bridge, synthetic)]
-    async fn append_character(
-        jvm: &Jvm,
-        _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
-        value: JavaChar,
-    ) -> Result<ClassInstanceRef<Self>> {
+    async fn append_character(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: JavaChar) -> Result<ClassInstanceRef<Self>> {
         tracing::debug!("java.lang.StringBuffer::append({this:?}, {value})");
 
-        Self::append_utf16(jvm, &mut this, vec![value]).await?;
+        Self::append_utf16(jvm, &this, vec![value]).await?;
         Ok(this)
     }
 
@@ -278,10 +273,10 @@ impl StringBuffer {
         bridge,
         synthetic
     )]
-    async fn append_integer(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, value: i32) -> Result<ClassInstanceRef<Self>> {
+    async fn append_integer(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: i32) -> Result<ClassInstanceRef<Self>> {
         tracing::debug!("java.lang.StringBuffer::append({this:?}, {value})");
 
-        Self::append_utf16(jvm, &mut this, value.to_string().encode_utf16().collect()).await?;
+        Self::append_utf16(jvm, &this, value.to_string().encode_utf16().collect()).await?;
         Ok(this)
     }
 
@@ -309,10 +304,10 @@ impl StringBuffer {
         bridge,
         synthetic
     )]
-    async fn append_long(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, value: i64) -> Result<ClassInstanceRef<Self>> {
+    async fn append_long(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: i64) -> Result<ClassInstanceRef<Self>> {
         tracing::debug!("java.lang.StringBuffer::append({this:?}, {value})");
 
-        Self::append_utf16(jvm, &mut this, value.to_string().encode_utf16().collect()).await?;
+        Self::append_utf16(jvm, &this, value.to_string().encode_utf16().collect()).await?;
         Ok(this)
     }
 
@@ -357,7 +352,7 @@ impl StringBuffer {
     async fn append_char_array_all(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         array: ClassInstanceRef<Array<JavaChar>>,
     ) -> Result<ClassInstanceRef<Self>> {
         tracing::debug!("java.lang.StringBuffer::append({this:?}, {array:?})");
@@ -367,7 +362,7 @@ impl StringBuffer {
         }
         let length = jvm.array_length(&array).await?;
         let chars = jvm.load_array(&array, 0, length).await?;
-        Self::append_utf16(jvm, &mut this, chars).await?;
+        Self::append_utf16(jvm, &this, chars).await?;
         Ok(this)
     }
 
@@ -376,7 +371,7 @@ impl StringBuffer {
     async fn append_char_array(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         array: ClassInstanceRef<Array<JavaChar>>,
         offset: i32,
         length: i32,
@@ -396,7 +391,7 @@ impl StringBuffer {
                 .await);
         }
         let chars = jvm.load_array(&array, offset as usize, length as usize).await?;
-        Self::append_utf16(jvm, &mut this, chars).await?;
+        Self::append_utf16(jvm, &this, chars).await?;
         Ok(this)
     }
 
@@ -411,7 +406,7 @@ impl StringBuffer {
     async fn insert_string(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         offset: i32,
         string: ClassInstanceRef<String>,
     ) -> Result<ClassInstanceRef<Self>> {
@@ -422,7 +417,7 @@ impl StringBuffer {
         } else {
             JavaLangString::to_utf16(jvm, &string).await?
         };
-        Self::insert_utf16(jvm, &mut this, offset, chars).await?;
+        Self::insert_utf16(jvm, &this, offset, chars).await?;
         Ok(this)
     }
 
@@ -486,13 +481,13 @@ impl StringBuffer {
     async fn insert_character(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         offset: i32,
         value: JavaChar,
     ) -> Result<ClassInstanceRef<Self>> {
         tracing::debug!("java.lang.StringBuffer::insert({this:?}, {offset}, {value})");
 
-        Self::insert_utf16(jvm, &mut this, offset, vec![value]).await?;
+        Self::insert_utf16(jvm, &this, offset, vec![value]).await?;
         Ok(this)
     }
 
@@ -587,7 +582,7 @@ impl StringBuffer {
     async fn insert_char_array(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         offset: i32,
         array: ClassInstanceRef<Array<JavaChar>>,
     ) -> Result<ClassInstanceRef<Self>> {
@@ -606,7 +601,7 @@ impl StringBuffer {
             return Err(jvm.exception("java/lang/NullPointerException", "str is null").await);
         }
         let chars = jvm.load_array(&array, 0, jvm.array_length(&array).await?).await?;
-        Self::insert_utf16(jvm, &mut this, offset, chars).await?;
+        Self::insert_utf16(jvm, &this, offset, chars).await?;
         Ok(this)
     }
 
@@ -718,7 +713,7 @@ impl StringBuffer {
 
     #[method(public, synchronized)]
     #[method(descriptor = "(II)Ljava/lang/AbstractStringBuilder;", public, bridge, synthetic)]
-    async fn delete(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, start: i32, end: i32) -> Result<ClassInstanceRef<Self>> {
+    async fn delete(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, start: i32, end: i32) -> Result<ClassInstanceRef<Self>> {
         tracing::debug!("java.lang.StringBuffer::delete({this:?}, {start}, {end})");
 
         let count: i32 = jvm.get_field(&this, "java/lang/StringBuffer", "count", "I").await?;
@@ -733,10 +728,10 @@ impl StringBuffer {
         }
 
         if start != end {
-            let mut value: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(&this, "java/lang/StringBuffer", "value", "[C").await?;
+            let value: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(&this, "java/lang/StringBuffer", "value", "[C").await?;
             let tail: Vec<JavaChar> = jvm.load_array(&value, end as usize, (count - end) as usize).await?;
-            jvm.store_array(&mut value, start as usize, tail).await?;
-            jvm.put_field(&mut this, "java/lang/StringBuffer", "count", "I", count - (end - start))
+            jvm.store_array(&value, start as usize, tail).await?;
+            jvm.put_field(&this, "java/lang/StringBuffer", "count", "I", count - (end - start))
                 .await?;
         }
         Ok(this)
@@ -744,7 +739,7 @@ impl StringBuffer {
 
     #[method(public, synchronized)]
     #[method(descriptor = "(I)Ljava/lang/AbstractStringBuilder;", public, bridge, synthetic)]
-    async fn delete_char_at(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, index: i32) -> Result<ClassInstanceRef<Self>> {
+    async fn delete_char_at(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, index: i32) -> Result<ClassInstanceRef<Self>> {
         tracing::debug!("java.lang.StringBuffer::deleteCharAt({this:?}, {index})");
 
         let count: i32 = jvm.get_field(&this, "java/lang/StringBuffer", "count", "I").await?;
@@ -757,10 +752,10 @@ impl StringBuffer {
                 .await);
         }
 
-        let mut value: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(&this, "java/lang/StringBuffer", "value", "[C").await?;
+        let value: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(&this, "java/lang/StringBuffer", "value", "[C").await?;
         let tail: Vec<JavaChar> = jvm.load_array(&value, (index + 1) as usize, (count - index - 1) as usize).await?;
-        jvm.store_array(&mut value, index as usize, tail).await?;
-        jvm.put_field(&mut this, "java/lang/StringBuffer", "count", "I", count - 1).await?;
+        jvm.store_array(&value, index as usize, tail).await?;
+        jvm.put_field(&this, "java/lang/StringBuffer", "count", "I", count - 1).await?;
         Ok(this)
     }
 
@@ -769,7 +764,7 @@ impl StringBuffer {
     async fn replace(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         start: i32,
         end: i32,
         string: ClassInstanceRef<String>,
@@ -793,11 +788,11 @@ impl StringBuffer {
         let replacement = JavaLangString::to_utf16(jvm, &string).await?;
         let replacement_length = replacement.len() as i32;
         let new_count = count + replacement_length - (end - start);
-        let mut value = Self::expand_capacity(jvm, &mut this, new_count).await?;
+        let value = Self::expand_capacity(jvm, &this, new_count).await?;
         let tail: Vec<JavaChar> = jvm.load_array(&value, end as usize, (count - end) as usize).await?;
-        jvm.store_array(&mut value, (start + replacement_length) as usize, tail).await?;
-        jvm.store_array(&mut value, start as usize, replacement).await?;
-        jvm.put_field(&mut this, "java/lang/StringBuffer", "count", "I", new_count).await?;
+        jvm.store_array(&value, (start + replacement_length) as usize, tail).await?;
+        jvm.store_array(&value, start as usize, replacement).await?;
+        jvm.put_field(&this, "java/lang/StringBuffer", "count", "I", new_count).await?;
         Ok(this)
     }
 
@@ -854,10 +849,10 @@ impl StringBuffer {
         tracing::debug!("java.lang.StringBuffer::reverse({this:?})");
 
         let count: i32 = jvm.get_field(&this, "java/lang/StringBuffer", "count", "I").await?;
-        let mut value: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(&this, "java/lang/StringBuffer", "value", "[C").await?;
+        let value: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(&this, "java/lang/StringBuffer", "value", "[C").await?;
         let mut chars: Vec<JavaChar> = jvm.load_array(&value, 0, count as usize).await?;
         chars.reverse();
-        jvm.store_array(&mut value, 0, chars).await?;
+        jvm.store_array(&value, 0, chars).await?;
         Ok(this)
     }
 
@@ -937,11 +932,11 @@ impl StringBuffer {
     }
 
     #[method(public, synchronized)]
-    async fn ensure_capacity(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, minimum_capacity: i32) -> Result<()> {
+    async fn ensure_capacity(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, minimum_capacity: i32) -> Result<()> {
         tracing::debug!("java.lang.StringBuffer::ensureCapacity({this:?}, {minimum_capacity})");
 
         if minimum_capacity > 0 {
-            Self::expand_capacity(jvm, &mut this, minimum_capacity).await?;
+            Self::expand_capacity(jvm, &this, minimum_capacity).await?;
         }
         Ok(())
     }
@@ -953,7 +948,7 @@ impl StringBuffer {
     }
 
     #[method(public, synchronized)]
-    async fn set_length(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, new_length: i32) -> Result<()> {
+    async fn set_length(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, new_length: i32) -> Result<()> {
         tracing::debug!("java.lang.StringBuffer::setLength({this:?}, {new_length})");
 
         if new_length < 0 {
@@ -962,11 +957,11 @@ impl StringBuffer {
 
         let count: i32 = jvm.get_field(&this, "java/lang/StringBuffer", "count", "I").await?;
         if new_length > count {
-            let mut value = Self::expand_capacity(jvm, &mut this, new_length).await?;
-            jvm.store_array(&mut value, count as usize, vec![0 as JavaChar; (new_length - count) as usize])
+            let value = Self::expand_capacity(jvm, &this, new_length).await?;
+            jvm.store_array(&value, count as usize, vec![0 as JavaChar; (new_length - count) as usize])
                 .await?;
         }
-        jvm.put_field(&mut this, "java/lang/StringBuffer", "count", "I", new_length).await?;
+        jvm.put_field(&this, "java/lang/StringBuffer", "count", "I", new_length).await?;
         Ok(())
     }
 
@@ -1033,8 +1028,8 @@ impl StringBuffer {
                 .await);
         }
 
-        let mut value: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(&this, "java/lang/StringBuffer", "value", "[C").await?;
-        jvm.store_array(&mut value, index as usize, [character]).await
+        let value: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(&this, "java/lang/StringBuffer", "value", "[C").await?;
+        jvm.store_array(&value, index as usize, [character]).await
     }
 
     #[method(public, synchronized)]
@@ -1044,7 +1039,7 @@ impl StringBuffer {
         this: ClassInstanceRef<Self>,
         src_begin: i32,
         src_end: i32,
-        mut destination: ClassInstanceRef<Array<JavaChar>>,
+        destination: ClassInstanceRef<Array<JavaChar>>,
         dst_begin: i32,
     ) -> Result<()> {
         tracing::debug!("java.lang.StringBuffer::getChars({this:?}, {src_begin}, {src_end}, {destination:?}, {dst_begin})");
@@ -1075,10 +1070,10 @@ impl StringBuffer {
 
         let value: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(&this, "java/lang/StringBuffer", "value", "[C").await?;
         let chars: Vec<JavaChar> = jvm.load_array(&value, src_begin as usize, copy_length as usize).await?;
-        jvm.store_array(&mut destination, dst_begin as usize, chars).await
+        jvm.store_array(&destination, dst_begin as usize, chars).await
     }
 
-    async fn expand_capacity(jvm: &Jvm, this: &mut ClassInstanceRef<Self>, minimum_capacity: i32) -> Result<ClassInstanceRef<Array<JavaChar>>> {
+    async fn expand_capacity(jvm: &Jvm, this: &ClassInstanceRef<Self>, minimum_capacity: i32) -> Result<ClassInstanceRef<Array<JavaChar>>> {
         let value: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(this, "java/lang/StringBuffer", "value", "[C").await?;
         let old_capacity = jvm.array_length(&value).await? as i32;
         if minimum_capacity <= old_capacity {
@@ -1088,21 +1083,21 @@ impl StringBuffer {
         let new_capacity = minimum_capacity.max(old_capacity.saturating_mul(2).saturating_add(2));
         let count: i32 = jvm.get_field(this, "java/lang/StringBuffer", "count", "I").await?;
         let chars: Vec<JavaChar> = jvm.load_array(&value, 0, count as usize).await?;
-        let mut new_value = jvm.instantiate_array("C", new_capacity as usize).await?;
-        jvm.store_array(&mut new_value, 0, chars).await?;
+        let new_value = jvm.instantiate_array("C", new_capacity as usize).await?;
+        jvm.store_array(&new_value, 0, chars).await?;
         jvm.put_field(this, "java/lang/StringBuffer", "value", "[C", new_value.clone()).await?;
         Ok(new_value.into())
     }
 
-    async fn append_utf16(jvm: &Jvm, this: &mut ClassInstanceRef<Self>, chars: Vec<JavaChar>) -> Result<()> {
+    async fn append_utf16(jvm: &Jvm, this: &ClassInstanceRef<Self>, chars: Vec<JavaChar>) -> Result<()> {
         let count: i32 = jvm.get_field(this, "java/lang/StringBuffer", "count", "I").await?;
         let new_count = count + chars.len() as i32;
-        let mut value = Self::expand_capacity(jvm, this, new_count).await?;
-        jvm.store_array(&mut value, count as usize, chars).await?;
+        let value = Self::expand_capacity(jvm, this, new_count).await?;
+        jvm.store_array(&value, count as usize, chars).await?;
         jvm.put_field(this, "java/lang/StringBuffer", "count", "I", new_count).await
     }
 
-    async fn insert_utf16(jvm: &Jvm, this: &mut ClassInstanceRef<Self>, offset: i32, chars: Vec<JavaChar>) -> Result<()> {
+    async fn insert_utf16(jvm: &Jvm, this: &ClassInstanceRef<Self>, offset: i32, chars: Vec<JavaChar>) -> Result<()> {
         let count: i32 = jvm.get_field(this, "java/lang/StringBuffer", "count", "I").await?;
         if offset < 0 || offset > count {
             return Err(jvm
@@ -1115,10 +1110,10 @@ impl StringBuffer {
 
         let inserted_length = chars.len() as i32;
         let new_count = count + inserted_length;
-        let mut value = Self::expand_capacity(jvm, this, new_count).await?;
+        let value = Self::expand_capacity(jvm, this, new_count).await?;
         let tail: Vec<JavaChar> = jvm.load_array(&value, offset as usize, (count - offset) as usize).await?;
-        jvm.store_array(&mut value, (offset + inserted_length) as usize, tail).await?;
-        jvm.store_array(&mut value, offset as usize, chars).await?;
+        jvm.store_array(&value, (offset + inserted_length) as usize, tail).await?;
+        jvm.store_array(&value, offset as usize, chars).await?;
         jvm.put_field(this, "java/lang/StringBuffer", "count", "I", new_count).await
     }
 }

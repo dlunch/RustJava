@@ -35,8 +35,8 @@ impl ArrayClassDefinition for ArrayClassDefinitionImpl {
         (&self.inner.element_type_name).into()
     }
 
-    async fn instantiate_array(&self, _: &Jvm, length: usize) -> Result<Box<dyn ClassInstance>> {
-        Ok(Box::new(ArrayClassInstanceImpl::new(self, length)))
+    async fn instantiate_array(&self, _: &Jvm, length: usize) -> Result<Arc<dyn ClassInstance>> {
+        Ok(Arc::new(ArrayClassInstanceImpl::new(self, length)))
     }
 }
 

@@ -17,26 +17,26 @@ pub struct TimerTaskQueue {
 #[java_methods]
 impl TimerTaskQueue {
     #[method(constructor)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.util.Timer$TaskQueue::<init>({this:?})");
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
         let queue = jvm.instantiate_array("Ljava/util/TimerTask;", 128).await?;
-        jvm.put_field(&mut this, "java/util/Timer$TaskQueue", "queue", "[Ljava/util/TimerTask;", queue)
+        jvm.put_field(&this, "java/util/Timer$TaskQueue", "queue", "[Ljava/util/TimerTask;", queue)
             .await?;
         Ok(())
     }
 
-    pub(crate) async fn add(jvm: &Jvm, this: &mut ClassInstanceRef<Self>, task: ClassInstanceRef<TimerTask>) -> Result<bool> {
+    pub(crate) async fn add(jvm: &Jvm, this: &ClassInstanceRef<Self>, task: ClassInstanceRef<TimerTask>) -> Result<bool> {
         let size: i32 = jvm.get_field(this, "java/util/Timer$TaskQueue", "size", "I").await?;
         let mut queue: ClassInstanceRef<Array<TimerTask>> = jvm
             .get_field(this, "java/util/Timer$TaskQueue", "queue", "[Ljava/util/TimerTask;")
             .await?;
         if size as usize + 1 == jvm.array_length(&queue).await? {
             let old_length = jvm.array_length(&queue).await?;
-            let mut expanded: ClassInstanceRef<Array<TimerTask>> = jvm.instantiate_array("Ljava/util/TimerTask;", old_length * 2).await?.into();
+            let expanded: ClassInstanceRef<Array<TimerTask>> = jvm.instantiate_array("Ljava/util/TimerTask;", old_length * 2).await?.into();
             let tasks: Vec<ClassInstanceRef<TimerTask>> = jvm.load_array(&queue, 0, size as usize + 1).await?;
-            jvm.store_array(&mut expanded, 0, tasks).await?;
+            jvm.store_array(&expanded, 0, tasks).await?;
             queue = expanded;
             jvm.put_field(this, "java/util/Timer$TaskQueue", "queue", "[Ljava/util/TimerTask;", queue.clone())
                 .await?;
@@ -51,26 +51,26 @@ impl TimerTaskQueue {
             if parent_time <= task_time {
                 break;
             }
-            jvm.store_array(&mut queue, child, core::iter::once(parent_task)).await?;
+            jvm.store_array(&queue, child, core::iter::once(parent_task)).await?;
             child = parent;
         }
-        jvm.store_array(&mut queue, child, core::iter::once(task)).await?;
+        jvm.store_array(&queue, child, core::iter::once(task)).await?;
         jvm.put_field(this, "java/util/Timer$TaskQueue", "size", "I", size + 1).await?;
         Ok(child == 1)
     }
 
-    pub(crate) async fn remove_min(jvm: &Jvm, this: &mut ClassInstanceRef<Self>) -> Result<()> {
+    pub(crate) async fn remove_min(jvm: &Jvm, this: &ClassInstanceRef<Self>) -> Result<()> {
         let size: i32 = jvm.get_field(this, "java/util/Timer$TaskQueue", "size", "I").await?;
         if size == 0 {
             return Ok(());
         }
 
-        let mut queue: ClassInstanceRef<Array<TimerTask>> = jvm
+        let queue: ClassInstanceRef<Array<TimerTask>> = jvm
             .get_field(this, "java/util/Timer$TaskQueue", "queue", "[Ljava/util/TimerTask;")
             .await?;
         let last: ClassInstanceRef<TimerTask> = jvm.load_array(&queue, size as usize, 1).await?.remove(0);
         let null: ClassInstanceRef<TimerTask> = None.into();
-        jvm.store_array(&mut queue, size as usize, core::iter::once(null)).await?;
+        jvm.store_array(&queue, size as usize, core::iter::once(null)).await?;
         let new_size = size - 1;
         jvm.put_field(this, "java/util/Timer$TaskQueue", "size", "I", new_size).await?;
         if new_size == 0 {
@@ -95,19 +95,18 @@ impl TimerTaskQueue {
             if last_time <= child_time {
                 break;
             }
-            jvm.store_array(&mut queue, parent, core::iter::once(child_task)).await?;
+            jvm.store_array(&queue, parent, core::iter::once(child_task)).await?;
             parent = child;
         }
-        jvm.store_array(&mut queue, parent, core::iter::once(last)).await
+        jvm.store_array(&queue, parent, core::iter::once(last)).await
     }
 
-    pub(crate) async fn reschedule_min(jvm: &Jvm, this: &mut ClassInstanceRef<Self>, new_time: i64) -> Result<()> {
-        let mut queue: ClassInstanceRef<Array<TimerTask>> = jvm
+    pub(crate) async fn reschedule_min(jvm: &Jvm, this: &ClassInstanceRef<Self>, new_time: i64) -> Result<()> {
+        let queue: ClassInstanceRef<Array<TimerTask>> = jvm
             .get_field(this, "java/util/Timer$TaskQueue", "queue", "[Ljava/util/TimerTask;")
             .await?;
-        let mut task: ClassInstanceRef<TimerTask> = jvm.load_array(&queue, 1, 1).await?.remove(0);
-        jvm.put_field(&mut task, "java/util/TimerTask", "nextExecutionTime", "J", new_time)
-            .await?;
+        let task: ClassInstanceRef<TimerTask> = jvm.load_array(&queue, 1, 1).await?.remove(0);
+        jvm.put_field(&task, "java/util/TimerTask", "nextExecutionTime", "J", new_time).await?;
 
         let size: i32 = jvm.get_field(this, "java/util/Timer$TaskQueue", "size", "I").await?;
         let mut parent = 1usize;
@@ -127,20 +126,20 @@ impl TimerTaskQueue {
             if new_time <= child_time {
                 break;
             }
-            jvm.store_array(&mut queue, parent, core::iter::once(child_task)).await?;
+            jvm.store_array(&queue, parent, core::iter::once(child_task)).await?;
             parent = child;
         }
-        jvm.store_array(&mut queue, parent, core::iter::once(task)).await
+        jvm.store_array(&queue, parent, core::iter::once(task)).await
     }
 
-    pub(crate) async fn clear(jvm: &Jvm, this: &mut ClassInstanceRef<Self>) -> Result<()> {
+    pub(crate) async fn clear(jvm: &Jvm, this: &ClassInstanceRef<Self>) -> Result<()> {
         let size: i32 = jvm.get_field(this, "java/util/Timer$TaskQueue", "size", "I").await?;
         if size > 0 {
-            let mut queue: ClassInstanceRef<Array<TimerTask>> = jvm
+            let queue: ClassInstanceRef<Array<TimerTask>> = jvm
                 .get_field(this, "java/util/Timer$TaskQueue", "queue", "[Ljava/util/TimerTask;")
                 .await?;
             let nulls = core::iter::repeat_with(|| ClassInstanceRef::<TimerTask>::from(None)).take(size as usize);
-            jvm.store_array(&mut queue, 1, nulls).await?;
+            jvm.store_array(&queue, 1, nulls).await?;
             jvm.put_field(this, "java/util/Timer$TaskQueue", "size", "I", 0i32).await?;
         }
         Ok(())

@@ -85,7 +85,7 @@ impl PrintStream {
     async fn init_auto_flush_encoding(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         out: ClassInstanceRef<OutputStream>,
         auto_flush: bool,
         encoding: ClassInstanceRef<String>,
@@ -106,11 +106,11 @@ impl PrintStream {
                 (this_output, encoding),
             )
             .await?;
-        jvm.put_field(&mut this, "java/io/PrintStream", "autoFlush", "Z", auto_flush).await?;
-        jvm.put_field(&mut this, "java/io/PrintStream", "trouble", "Z", false).await?;
-        jvm.put_field(&mut this, "java/io/PrintStream", "charOut", "Ljava/io/OutputStreamWriter;", char_out)
+        jvm.put_field(&this, "java/io/PrintStream", "autoFlush", "Z", auto_flush).await?;
+        jvm.put_field(&this, "java/io/PrintStream", "trouble", "Z", false).await?;
+        jvm.put_field(&this, "java/io/PrintStream", "charOut", "Ljava/io/OutputStreamWriter;", char_out)
             .await?;
-        jvm.put_field(&mut this, "java/io/PrintStream", "closing", "Z", false).await
+        jvm.put_field(&this, "java/io/PrintStream", "closing", "Z", false).await
     }
 
     #[method(constructor, public)]
@@ -216,8 +216,8 @@ impl PrintStream {
     }
 
     #[method(protected)]
-    async fn set_error(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
-        jvm.put_field(&mut this, "java/io/PrintStream", "trouble", "Z", true).await
+    async fn set_error(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
+        jvm.put_field(&this, "java/io/PrintStream", "trouble", "Z", true).await
     }
 
     #[method(public)]
@@ -230,8 +230,8 @@ impl PrintStream {
                 return Ok(());
             }
 
-            let mut this = this.clone();
-            jvm.put_field(&mut this, "java/io/PrintStream", "closing", "Z", true).await?;
+            let this = this.clone();
+            jvm.put_field(&this, "java/io/PrintStream", "closing", "Z", true).await?;
             let char_out: ClassInstanceRef<OutputStreamWriter> = jvm
                 .get_field(&this, "java/io/PrintStream", "charOut", "Ljava/io/OutputStreamWriter;")
                 .await?;
@@ -239,7 +239,7 @@ impl PrintStream {
             let close_out = match char_out_result {
                 Ok(()) => true,
                 Err(JavaError::JavaException(exception)) if jvm.is_instance(&*exception, "java/io/IOException") => {
-                    jvm.put_field(&mut this, "java/io/PrintStream", "trouble", "Z", true).await?;
+                    jvm.put_field(&this, "java/io/PrintStream", "trouble", "Z", true).await?;
                     false
                 }
                 Err(error) => return Err(error),
@@ -249,7 +249,7 @@ impl PrintStream {
                 match jvm.invoke_virtual(&out, "java/io/OutputStream", "close", "()V", ()).await {
                     Ok(()) => {}
                     Err(JavaError::JavaException(exception)) if jvm.is_instance(&*exception, "java/io/IOException") => {
-                        jvm.put_field(&mut this, "java/io/PrintStream", "trouble", "Z", true).await?;
+                        jvm.put_field(&this, "java/io/PrintStream", "trouble", "Z", true).await?;
                     }
                     Err(error) => return Err(error),
                 }
@@ -257,9 +257,9 @@ impl PrintStream {
 
             let closed_output: ClassInstanceRef<OutputStream> = None.into();
             let closed_writer: ClassInstanceRef<OutputStreamWriter> = None.into();
-            jvm.put_field(&mut this, "java/io/PrintStream", "charOut", "Ljava/io/OutputStreamWriter;", closed_writer)
+            jvm.put_field(&this, "java/io/PrintStream", "charOut", "Ljava/io/OutputStreamWriter;", closed_writer)
                 .await?;
-            jvm.put_field(&mut this, "java/io/PrintStream", "out", "Ljava/io/OutputStream;", closed_output)
+            jvm.put_field(&this, "java/io/PrintStream", "out", "Ljava/io/OutputStream;", closed_output)
                 .await
         })
         .await
@@ -272,8 +272,8 @@ impl PrintStream {
         Self::with_monitor(jvm, &this, async {
             let out: ClassInstanceRef<OutputStream> = jvm.get_field(&this, "java/io/PrintStream", "out", "Ljava/io/OutputStream;").await?;
             if out.is_null() {
-                let mut this = this.clone();
-                jvm.put_field(&mut this, "java/io/PrintStream", "trouble", "Z", true).await?;
+                let this = this.clone();
+                jvm.put_field(&this, "java/io/PrintStream", "trouble", "Z", true).await?;
                 return Ok(());
             }
 
@@ -290,8 +290,8 @@ impl PrintStream {
         Self::with_monitor(jvm, &this, async {
             let out: ClassInstanceRef<OutputStream> = jvm.get_field(&this, "java/io/PrintStream", "out", "Ljava/io/OutputStream;").await?;
             if out.is_null() {
-                let mut this = this.clone();
-                jvm.put_field(&mut this, "java/io/PrintStream", "trouble", "Z", true).await?;
+                let this = this.clone();
+                jvm.put_field(&this, "java/io/PrintStream", "trouble", "Z", true).await?;
                 return Ok(());
             }
 
@@ -330,8 +330,8 @@ impl PrintStream {
 
             let out: ClassInstanceRef<OutputStream> = jvm.get_field(&this, "java/io/PrintStream", "out", "Ljava/io/OutputStream;").await?;
             if out.is_null() {
-                let mut this = this.clone();
-                jvm.put_field(&mut this, "java/io/PrintStream", "trouble", "Z", true).await?;
+                let this = this.clone();
+                jvm.put_field(&this, "java/io/PrintStream", "trouble", "Z", true).await?;
                 return Ok(());
             }
 
@@ -386,8 +386,8 @@ impl PrintStream {
 
     #[method(name = "print", public)]
     async fn print_char(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: JavaChar) -> Result<()> {
-        let mut chars = jvm.instantiate_array("C", 1).await?;
-        jvm.store_array(&mut chars, 0, [value]).await?;
+        let chars = jvm.instantiate_array("C", 1).await?;
+        jvm.store_array(&chars, 0, [value]).await?;
         Self::write_characters(jvm, &this, chars.into()).await
     }
 
@@ -689,8 +689,8 @@ impl PrintStream {
 
             let out: ClassInstanceRef<OutputStream> = jvm.get_field(this, "java/io/PrintStream", "out", "Ljava/io/OutputStream;").await?;
             if out.is_null() {
-                let mut this = this.clone();
-                jvm.put_field(&mut this, "java/io/PrintStream", "trouble", "Z", true).await?;
+                let this = this.clone();
+                jvm.put_field(&this, "java/io/PrintStream", "trouble", "Z", true).await?;
                 return Ok(());
             }
 
@@ -719,8 +719,8 @@ impl PrintStream {
         Self::with_monitor(jvm, this, async {
             let out: ClassInstanceRef<OutputStream> = jvm.get_field(this, "java/io/PrintStream", "out", "Ljava/io/OutputStream;").await?;
             if out.is_null() {
-                let mut this = this.clone();
-                jvm.put_field(&mut this, "java/io/PrintStream", "trouble", "Z", true).await?;
+                let this = this.clone();
+                jvm.put_field(&this, "java/io/PrintStream", "trouble", "Z", true).await?;
                 return Ok(());
             }
 
@@ -758,8 +758,8 @@ impl PrintStream {
         match result {
             Ok(()) => Ok(true),
             Err(JavaError::JavaException(exception)) if jvm.is_instance(&*exception, "java/io/IOException") => {
-                let mut this = this.clone();
-                jvm.put_field(&mut this, "java/io/PrintStream", "trouble", "Z", true).await?;
+                let this = this.clone();
+                jvm.put_field(&this, "java/io/PrintStream", "trouble", "Z", true).await?;
                 Ok(false)
             }
             Err(error) => Err(error),

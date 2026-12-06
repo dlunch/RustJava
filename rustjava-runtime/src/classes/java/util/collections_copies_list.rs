@@ -20,13 +20,13 @@ pub struct CollectionsCopiesList {
 #[java_methods]
 impl CollectionsCopiesList {
     #[method(constructor)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, count: i32, element: ClassInstanceRef<Object>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, count: i32, element: ClassInstanceRef<Object>) -> Result<()> {
         if count < 0 {
             return Err(jvm.exception("java/lang/IllegalArgumentException", "List length = negative").await);
         }
         let _: () = jvm.invoke_special(&this, "java/util/AbstractList", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/Collections$CopiesList", "n", "I", count).await?;
-        jvm.put_field(&mut this, "java/util/Collections$CopiesList", "element", "Ljava/lang/Object;", element)
+        jvm.put_field(&this, "java/util/Collections$CopiesList", "n", "I", count).await?;
+        jvm.put_field(&this, "java/util/Collections$CopiesList", "element", "Ljava/lang/Object;", element)
             .await
     }
 

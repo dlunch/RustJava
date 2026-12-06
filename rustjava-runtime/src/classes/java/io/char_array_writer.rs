@@ -32,7 +32,7 @@ impl CharArrayWriter {
     }
 
     #[method(constructor, public)]
-    async fn init_with_size(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, size: i32) -> Result<()> {
+    async fn init_with_size(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, size: i32) -> Result<()> {
         tracing::debug!("java.io.CharArrayWriter::<init>({this:?}, {size})");
 
         if size < 0 {
@@ -40,8 +40,8 @@ impl CharArrayWriter {
         }
         let _: () = jvm.invoke_special(&this, "java/io/Writer", "<init>", "()V", ()).await?;
         let buffer = jvm.instantiate_array("C", size as usize).await?;
-        jvm.put_field(&mut this, "java/io/CharArrayWriter", "buf", "[C", buffer).await?;
-        jvm.put_field(&mut this, "java/io/CharArrayWriter", "count", "I", 0).await
+        jvm.put_field(&this, "java/io/CharArrayWriter", "buf", "[C", buffer).await?;
+        jvm.put_field(&this, "java/io/CharArrayWriter", "count", "I", 0).await
     }
 
     async fn with_lock<T, F>(jvm: &Jvm, lock: &ClassInstanceRef<Object>, operation: F) -> Result<T>
@@ -63,7 +63,7 @@ impl CharArrayWriter {
         }
     }
 
-    async fn ensure_capacity(jvm: &Jvm, this: &mut ClassInstanceRef<Self>, minimum: i32) -> Result<()> {
+    async fn ensure_capacity(jvm: &Jvm, this: &ClassInstanceRef<Self>, minimum: i32) -> Result<()> {
         let buffer: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(this, "java/io/CharArrayWriter", "buf", "[C").await?;
         let current = jvm.array_length(&buffer).await? as i32;
         if minimum > current {
@@ -89,14 +89,14 @@ impl CharArrayWriter {
         Self::with_lock(jvm, &lock, Self::write_char_locked(jvm, this, value)).await
     }
 
-    async fn write_char_locked(jvm: &Jvm, mut this: ClassInstanceRef<Self>, value: i32) -> Result<()> {
+    async fn write_char_locked(jvm: &Jvm, this: ClassInstanceRef<Self>, value: i32) -> Result<()> {
         tracing::debug!("java.io.CharArrayWriter::write({this:?}, {value})");
 
         let count: i32 = jvm.get_field(&this, "java/io/CharArrayWriter", "count", "I").await?;
-        Self::ensure_capacity(jvm, &mut this, count + 1).await?;
-        let mut buffer: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(&this, "java/io/CharArrayWriter", "buf", "[C").await?;
-        jvm.store_array(&mut buffer, count as usize, [value as JavaChar]).await?;
-        jvm.put_field(&mut this, "java/io/CharArrayWriter", "count", "I", count + 1).await
+        Self::ensure_capacity(jvm, &this, count + 1).await?;
+        let buffer: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(&this, "java/io/CharArrayWriter", "buf", "[C").await?;
+        jvm.store_array(&buffer, count as usize, [value as JavaChar]).await?;
+        jvm.put_field(&this, "java/io/CharArrayWriter", "count", "I", count + 1).await
     }
 
     #[method(name = "write", public)]
@@ -114,7 +114,7 @@ impl CharArrayWriter {
 
     async fn write_chars_locked(
         jvm: &Jvm,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         chars: ClassInstanceRef<Array<JavaChar>>,
         offset: i32,
         length: i32,
@@ -129,7 +129,7 @@ impl CharArrayWriter {
             return Err(jvm.exception("java/lang/IndexOutOfBoundsException", "Invalid offset or length").await);
         }
         let count: i32 = jvm.get_field(&this, "java/io/CharArrayWriter", "count", "I").await?;
-        Self::ensure_capacity(jvm, &mut this, count + length).await?;
+        Self::ensure_capacity(jvm, &this, count + length).await?;
         let buffer: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(&this, "java/io/CharArrayWriter", "buf", "[C").await?;
         let _: () = jvm
             .invoke_static(
@@ -139,7 +139,7 @@ impl CharArrayWriter {
                 (chars, offset, buffer, count, length),
             )
             .await?;
-        jvm.put_field(&mut this, "java/io/CharArrayWriter", "count", "I", count + length).await
+        jvm.put_field(&this, "java/io/CharArrayWriter", "count", "I", count + length).await
     }
 
     #[method(name = "write", public)]
@@ -155,13 +155,7 @@ impl CharArrayWriter {
         Self::with_lock(jvm, &lock, Self::write_string_locked(jvm, this, value, offset, length)).await
     }
 
-    async fn write_string_locked(
-        jvm: &Jvm,
-        mut this: ClassInstanceRef<Self>,
-        value: ClassInstanceRef<String>,
-        offset: i32,
-        length: i32,
-    ) -> Result<()> {
+    async fn write_string_locked(jvm: &Jvm, this: ClassInstanceRef<Self>, value: ClassInstanceRef<String>, offset: i32, length: i32) -> Result<()> {
         tracing::debug!("java.io.CharArrayWriter::write({this:?}, {value:?}, {offset}, {length})");
 
         if value.is_null() {
@@ -172,7 +166,7 @@ impl CharArrayWriter {
             return Err(jvm.exception("java/lang/IndexOutOfBoundsException", "Invalid offset or length").await);
         }
         let count: i32 = jvm.get_field(&this, "java/io/CharArrayWriter", "count", "I").await?;
-        Self::ensure_capacity(jvm, &mut this, count + length).await?;
+        Self::ensure_capacity(jvm, &this, count + length).await?;
         let buffer: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(&this, "java/io/CharArrayWriter", "buf", "[C").await?;
         let _: () = jvm
             .invoke_virtual(
@@ -183,7 +177,7 @@ impl CharArrayWriter {
                 (offset, offset + length, buffer, count),
             )
             .await?;
-        jvm.put_field(&mut this, "java/io/CharArrayWriter", "count", "I", count + length).await
+        jvm.put_field(&this, "java/io/CharArrayWriter", "count", "I", count + length).await
     }
 
     #[method(public)]
@@ -209,9 +203,9 @@ impl CharArrayWriter {
         Self::with_lock(jvm, &lock, Self::reset_locked(jvm, this)).await
     }
 
-    async fn reset_locked(jvm: &Jvm, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn reset_locked(jvm: &Jvm, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.io.CharArrayWriter::reset({this:?})");
-        jvm.put_field(&mut this, "java/io/CharArrayWriter", "count", "I", 0).await
+        jvm.put_field(&this, "java/io/CharArrayWriter", "count", "I", 0).await
     }
 
     #[method(public)]

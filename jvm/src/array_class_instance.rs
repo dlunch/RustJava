@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, vec, vec::Vec};
+use alloc::{boxed::Box, sync::Arc, vec, vec::Vec};
 
 use jvm_types::JavaType;
 
@@ -19,7 +19,7 @@ pub trait ArrayElement: From<JavaValue> {
     }
 
     /// Write the range for a matching primitive component. Return false without writing for the JVM to store tagged values.
-    fn store_primitive(_array: &mut dyn ArrayClassInstance, _offset: usize, _values: &[Self]) -> Result<bool> {
+    fn store_primitive(_array: &dyn ArrayClassInstance, _offset: usize, _values: &[Self]) -> Result<bool> {
         Ok(false)
     }
 }
@@ -39,7 +39,7 @@ macro_rules! primitive_elements {
                 Ok(Some(values))
             }
 
-            fn store_primitive(array: &mut dyn ArrayClassInstance, offset: usize, values: &[Self]) -> Result<bool> {
+            fn store_primitive(array: &dyn ArrayClassInstance, offset: usize, values: &[Self]) -> Result<bool> {
                 if array.element_type() != JavaType::$kind {
                     return Ok(false);
                 }
@@ -64,7 +64,7 @@ impl ArrayElement for bool {
         Ok(Some(bytes.into_iter().map(|b| b != 0).collect()))
     }
 
-    fn store_primitive(array: &mut dyn ArrayClassInstance, offset: usize, values: &[Self]) -> Result<bool> {
+    fn store_primitive(array: &dyn ArrayClassInstance, offset: usize, values: &[Self]) -> Result<bool> {
         if array.element_type() != JavaType::Boolean {
             return Ok(false);
         }
@@ -77,11 +77,11 @@ impl ArrayElement for JavaValue {
     type Stored = JavaValue;
 }
 
-impl ArrayElement for Box<dyn ClassInstance> {
+impl ArrayElement for Arc<dyn ClassInstance> {
     type Stored = JavaValue;
 }
 
-impl ArrayElement for Option<Box<dyn ClassInstance>> {
+impl ArrayElement for Option<Arc<dyn ClassInstance>> {
     type Stored = JavaValue;
 }
 
@@ -89,21 +89,16 @@ impl<T> ArrayElement for ClassInstanceRef<T> {
     type Stored = JavaValue;
 }
 
-pub trait ArrayClassInstance: ClassInstance + ArrayRawBufferMut {
+pub trait ArrayClassInstance: ClassInstance {
     /// The component type declared by the array class.
     fn element_type(&self) -> JavaType;
-    fn store(&mut self, offset: usize, values: Box<[JavaValue]>) -> Result<()>;
+    fn store(&self, offset: usize, values: Box<[JavaValue]>) -> Result<()>;
     fn load(&self, offset: usize, count: usize) -> Result<Vec<JavaValue>>;
     fn length(&self) -> usize;
-}
 
-/// Raw primitive array storage. Offsets count Java elements and buffer lengths count bytes.
-/// Multibyte elements are little-endian, floating-point values retain their IEEE bits,
-/// and a nonzero boolean byte is true. Each call transfers the supplied byte range as one operation.
-pub trait ArrayRawBuffer: Send {
+    /// Raw access to primitive elements. Offsets count Java elements and buffer lengths count bytes.
+    /// Multibyte elements are little-endian, floating-point values retain their IEEE bits,
+    /// and a nonzero boolean byte is true. Each call transfers the supplied byte range as one operation.
     fn read(&self, offset: usize, buffer: &mut [u8]) -> Result<()>;
-}
-
-pub trait ArrayRawBufferMut: ArrayRawBuffer {
-    fn write(&mut self, offset: usize, buffer: &[u8]) -> Result<()>;
+    fn write(&self, offset: usize, buffer: &[u8]) -> Result<()>;
 }

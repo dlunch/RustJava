@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, string::String as RustString, vec::Vec};
+use alloc::{string::String as RustString, sync::Arc, vec::Vec};
 
 use jvm::{Array, ClassInstance, ClassInstanceRef, JavaError, Jvm, Result, runtime::JavaLangString};
 use jvm_class_proto::{java_class, java_methods};
@@ -42,7 +42,7 @@ impl Hashtable {
     }
 
     #[method(constructor, public)]
-    async fn init_with_capacity(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, initial_capacity: i32) -> Result<()> {
+    async fn init_with_capacity(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, initial_capacity: i32) -> Result<()> {
         tracing::debug!("java.util.Hashtable::<init>({this:?}, {initial_capacity:?})");
 
         if initial_capacity < 0 {
@@ -53,18 +53,18 @@ impl Hashtable {
 
         let initial_capacity = initial_capacity.max(1);
         let table = jvm.instantiate_array("Ljava/util/Hashtable$Entry;", initial_capacity as usize).await?;
-        jvm.put_field(&mut this, "java/util/Hashtable", "table", "[Ljava/util/Hashtable$Entry;", table)
+        jvm.put_field(&this, "java/util/Hashtable", "table", "[Ljava/util/Hashtable$Entry;", table)
             .await?;
-        jvm.put_field(&mut this, "java/util/Hashtable", "count", "I", 0).await?;
+        jvm.put_field(&this, "java/util/Hashtable", "count", "I", 0).await?;
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/Hashtable",
             "threshold",
             "I",
             (initial_capacity as f32 * DEFAULT_LOAD_FACTOR) as i32,
         )
         .await?;
-        jvm.put_field(&mut this, "java/util/Hashtable", "loadFactor", "F", DEFAULT_LOAD_FACTOR)
+        jvm.put_field(&this, "java/util/Hashtable", "loadFactor", "F", DEFAULT_LOAD_FACTOR)
             .await?;
 
         Ok(())
@@ -137,7 +137,7 @@ impl Hashtable {
         tracing::debug!("java.util.Hashtable::containsKey({this:?}, {key:?})");
 
         let key_hash = Self::key_hash(jvm, &key).await?;
-        let table: Box<dyn ClassInstance> = jvm
+        let table: Arc<dyn ClassInstance> = jvm
             .get_field(&this, "java/util/Hashtable", "table", "[Ljava/util/Hashtable$Entry;")
             .await?;
         let table_len = jvm.array_length(&table).await? as i32;
@@ -197,7 +197,7 @@ impl Hashtable {
         tracing::debug!("java.util.Hashtable::get({this:?}, {key:?})");
 
         let key_hash = Self::key_hash(jvm, &key).await?;
-        let table: Box<dyn ClassInstance> = jvm
+        let table: Arc<dyn ClassInstance> = jvm
             .get_field(&this, "java/util/Hashtable", "table", "[Ljava/util/Hashtable$Entry;")
             .await?;
         let table_len = jvm.array_length(&table).await? as i32;
@@ -227,13 +227,13 @@ impl Hashtable {
     async fn remove(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         key: ClassInstanceRef<Object>,
     ) -> Result<ClassInstanceRef<Object>> {
         tracing::debug!("java.util.Hashtable::remove({this:?}, {key:?})");
 
         let key_hash = Self::key_hash(jvm, &key).await?;
-        let mut table = jvm
+        let table: Arc<dyn ClassInstance> = jvm
             .get_field(&this, "java/util/Hashtable", "table", "[Ljava/util/Hashtable$Entry;")
             .await?;
         let table_len = jvm.array_length(&table).await? as i32;
@@ -254,14 +254,14 @@ impl Hashtable {
                         .get_field(&entry, "java/util/Hashtable$Entry", "next", "Ljava/util/Hashtable$Entry;")
                         .await?;
                     if prev.is_null() {
-                        jvm.store_array(&mut table, bucket_index, core::iter::once(next)).await?;
+                        jvm.store_array(&table, bucket_index, core::iter::once(next)).await?;
                     } else {
-                        jvm.put_field(&mut prev, "java/util/Hashtable$Entry", "next", "Ljava/util/Hashtable$Entry;", next)
+                        jvm.put_field(&prev, "java/util/Hashtable$Entry", "next", "Ljava/util/Hashtable$Entry;", next)
                             .await?;
                     }
 
                     let count: i32 = jvm.get_field(&this, "java/util/Hashtable", "count", "I").await?;
-                    jvm.put_field(&mut this, "java/util/Hashtable", "count", "I", count - 1).await?;
+                    jvm.put_field(&this, "java/util/Hashtable", "count", "I", count - 1).await?;
 
                     return jvm.get_field(&entry, "java/util/Hashtable$Entry", "value", "Ljava/lang/Object;").await;
                 }
@@ -279,7 +279,7 @@ impl Hashtable {
     async fn put(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         key: ClassInstanceRef<Object>,
         value: ClassInstanceRef<Object>,
     ) -> Result<ClassInstanceRef<Object>> {
@@ -290,7 +290,7 @@ impl Hashtable {
         }
 
         let key_hash = Self::key_hash(jvm, &key).await?;
-        let mut table = jvm
+        let mut table: Arc<dyn ClassInstance> = jvm
             .get_field(&this, "java/util/Hashtable", "table", "[Ljava/util/Hashtable$Entry;")
             .await?;
         let table_len = jvm.array_length(&table).await? as i32;
@@ -307,7 +307,7 @@ impl Hashtable {
                 if equals {
                     let old_value: ClassInstanceRef<Object> =
                         jvm.get_field(&entry, "java/util/Hashtable$Entry", "value", "Ljava/lang/Object;").await?;
-                    jvm.put_field(&mut entry, "java/util/Hashtable$Entry", "value", "Ljava/lang/Object;", value)
+                    jvm.put_field(&entry, "java/util/Hashtable$Entry", "value", "Ljava/lang/Object;", value)
                         .await?;
                     return Ok(old_value);
                 }
@@ -321,7 +321,7 @@ impl Hashtable {
         let threshold: i32 = jvm.get_field(&this, "java/util/Hashtable", "threshold", "I").await?;
 
         if count >= threshold {
-            Self::rehash_table(jvm, &mut this).await?;
+            Self::rehash_table(jvm, &this).await?;
             table = jvm
                 .get_field(&this, "java/util/Hashtable", "table", "[Ljava/util/Hashtable$Entry;")
                 .await?;
@@ -336,7 +336,7 @@ impl Hashtable {
                     (key_hash, key, value, existing),
                 )
                 .await?;
-            jvm.store_array(&mut table, new_bucket_index, core::iter::once(new_entry)).await?;
+            jvm.store_array(&table, new_bucket_index, core::iter::once(new_entry)).await?;
         } else {
             let existing: ClassInstanceRef<HashtableEntry> = jvm.load_array(&table, bucket_index, 1).await?.into_iter().next().unwrap();
             let new_entry = jvm
@@ -346,10 +346,10 @@ impl Hashtable {
                     (key_hash, key, value, existing),
                 )
                 .await?;
-            jvm.store_array(&mut table, bucket_index, core::iter::once(new_entry)).await?;
+            jvm.store_array(&table, bucket_index, core::iter::once(new_entry)).await?;
         }
 
-        jvm.put_field(&mut this, "java/util/Hashtable", "count", "I", count + 1).await?;
+        jvm.put_field(&this, "java/util/Hashtable", "count", "I", count + 1).await?;
 
         Ok(None.into())
     }
@@ -405,18 +405,18 @@ impl Hashtable {
     }
 
     #[method(public, synchronized)]
-    async fn clear(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn clear(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.util.Hashtable::clear({this:?})");
 
-        let mut table: ClassInstanceRef<Array<HashtableEntry>> = jvm
+        let table: ClassInstanceRef<Array<HashtableEntry>> = jvm
             .get_field(&this, "java/util/Hashtable", "table", "[Ljava/util/Hashtable$Entry;")
             .await?;
         let table_len = jvm.array_length(&table).await?;
         if table_len > 0 {
             let nulls: Vec<ClassInstanceRef<HashtableEntry>> = (0..table_len).map(|_| None.into()).collect();
-            jvm.store_array(&mut table, 0, nulls).await?;
+            jvm.store_array(&table, 0, nulls).await?;
         }
-        jvm.put_field(&mut this, "java/util/Hashtable", "count", "I", 0).await?;
+        jvm.put_field(&this, "java/util/Hashtable", "count", "I", 0).await?;
 
         Ok(())
     }
@@ -494,19 +494,19 @@ impl Hashtable {
     }
 
     #[method(protected)]
-    async fn rehash(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn rehash(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.util.Hashtable::rehash({this:?})");
-        Self::rehash_table(jvm, &mut this).await
+        Self::rehash_table(jvm, &this).await
     }
 
-    async fn rehash_table(jvm: &Jvm, this: &mut ClassInstanceRef<Self>) -> Result<()> {
-        let old_table: Box<dyn ClassInstance> = jvm
+    async fn rehash_table(jvm: &Jvm, this: &ClassInstanceRef<Self>) -> Result<()> {
+        let old_table: Arc<dyn ClassInstance> = jvm
             .get_field(this, "java/util/Hashtable", "table", "[Ljava/util/Hashtable$Entry;")
             .await?;
         let old_capacity = jvm.array_length(&old_table).await?;
         let new_capacity = old_capacity * 2 + 1;
 
-        let mut new_table = jvm.instantiate_array("Ljava/util/Hashtable$Entry;", new_capacity).await?;
+        let new_table = jvm.instantiate_array("Ljava/util/Hashtable$Entry;", new_capacity).await?;
 
         for i in 0..old_capacity {
             let mut entry: ClassInstanceRef<HashtableEntry> = jvm.load_array(&old_table, i, 1).await?.into_iter().next().unwrap();
@@ -518,9 +518,9 @@ impl Hashtable {
                 let new_index = ((entry_hash & 0x7FFFFFFF) % new_capacity as i32) as usize;
 
                 let existing: ClassInstanceRef<HashtableEntry> = jvm.load_array(&new_table, new_index, 1).await?.into_iter().next().unwrap();
-                jvm.put_field(&mut entry, "java/util/Hashtable$Entry", "next", "Ljava/util/Hashtable$Entry;", existing)
+                jvm.put_field(&entry, "java/util/Hashtable$Entry", "next", "Ljava/util/Hashtable$Entry;", existing)
                     .await?;
-                jvm.store_array(&mut new_table, new_index, core::iter::once(entry)).await?;
+                jvm.store_array(&new_table, new_index, core::iter::once(entry)).await?;
 
                 entry = next;
             }
@@ -612,7 +612,7 @@ impl Hashtable {
     }
 
     #[method(public, synchronized)]
-    async fn hash_code(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<i32> {
+    async fn hash_code(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<i32> {
         tracing::debug!("java.util.Hashtable::hashCode({this:?})");
 
         let count: i32 = jvm.get_field(&this, "java/util/Hashtable", "count", "I").await?;
@@ -621,7 +621,7 @@ impl Hashtable {
             return Ok(0);
         }
 
-        jvm.put_field(&mut this, "java/util/Hashtable", "loadFactor", "F", -load_factor).await?;
+        jvm.put_field(&this, "java/util/Hashtable", "loadFactor", "F", -load_factor).await?;
         let result: Result<i32> = async {
             let table: ClassInstanceRef<Array<HashtableEntry>> = jvm
                 .get_field(&this, "java/util/Hashtable", "table", "[Ljava/util/Hashtable$Entry;")
@@ -641,7 +641,7 @@ impl Hashtable {
             Ok(hash)
         }
         .await;
-        jvm.put_field(&mut this, "java/util/Hashtable", "loadFactor", "F", load_factor).await?;
+        jvm.put_field(&this, "java/util/Hashtable", "loadFactor", "F", load_factor).await?;
         result
     }
 
@@ -738,9 +738,9 @@ impl Hashtable {
             }
         }
 
-        let mut snapshot: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", elements.len()).await?.into();
+        let snapshot: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", elements.len()).await?.into();
         if !elements.is_empty() {
-            jvm.store_array(&mut snapshot, 0, elements).await?;
+            jvm.store_array(&snapshot, 0, elements).await?;
         }
 
         Ok(snapshot)

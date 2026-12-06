@@ -33,15 +33,15 @@ impl LimitedLinkedHashMap {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, limit: i32) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, limit: i32) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/util/LinkedHashMap", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "LimitedLinkedHashMap", "limit", "I", limit).await?;
-        jvm.put_field(&mut this, "LimitedLinkedHashMap", "callbacks", "I", 0).await
+        jvm.put_field(&this, "LimitedLinkedHashMap", "limit", "I", limit).await?;
+        jvm.put_field(&this, "LimitedLinkedHashMap", "callbacks", "I", 0).await
     }
 
-    async fn remove_eldest_entry(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, _: ClassInstanceRef<Object>) -> Result<bool> {
+    async fn remove_eldest_entry(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, _: ClassInstanceRef<Object>) -> Result<bool> {
         let callbacks: i32 = jvm.get_field(&this, "LimitedLinkedHashMap", "callbacks", "I").await?;
-        jvm.put_field(&mut this, "LimitedLinkedHashMap", "callbacks", "I", callbacks + 1).await?;
+        jvm.put_field(&this, "LimitedLinkedHashMap", "callbacks", "I", callbacks + 1).await?;
         let size: i32 = jvm.invoke_virtual(&this, "LimitedLinkedHashMap", "size", "()I", ()).await?;
         let limit: i32 = jvm.get_field(&this, "LimitedLinkedHashMap", "limit", "I").await?;
 
