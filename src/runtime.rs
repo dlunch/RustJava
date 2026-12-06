@@ -60,7 +60,7 @@ where
     T: Sync + Send + Write + 'static,
 {
     stdout: WriteWrapper<T>,
-    file_table: Mutex<BTreeMap<u32, Box<dyn File>>>,
+    file_table: Mutex<BTreeMap<u32, Arc<dyn File>>>,
     next_fd: AtomicU32,
 }
 
@@ -78,7 +78,7 @@ where
         }
     }
 
-    fn register_file(&self, file: Box<dyn File>) -> FileDescriptorId {
+    fn register_file(&self, file: Arc<dyn File>) -> FileDescriptorId {
         let fd = self.next_fd.fetch_add(1, Ordering::SeqCst);
         self.file_table.lock().unwrap().insert(fd, file);
         FileDescriptorId::new(fd)
@@ -124,26 +124,26 @@ where
     }
 
     fn stdin(&self) -> IOResult<FileDescriptorId> {
-        let file = Box::new(InputStreamFile::new(stdin()));
+        let file = Arc::new(InputStreamFile::new(stdin()));
         Ok(self.register_file(file))
     }
 
     fn stdout(&self) -> IOResult<FileDescriptorId> {
-        let file = Box::new(WriteStreamFile::new(self.stdout.clone()));
+        let file = Arc::new(WriteStreamFile::new(self.stdout.clone()));
         Ok(self.register_file(file))
     }
 
     fn stderr(&self) -> IOResult<FileDescriptorId> {
-        let file = Box::new(WriteStreamFile::new(stderr()));
+        let file = Arc::new(WriteStreamFile::new(stderr()));
         Ok(self.register_file(file))
     }
 
     async fn open(&self, path: &str, options: FileOpenOptions) -> IOResult<FileDescriptorId> {
         let file = FileImpl::new(path, options).map_err(|_| IOError::NotFound)?;
-        Ok(self.register_file(Box::new(file)))
+        Ok(self.register_file(Arc::new(file)))
     }
 
-    fn get_file(&self, fd: FileDescriptorId) -> IOResult<Box<dyn File>> {
+    fn get_file(&self, fd: FileDescriptorId) -> IOResult<Arc<dyn File>> {
         self.file_table.lock().unwrap().get(&fd.id()).cloned().ok_or(IOError::NotFound)
     }
 

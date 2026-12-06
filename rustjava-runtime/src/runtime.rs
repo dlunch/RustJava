@@ -27,7 +27,7 @@ pub trait Runtime: Sync + Send {
     fn stderr(&self) -> IOResult<FileDescriptorId>;
 
     async fn open(&self, path: &str, options: FileOpenOptions) -> IOResult<FileDescriptorId>;
-    fn get_file(&self, fd: FileDescriptorId) -> IOResult<Box<dyn File>>;
+    fn get_file(&self, fd: FileDescriptorId) -> IOResult<Arc<dyn File>>;
     fn close_file(&self, fd: FileDescriptorId);
     async fn unlink(&self, path: &str) -> IOResult<()>;
     async fn metadata(&self, path: &str) -> IOResult<FileStat>;

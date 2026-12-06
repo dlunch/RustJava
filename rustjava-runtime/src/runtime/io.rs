@@ -1,7 +1,5 @@
 use alloc::boxed::Box;
 
-use dyn_clone::{DynClone, clone_trait_object};
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct FileDescriptorId(u32);
 
@@ -46,13 +44,11 @@ pub struct FileStat {
 }
 
 #[async_trait::async_trait]
-pub trait File: Send + DynClone {
-    async fn read(&mut self, buf: &mut [u8]) -> IOResult<usize>;
-    async fn write(&mut self, buf: &[u8]) -> IOResult<usize>;
-    async fn seek(&mut self, pos: FileSize) -> IOResult<()>;
+pub trait File: Send + Sync {
+    async fn read(&self, buf: &mut [u8]) -> IOResult<usize>;
+    async fn write(&self, buf: &[u8]) -> IOResult<usize>;
+    async fn seek(&self, pos: FileSize) -> IOResult<()>;
     async fn tell(&self) -> IOResult<FileSize>;
-    async fn set_len(&mut self, len: FileSize) -> IOResult<()>;
+    async fn set_len(&self, len: FileSize) -> IOResult<()>;
     async fn metadata(&self) -> IOResult<FileStat>;
 }
-
-clone_trait_object!(File);
