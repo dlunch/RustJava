@@ -109,7 +109,7 @@ impl FileInputStream {
         }
 
         let fd = jvm.get_field(&this, "java/io/FileInputStream", "fd", "Ljava/io/FileDescriptor;").await?;
-        let mut rust_file = FileDescriptor::file(jvm, context, fd).await?;
+        let rust_file = FileDescriptor::file(jvm, context, fd).await?;
 
         let mut rust_buf = vec![0; length as _];
         let Ok(read) = rust_file.read(&mut rust_buf).await else {
@@ -129,7 +129,7 @@ impl FileInputStream {
         tracing::debug!("java.io.FileInputStream::read({this:?})");
 
         let fd = jvm.get_field(&this, "java/io/FileInputStream", "fd", "Ljava/io/FileDescriptor;").await?;
-        let mut rust_file = FileDescriptor::file(jvm, context, fd).await?;
+        let rust_file = FileDescriptor::file(jvm, context, fd).await?;
 
         let mut buf = [0; 1];
         let Ok(read) = rust_file.read(&mut buf).await else {

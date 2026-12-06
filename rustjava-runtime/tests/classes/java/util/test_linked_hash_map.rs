@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, collections::BTreeMap, sync::Arc, vec, vec::Vec};
+use alloc::{collections::BTreeMap, sync::Arc, vec, vec::Vec};
 
 use jvm::{Array, ClassInstanceRef, JavaError, Jvm, Result, runtime::JavaLangString};
 use jvm_bytecode::ClassDefinitionImpl;
@@ -511,7 +511,7 @@ async fn linked_hash_map_copy_and_remove_eldest_entry_preserve_policy_and_order(
     let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime.clone()).await?;
     jvm.register_class(
-        Box::new(ClassDefinitionImpl::from_class_proto(LimitedLinkedHashMap::as_proto(), runtime)),
+        Arc::new(ClassDefinitionImpl::from_class_proto(LimitedLinkedHashMap::as_proto(), runtime)),
         None,
     )
     .await?;

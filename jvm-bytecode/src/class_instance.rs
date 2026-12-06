@@ -12,18 +12,18 @@ use jvm::{ClassDefinition, ClassInstance, Field, JavaValue, Result};
 use crate::{FieldImpl, class_definition::ClassDefinitionImpl};
 
 pub struct ClassInstanceImpl {
-    class: ClassDefinitionImpl,
+    class: Arc<ClassDefinitionImpl>,
     // instance fields of the class hierarchy; a field's position is its slot in storage
-    fields: Arc<[FieldImpl]>,
+    fields: Arc<[Arc<FieldImpl>]>,
     storage: RwLock<Box<[JavaValue]>>,
 }
 
 impl ClassInstanceImpl {
-    pub fn new(class: &ClassDefinitionImpl) -> Self {
+    pub fn new(class: Arc<ClassDefinitionImpl>) -> Self {
         let (fields, storage) = class.instance_layout();
 
         Self {
-            class: class.clone(),
+            class,
             fields,
             storage: RwLock::new(storage),
         }
@@ -46,8 +46,8 @@ impl ClassInstance for ClassInstanceImpl {
         }))
     }
 
-    fn class_definition(&self) -> Box<dyn ClassDefinition> {
-        Box::new(self.class.clone())
+    fn class_definition(&self) -> Arc<dyn ClassDefinition> {
+        self.class.clone()
     }
 
     fn equals(&self, other: &dyn ClassInstance) -> Result<bool> {
@@ -63,7 +63,7 @@ impl ClassInstance for ClassInstanceImpl {
     fn get_field(&self, field: &dyn Field) -> Result<JavaValue> {
         let field = field.as_any().downcast_ref::<FieldImpl>().unwrap();
 
-        let slot = self.fields.iter().position(|x| x == field).unwrap();
+        let slot = self.fields.iter().position(|x| **x == *field).unwrap();
 
         Ok(self.storage.read()[slot].clone())
     }
@@ -71,7 +71,7 @@ impl ClassInstance for ClassInstanceImpl {
     fn put_field(&self, field: &dyn Field, value: JavaValue) -> Result<()> {
         let field = field.as_any().downcast_ref::<FieldImpl>().unwrap();
 
-        let slot = self.fields.iter().position(|x| x == field).unwrap();
+        let slot = self.fields.iter().position(|x| **x == *field).unwrap();
         self.storage.write()[slot] = value;
 
         Ok(())

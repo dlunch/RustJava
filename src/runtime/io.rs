@@ -1,4 +1,3 @@
-use alloc::sync::Arc;
 use std::{
     fs::{self, OpenOptions as StdOpenOptions},
     io::{self, Read, Seek, Write},
@@ -11,7 +10,7 @@ pub struct WriteStreamFile<W>
 where
     W: Write + Send + Sync + 'static,
 {
-    write: Arc<Mutex<W>>,
+    write: Mutex<W>,
 }
 
 impl<W> WriteStreamFile<W>
@@ -19,9 +18,7 @@ where
     W: Write + Send + Sync + 'static,
 {
     pub fn new(write: W) -> Self {
-        Self {
-            write: Arc::new(Mutex::new(write)),
-        }
+        Self { write: Mutex::new(write) }
     }
 }
 
@@ -30,17 +27,17 @@ impl<W> File for WriteStreamFile<W>
 where
     W: Write + Send + Sync + 'static,
 {
-    async fn read(&mut self, _buf: &mut [u8]) -> IOResult<usize> {
+    async fn read(&self, _buf: &mut [u8]) -> IOResult<usize> {
         Err(IOError::Unsupported)
     }
 
-    async fn write(&mut self, buf: &[u8]) -> IOResult<usize> {
+    async fn write(&self, buf: &[u8]) -> IOResult<usize> {
         let written = self.write.lock().unwrap().write(buf).map_err(|_| IOError::Io)?;
 
         Ok(written)
     }
 
-    async fn seek(&mut self, _pos: FileSize) -> IOResult<()> {
+    async fn seek(&self, _pos: FileSize) -> IOResult<()> {
         Err(IOError::Unsupported)
     }
 
@@ -48,7 +45,7 @@ where
         Err(IOError::Unsupported)
     }
 
-    async fn set_len(&mut self, _len: FileSize) -> IOResult<()> {
+    async fn set_len(&self, _len: FileSize) -> IOResult<()> {
         Err(IOError::Unsupported)
     }
 
@@ -57,20 +54,11 @@ where
     }
 }
 
-impl<W> Clone for WriteStreamFile<W>
-where
-    W: Write + Send + Sync + 'static,
-{
-    fn clone(&self) -> Self {
-        Self { write: self.write.clone() }
-    }
-}
-
 pub struct InputStreamFile<R>
 where
     R: Read + Send + Sync + 'static,
 {
-    read: Arc<Mutex<R>>,
+    read: Mutex<R>,
 }
 
 impl<R> InputStreamFile<R>
@@ -78,9 +66,7 @@ where
     R: Read + Send + Sync + 'static,
 {
     pub fn new(read: R) -> Self {
-        Self {
-            read: Arc::new(Mutex::new(read)),
-        }
+        Self { read: Mutex::new(read) }
     }
 }
 
@@ -89,17 +75,17 @@ impl<R> File for InputStreamFile<R>
 where
     R: Read + Send + Sync + 'static,
 {
-    async fn read(&mut self, buf: &mut [u8]) -> IOResult<usize> {
+    async fn read(&self, buf: &mut [u8]) -> IOResult<usize> {
         let read = self.read.lock().unwrap().read(buf).map_err(|_| IOError::Io)?;
 
         Ok(read)
     }
 
-    async fn write(&mut self, _buf: &[u8]) -> IOResult<usize> {
+    async fn write(&self, _buf: &[u8]) -> IOResult<usize> {
         Err(IOError::Unsupported)
     }
 
-    async fn seek(&mut self, _pos: FileSize) -> IOResult<()> {
+    async fn seek(&self, _pos: FileSize) -> IOResult<()> {
         Err(IOError::Unsupported)
     }
 
@@ -107,7 +93,7 @@ where
         Err(IOError::Unsupported)
     }
 
-    async fn set_len(&mut self, _len: FileSize) -> IOResult<()> {
+    async fn set_len(&self, _len: FileSize) -> IOResult<()> {
         Err(IOError::Unsupported)
     }
 
@@ -116,18 +102,8 @@ where
     }
 }
 
-impl<R> Clone for InputStreamFile<R>
-where
-    R: Read + Send + Sync + 'static,
-{
-    fn clone(&self) -> Self {
-        Self { read: self.read.clone() }
-    }
-}
-
-#[derive(Clone)]
 pub struct FileImpl {
-    file: Arc<Mutex<fs::File>>,
+    file: Mutex<fs::File>,
 }
 
 impl FileImpl {
@@ -140,27 +116,25 @@ impl FileImpl {
             .create(options.create)
             .open(path)?;
 
-        Ok(Self {
-            file: Arc::new(Mutex::new(file)),
-        })
+        Ok(Self { file: Mutex::new(file) })
     }
 }
 
 #[async_trait::async_trait]
 impl File for FileImpl {
-    async fn read(&mut self, buf: &mut [u8]) -> Result<usize, IOError> {
+    async fn read(&self, buf: &mut [u8]) -> Result<usize, IOError> {
         let read = self.file.lock().unwrap().read(buf).map_err(|_| IOError::Io)?;
 
         Ok(read)
     }
 
-    async fn write(&mut self, buf: &[u8]) -> Result<usize, IOError> {
+    async fn write(&self, buf: &[u8]) -> Result<usize, IOError> {
         let write = self.file.lock().unwrap().write(buf).map_err(|_| IOError::Io)?;
 
         Ok(write)
     }
 
-    async fn seek(&mut self, pos: FileSize) -> Result<(), IOError> {
+    async fn seek(&self, pos: FileSize) -> Result<(), IOError> {
         self.file.lock().unwrap().seek(io::SeekFrom::Start(pos)).map_err(|_| IOError::Io)?;
 
         Ok(())
@@ -172,7 +146,7 @@ impl File for FileImpl {
         Ok(pos as FileSize)
     }
 
-    async fn set_len(&mut self, len: FileSize) -> Result<(), IOError> {
+    async fn set_len(&self, len: FileSize) -> Result<(), IOError> {
         self.file.lock().unwrap().set_len(len).map_err(|_| IOError::Io)?;
 
         Ok(())

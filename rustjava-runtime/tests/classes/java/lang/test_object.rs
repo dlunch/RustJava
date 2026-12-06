@@ -146,7 +146,7 @@ async fn test_clone_creates_shallow_object_and_array_copies() -> Result<()> {
     let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime.clone()).await?;
     jvm.register_class(
-        Box::new(ClassDefinitionImpl::from_class_proto(CloneableObject::as_proto(), runtime)),
+        Arc::new(ClassDefinitionImpl::from_class_proto(CloneableObject::as_proto(), runtime)),
         None,
     )
     .await?;

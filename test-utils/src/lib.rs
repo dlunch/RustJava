@@ -43,7 +43,7 @@ struct ManualClock {
 pub struct TestRuntime {
     filesystem: BTreeMap<String, Vec<u8>>,
     stdin: Option<Vec<u8>>,
-    file_table: Mutex<BTreeMap<u32, Box<dyn File>>>,
+    file_table: Mutex<BTreeMap<u32, Arc<dyn File>>>,
     next_fd: AtomicU32,
     exit_status: AtomicI64,
     spawn_callbacks: Option<SpawnCallbacks>,
@@ -170,7 +170,7 @@ impl TestRuntime {
         self.file_table.lock().unwrap().len()
     }
 
-    fn register_file(&self, file: Box<dyn File>) -> FileDescriptorId {
+    fn register_file(&self, file: Arc<dyn File>) -> FileDescriptorId {
         let fd = self.next_fd.fetch_add(1, Ordering::SeqCst);
         self.file_table.lock().unwrap().insert(fd, file);
         FileDescriptorId::new(fd)
@@ -255,7 +255,7 @@ impl Runtime for TestRuntime {
 
     fn stdin(&self) -> IOResult<FileDescriptorId> {
         match &self.stdin {
-            Some(data) => Ok(self.register_file(Box::new(DummyFile::new(data.clone())))),
+            Some(data) => Ok(self.register_file(Arc::new(DummyFile::new(data.clone())))),
             None => Err(IOError::NotFound),
         }
     }
@@ -275,14 +275,14 @@ impl Runtime for TestRuntime {
 
         let entry = self.filesystem.get(path);
         if let Some(data) = entry {
-            let file = Box::new(DummyFile::new(data.clone())) as Box<dyn File>;
+            let file = Arc::new(DummyFile::new(data.clone()));
             Ok(self.register_file(file))
         } else {
             Err(IOError::NotFound)
         }
     }
 
-    fn get_file(&self, fd: FileDescriptorId) -> IOResult<Box<dyn File>> {
+    fn get_file(&self, fd: FileDescriptorId) -> IOResult<Arc<dyn File>> {
         self.file_table.lock().unwrap().get(&fd.id()).cloned().ok_or(IOError::NotFound)
     }
 
@@ -306,20 +306,20 @@ impl Runtime for TestRuntime {
         }
     }
 
-    async fn find_rustjar_class(self: Arc<Self>, _jvm: &Jvm, classpath: &str, class: &str) -> jvm::Result<Option<Box<dyn ClassDefinition>>> {
+    async fn find_rustjar_class(self: Arc<Self>, _jvm: &Jvm, classpath: &str, class: &str) -> jvm::Result<Option<Arc<dyn ClassDefinition>>> {
         if classpath == RT_RUSTJAR {
             let proto = get_runtime_class_proto(class);
             if let Some(proto) = proto {
-                return Ok(Some(Box::new(ClassDefinitionImpl::from_class_proto(proto, self))));
+                return Ok(Some(Arc::new(ClassDefinitionImpl::from_class_proto(proto, self))));
             }
         }
 
         Ok(None)
     }
 
-    async fn define_class(&self, jvm: &Jvm, data: &[u8]) -> jvm::Result<Box<dyn ClassDefinition>> {
+    async fn define_class(&self, jvm: &Jvm, data: &[u8]) -> jvm::Result<Arc<dyn ClassDefinition>> {
         match ClassDefinitionImpl::from_classfile(data) {
-            Ok(class) => Ok(Box::new(class)),
+            Ok(class) => Ok(Arc::new(class)),
             Err(ClassDefinitionError::InvalidClassFile) => Err(jvm.exception("java/lang/ClassFormatError", "Invalid class file").await),
             Err(ClassDefinitionError::UnsupportedClassVersion(version)) => Err(jvm
                 .exception(
@@ -337,30 +337,25 @@ impl Runtime for TestRuntime {
         }
     }
 
-    async fn define_array_class(&self, _jvm: &Jvm, element_type_name: &str) -> jvm::Result<Box<dyn ClassDefinition>> {
-        Ok(Box::new(ArrayClassDefinitionImpl::new(element_type_name)))
+    async fn define_array_class(&self, _jvm: &Jvm, element_type_name: &str) -> jvm::Result<Arc<dyn ClassDefinition>> {
+        Ok(Arc::new(ArrayClassDefinitionImpl::new(element_type_name)))
     }
 }
 
-#[derive(Clone)]
 struct DummyFile {
     data: Vec<u8>,
-    // shared between clones, as Runtime::get_file hands out cloned handles to the same file
-    pos: Arc<Mutex<FileSize>>,
+    pos: Mutex<FileSize>,
 }
 
 impl DummyFile {
     pub fn new(data: Vec<u8>) -> Self {
-        Self {
-            data,
-            pos: Arc::new(Mutex::new(0)),
-        }
+        Self { data, pos: Mutex::new(0) }
     }
 }
 
 #[async_trait::async_trait]
 impl File for DummyFile {
-    async fn read(&mut self, buf: &mut [u8]) -> IOResult<usize> {
+    async fn read(&self, buf: &mut [u8]) -> IOResult<usize> {
         let mut pos = self.pos.lock().unwrap();
 
         let remaining = &self.data[(*pos).min(self.data.len() as FileSize) as usize..];
@@ -371,11 +366,11 @@ impl File for DummyFile {
         Ok(len)
     }
 
-    async fn write(&mut self, _buf: &[u8]) -> IOResult<usize> {
+    async fn write(&self, _buf: &[u8]) -> IOResult<usize> {
         Err(IOError::Unsupported)
     }
 
-    async fn seek(&mut self, pos: FileSize) -> IOResult<()> {
+    async fn seek(&self, pos: FileSize) -> IOResult<()> {
         *self.pos.lock().unwrap() = pos;
 
         Ok(())
@@ -385,7 +380,7 @@ impl File for DummyFile {
         Ok(*self.pos.lock().unwrap())
     }
 
-    async fn set_len(&mut self, _len: FileSize) -> IOResult<()> {
+    async fn set_len(&self, _len: FileSize) -> IOResult<()> {
         Err(IOError::Unsupported)
     }
 

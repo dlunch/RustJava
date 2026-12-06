@@ -8,7 +8,6 @@ repository.workspace = true
 
 [dependencies]
 async-trait = { workspace = true }
-dyn-clone = { workspace = true }
 
 jvm-class-proto-macros = { workspace = true }
 jvm-types = { workspace = true }

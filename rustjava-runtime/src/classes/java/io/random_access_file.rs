@@ -121,7 +121,7 @@ impl RandomAccessFile {
         }
 
         let fd = jvm.get_field(&this, "java/io/RandomAccessFile", "fd", "Ljava/io/FileDescriptor;").await?;
-        let mut rust_file = FileDescriptor::file(jvm, context, fd).await?;
+        let rust_file = FileDescriptor::file(jvm, context, fd).await?;
 
         let mut rust_buf = vec![0; length as usize];
         let Ok(read) = rust_file.read(&mut rust_buf).await else {
@@ -163,7 +163,7 @@ impl RandomAccessFile {
         }
 
         let fd = jvm.get_field(&this, "java/io/RandomAccessFile", "fd", "Ljava/io/FileDescriptor;").await?;
-        let mut rust_file = FileDescriptor::file(jvm, context, fd).await?;
+        let rust_file = FileDescriptor::file(jvm, context, fd).await?;
 
         let mut rust_buf = vec![0; length as usize];
         buf.as_array_instance().unwrap().read(offset as _, &mut rust_buf)?;
@@ -185,7 +185,7 @@ impl RandomAccessFile {
         tracing::debug!("java.io.RandomAccessFile::seek({this:?}, {pos:?})");
 
         let fd = jvm.get_field(&this, "java/io/RandomAccessFile", "fd", "Ljava/io/FileDescriptor;").await?;
-        let mut rust_file = FileDescriptor::file(jvm, context, fd).await?;
+        let rust_file = FileDescriptor::file(jvm, context, fd).await?;
 
         if rust_file.seek(pos as _).await.is_err() {
             return Err(jvm.exception("java/io/IOException", "I/O error").await);
@@ -199,7 +199,7 @@ impl RandomAccessFile {
         tracing::debug!("java.io.RandomAccessFile::setLength({this:?}, {new_length:?})");
 
         let fd = jvm.get_field(&this, "java/io/RandomAccessFile", "fd", "Ljava/io/FileDescriptor;").await?;
-        let mut rust_file = FileDescriptor::file(jvm, context, fd).await?;
+        let rust_file = FileDescriptor::file(jvm, context, fd).await?;
 
         if rust_file.set_len(new_length as _).await.is_err() {
             return Err(jvm.exception("java/io/IOException", "I/O error").await);

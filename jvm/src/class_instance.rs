@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, sync::Arc};
+use alloc::sync::Arc;
 use core::{
     fmt::{self, Debug, Formatter},
     marker::PhantomData,
@@ -18,7 +18,7 @@ pub trait ClassInstance: Sync + Send + AsAny + Debug + DynHash + 'static {
     fn destroy(&self);
     fn identity(&self) -> usize;
     fn shallow_clone(&self) -> Result<Arc<dyn ClassInstance>>;
-    fn class_definition(&self) -> Box<dyn ClassDefinition>;
+    fn class_definition(&self) -> Arc<dyn ClassDefinition>;
     fn equals(&self, other: &dyn ClassInstance) -> Result<bool>;
     fn get_field(&self, field: &dyn Field) -> Result<JavaValue>;
     fn put_field(&self, field: &dyn Field, value: JavaValue) -> Result<()>;

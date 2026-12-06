@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, collections::BTreeMap, sync::Arc, vec};
+use alloc::{collections::BTreeMap, sync::Arc, vec};
 
 use jvm::{ClassInstanceRef, JavaChar, JavaError, Result, runtime::JavaLangString};
 use jvm_bytecode::ClassDefinitionImpl;
@@ -680,7 +680,7 @@ async fn find_at_input_length_matches_the_end_anchor() -> Result<()> {
 async fn invalid_find_start_is_checked_before_creating_an_input_snapshot() -> Result<()> {
     let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime.clone()).await?;
-    let class = Box::new(ClassDefinitionImpl::from_class_proto(SnapshotFailingCharSequence::as_proto(), runtime));
+    let class = Arc::new(ClassDefinitionImpl::from_class_proto(SnapshotFailingCharSequence::as_proto(), runtime));
     jvm.register_class(class, None).await?;
 
     let sequence: ClassInstanceRef<SnapshotFailingCharSequence> = jvm.new_class("SnapshotFailingCharSequence", "()V", ()).await?.into();
@@ -741,7 +741,7 @@ async fn invalid_find_start_is_checked_before_creating_an_input_snapshot() -> Re
 async fn valid_find_start_resets_state_before_creating_an_input_snapshot() -> Result<()> {
     let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime.clone()).await?;
-    let class = Box::new(ClassDefinitionImpl::from_class_proto(SnapshotFailingCharSequence::as_proto(), runtime));
+    let class = Arc::new(ClassDefinitionImpl::from_class_proto(SnapshotFailingCharSequence::as_proto(), runtime));
     jvm.register_class(class, None).await?;
 
     let sequence: ClassInstanceRef<SnapshotFailingCharSequence> = jvm.new_class("SnapshotFailingCharSequence", "()V", ()).await?.into();

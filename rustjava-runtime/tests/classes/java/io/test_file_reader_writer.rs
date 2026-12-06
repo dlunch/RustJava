@@ -38,15 +38,14 @@ impl Default for MemoryFileConfig {
     }
 }
 
-#[derive(Clone)]
 struct MemoryFile {
     data: Arc<Mutex<Vec<u8>>>,
-    position: Arc<Mutex<FileSize>>,
+    position: Mutex<FileSize>,
     read: bool,
     write: bool,
     append: bool,
     config: MemoryFileConfig,
-    write_calls: Arc<AtomicU32>,
+    write_calls: AtomicU32,
     seek_calls: Arc<AtomicU32>,
     set_len_calls: Arc<AtomicU32>,
     metadata_calls: Arc<AtomicU32>,
@@ -54,7 +53,7 @@ struct MemoryFile {
 
 #[async_trait::async_trait]
 impl RuntimeFile for MemoryFile {
-    async fn read(&mut self, buffer: &mut [u8]) -> IOResult<usize> {
+    async fn read(&self, buffer: &mut [u8]) -> IOResult<usize> {
         if !self.read {
             return Err(IOError::Unsupported);
         }
@@ -68,7 +67,7 @@ impl RuntimeFile for MemoryFile {
         Ok(length)
     }
 
-    async fn write(&mut self, buffer: &[u8]) -> IOResult<usize> {
+    async fn write(&self, buffer: &[u8]) -> IOResult<usize> {
         if !self.write {
             return Err(IOError::Unsupported);
         }
@@ -94,7 +93,7 @@ impl RuntimeFile for MemoryFile {
         Ok(length)
     }
 
-    async fn seek(&mut self, position: FileSize) -> IOResult<()> {
+    async fn seek(&self, position: FileSize) -> IOResult<()> {
         self.seek_calls.fetch_add(1, Ordering::SeqCst);
         if !self.config.seek_supported {
             return Err(IOError::Unsupported);
@@ -107,7 +106,7 @@ impl RuntimeFile for MemoryFile {
         Ok(*self.position.lock().unwrap())
     }
 
-    async fn set_len(&mut self, length: FileSize) -> IOResult<()> {
+    async fn set_len(&self, length: FileSize) -> IOResult<()> {
         self.set_len_calls.fetch_add(1, Ordering::SeqCst);
         if !self.write || !self.config.set_len_supported {
             return Err(IOError::Unsupported);
@@ -133,7 +132,7 @@ impl RuntimeFile for MemoryFile {
 struct MemoryRuntime {
     classes: TestRuntime,
     files: MemoryFiles,
-    handles: Arc<Mutex<BTreeMap<u32, Box<dyn RuntimeFile>>>>,
+    handles: Arc<Mutex<BTreeMap<u32, Arc<dyn RuntimeFile>>>>,
     next_fd: Arc<AtomicU32>,
     open_calls: Arc<Mutex<Vec<(alloc::string::String, FileOpenOptions)>>>,
     seek_calls: Arc<AtomicU32>,
@@ -226,14 +225,14 @@ impl Runtime for MemoryRuntime {
         let id = self.next_fd.fetch_add(1, Ordering::SeqCst);
         self.handles.lock().unwrap().insert(
             id,
-            Box::new(MemoryFile {
+            Arc::new(MemoryFile {
                 data,
-                position: Arc::new(Mutex::new(0)),
+                position: Mutex::new(0),
                 read: options.read,
                 write,
                 append: options.append,
                 config: self.file_config,
-                write_calls: Arc::new(AtomicU32::new(0)),
+                write_calls: AtomicU32::new(0),
                 seek_calls: self.seek_calls.clone(),
                 set_len_calls: self.set_len_calls.clone(),
                 metadata_calls: self.metadata_calls.clone(),
@@ -242,7 +241,7 @@ impl Runtime for MemoryRuntime {
         Ok(FileDescriptorId::new(id))
     }
 
-    fn get_file(&self, fd: FileDescriptorId) -> IOResult<Box<dyn RuntimeFile>> {
+    fn get_file(&self, fd: FileDescriptorId) -> IOResult<Arc<dyn RuntimeFile>> {
         self.handles.lock().unwrap().get(&fd.id()).cloned().ok_or(IOError::NotFound)
     }
 
@@ -263,20 +262,20 @@ impl Runtime for MemoryRuntime {
         })
     }
 
-    async fn find_rustjar_class(self: Arc<Self>, _jvm: &Jvm, classpath: &str, class: &str) -> Result<Option<Box<dyn ClassDefinition>>> {
+    async fn find_rustjar_class(self: Arc<Self>, _jvm: &Jvm, classpath: &str, class: &str) -> Result<Option<Arc<dyn ClassDefinition>>> {
         if classpath == RT_RUSTJAR
             && let Some(proto) = get_runtime_class_proto(class)
         {
-            return Ok(Some(Box::new(ClassDefinitionImpl::from_class_proto(proto, self))));
+            return Ok(Some(Arc::new(ClassDefinitionImpl::from_class_proto(proto, self))));
         }
         Ok(None)
     }
 
-    async fn define_class(&self, jvm: &Jvm, data: &[u8]) -> Result<Box<dyn ClassDefinition>> {
+    async fn define_class(&self, jvm: &Jvm, data: &[u8]) -> Result<Arc<dyn ClassDefinition>> {
         self.classes.define_class(jvm, data).await
     }
 
-    async fn define_array_class(&self, jvm: &Jvm, element_type_name: &str) -> Result<Box<dyn ClassDefinition>> {
+    async fn define_array_class(&self, jvm: &Jvm, element_type_name: &str) -> Result<Arc<dyn ClassDefinition>> {
         self.classes.define_array_class(jvm, element_type_name).await
     }
 }
@@ -541,11 +540,11 @@ async fn file_open_options_and_handle_access_are_enforced() -> Result<()> {
         )
         .await
         .unwrap();
-    let mut read_only = runtime.get_file(read_only).unwrap();
+    let read_only = runtime.get_file(read_only).unwrap();
     assert!(matches!(read_only.write(b"x").await, Err(IOError::Unsupported)));
     assert!(matches!(read_only.set_len(0).await, Err(IOError::Unsupported)));
 
-    let mut write_only = runtime.get_file(created).unwrap();
+    let write_only = runtime.get_file(created).unwrap();
     let mut byte = [0];
     assert!(matches!(write_only.read(&mut byte).await, Err(IOError::Unsupported)));
     assert_eq!(write_only.write(b"x").await.unwrap(), 1);
@@ -561,7 +560,7 @@ async fn file_open_options_and_handle_access_are_enforced() -> Result<()> {
         )
         .await
         .unwrap();
-    let mut file = test_runtime.get_file(descriptor).unwrap();
+    let file = test_runtime.get_file(descriptor).unwrap();
     let mut bytes = [0; 5];
     assert_eq!(file.read(&mut bytes).await.unwrap(), 5);
     assert_eq!(&bytes, b"value");

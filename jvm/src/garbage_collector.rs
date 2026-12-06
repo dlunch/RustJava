@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, collections::BTreeMap, string::String, sync::Arc, vec, vec::Vec};
+use alloc::{collections::BTreeMap, string::String, sync::Arc, vec, vec::Vec};
 use jvm_types::FieldAccessFlags;
 
 use hashbrown::{HashMap, HashSet};
@@ -70,7 +70,7 @@ pub fn determine_garbage(
 
 // What marking needs to know about a class, resolved once per collection
 struct MarkedClass {
-    reference_fields: Vec<Box<dyn Field>>,
+    reference_fields: Vec<Arc<dyn Field>>,
     is_reference: bool,
 }
 

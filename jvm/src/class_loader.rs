@@ -39,7 +39,7 @@ struct ClassInitialization {
 
 #[derive(Clone)]
 pub struct Class {
-    pub definition: Box<dyn ClassDefinition>,
+    pub definition: Arc<dyn ClassDefinition>,
     java_class: Arc<RwLock<Option<Arc<dyn ClassInstance>>>>,
     defining_loader: Option<Arc<dyn ClassInstance>>,
     initialization: Arc<ClassInitialization>,
@@ -47,7 +47,7 @@ pub struct Class {
 
 impl Class {
     pub fn new(
-        definition: Box<dyn ClassDefinition>,
+        definition: Arc<dyn ClassDefinition>,
         java_class: Option<Arc<dyn ClassInstance>>,
         defining_loader: Option<Arc<dyn ClassInstance>>,
     ) -> Self {
@@ -122,7 +122,7 @@ impl Class {
 
 #[async_trait::async_trait]
 pub trait BootstrapClassLoader: Sync + Send {
-    async fn load_class(&self, jvm: &Jvm, name: &str) -> Result<Option<Box<dyn ClassDefinition>>>;
+    async fn load_class(&self, jvm: &Jvm, name: &str) -> Result<Option<Arc<dyn ClassDefinition>>>;
 }
 
 #[async_trait::async_trait]
@@ -145,7 +145,7 @@ impl ClassLoaderWrapper for BootstrapClassLoaderWrapper<'_> {
     async fn load_class(&self, jvm: &Jvm, name: &str) -> Result<Option<Class>> {
         let definition = self.bootstrap_class_loader.load_class(jvm, name).await?;
         if let Some(definition) = definition {
-            let java_class = JavaLangClass::from_rust_class(jvm, definition.clone(), None).await?;
+            let java_class = JavaLangClass::from_rust_class(jvm, &*definition, None).await?;
             let class = Class::new(definition, Some(java_class), None);
             jvm.register_class_internal(class.clone(), Some(self)).await?;
 

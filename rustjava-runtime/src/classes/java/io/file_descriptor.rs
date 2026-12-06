@@ -1,4 +1,4 @@
-use alloc::boxed::Box;
+use alloc::sync::Arc;
 
 use jvm::{ClassInstanceRef, Jvm, Result};
 use jvm_class_proto::{java_class, java_methods};
@@ -53,7 +53,7 @@ impl FileDescriptor {
         Ok(this.into())
     }
 
-    pub async fn file(jvm: &Jvm, runtime: &RuntimeContext, this: ClassInstanceRef<Self>) -> Result<Box<dyn crate::File>> {
+    pub async fn file(jvm: &Jvm, runtime: &RuntimeContext, this: ClassInstanceRef<Self>) -> Result<Arc<dyn crate::File>> {
         let fd: i32 = jvm.get_field(&this, "java/io/FileDescriptor", "fd", "I").await?;
         if fd <= 0 {
             return Err(jvm.exception("java/io/IOException", "Invalid file descriptor").await);

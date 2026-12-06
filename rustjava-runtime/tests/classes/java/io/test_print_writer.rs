@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, collections::BTreeMap, format, sync::Arc, vec, vec::Vec};
+use alloc::{collections::BTreeMap, format, sync::Arc, vec, vec::Vec};
 use core::time::Duration;
 
 use jvm::{Array, ClassInstanceRef, JavaChar, JavaError, Jvm, Result, runtime::JavaLangString};
@@ -262,22 +262,22 @@ async fn probe_jvm() -> Result<Jvm> {
     let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime.clone()).await?;
     jvm.register_class(
-        Box::new(ClassDefinitionImpl::from_class_proto(ProbeWriter::as_proto(), runtime.clone())),
+        Arc::new(ClassDefinitionImpl::from_class_proto(ProbeWriter::as_proto(), runtime.clone())),
         None,
     )
     .await?;
     jvm.register_class(
-        Box::new(ClassDefinitionImpl::from_class_proto(OverridePrintWriter::as_proto(), runtime.clone())),
+        Arc::new(ClassDefinitionImpl::from_class_proto(OverridePrintWriter::as_proto(), runtime.clone())),
         None,
     )
     .await?;
     jvm.register_class(
-        Box::new(ClassDefinitionImpl::from_class_proto(PrintWriterRunner::as_proto(), runtime.clone())),
+        Arc::new(ClassDefinitionImpl::from_class_proto(PrintWriterRunner::as_proto(), runtime.clone())),
         None,
     )
     .await?;
     jvm.register_class(
-        Box::new(ClassDefinitionImpl::from_class_proto(PrintWriterCloseRunner::as_proto(), runtime)),
+        Arc::new(ClassDefinitionImpl::from_class_proto(PrintWriterCloseRunner::as_proto(), runtime)),
         None,
     )
     .await?;

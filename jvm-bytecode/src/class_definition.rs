@@ -16,26 +16,21 @@ use jvm_types::{ClassAccessFlags, FieldAccessFlags, JavaType, MethodAccessFlags}
 
 use crate::{ClassDefinitionError, class_instance::ClassInstanceImpl, field::FieldImpl, method::MethodImpl, verifier};
 
-struct ClassDefinitionInner {
+pub struct ClassDefinitionImpl {
     name: String,
     super_class_name: Option<String>,
     interfaces: Vec<String>,
     access_flags: ClassAccessFlags,
-    methods: Vec<MethodImpl>,
-    fields: Vec<FieldImpl>,
-    constant_values: Vec<(FieldImpl, ConstantPoolReference)>,
+    methods: Vec<Arc<MethodImpl>>,
+    fields: Vec<Arc<FieldImpl>>,
+    constant_values: Vec<(Arc<FieldImpl>, ConstantPoolReference)>,
     // one slot per declared field, in declaration order
     storage: RwLock<Box<[JavaValue]>>,
     // instance fields of the whole class hierarchy with their default values; needs the superclasses, so laid out at preparation
     instance_layout: RwLock<InstanceLayout>,
 }
 
-pub(crate) type InstanceLayout = (Arc<[FieldImpl]>, Box<[JavaValue]>);
-
-#[derive(Clone)]
-pub struct ClassDefinitionImpl {
-    inner: Arc<ClassDefinitionInner>,
-}
+pub(crate) type InstanceLayout = (Arc<[Arc<FieldImpl>]>, Box<[JavaValue]>);
 
 impl ClassDefinitionImpl {
     pub fn new(
@@ -43,8 +38,8 @@ impl ClassDefinitionImpl {
         super_class_name: Option<String>,
         interfaces: Vec<String>,
         access_flags: ClassAccessFlags,
-        methods: Vec<MethodImpl>,
-        fields: Vec<FieldImpl>,
+        methods: Vec<Arc<MethodImpl>>,
+        fields: Vec<Arc<FieldImpl>>,
     ) -> Self {
         Self::with_constant_values(name, super_class_name, interfaces, access_flags, methods, fields, Vec::new())
     }
@@ -55,9 +50,9 @@ impl ClassDefinitionImpl {
         super_class_name: Option<String>,
         interfaces: Vec<String>,
         access_flags: ClassAccessFlags,
-        methods: Vec<MethodImpl>,
-        fields: Vec<FieldImpl>,
-        constant_values: Vec<(FieldImpl, ConstantPoolReference)>,
+        methods: Vec<Arc<MethodImpl>>,
+        fields: Vec<Arc<FieldImpl>>,
+        constant_values: Vec<(Arc<FieldImpl>, ConstantPoolReference)>,
     ) -> Self {
         let storage = fields
             .iter()
@@ -65,17 +60,15 @@ impl ClassDefinitionImpl {
             .collect();
 
         Self {
-            inner: Arc::new(ClassDefinitionInner {
-                name: name.to_string(),
-                super_class_name,
-                interfaces,
-                access_flags,
-                methods,
-                fields,
-                constant_values,
-                storage: RwLock::new(storage),
-                instance_layout: RwLock::new(InstanceLayout::default()),
-            }),
+            name: name.to_string(),
+            super_class_name,
+            interfaces,
+            access_flags,
+            methods,
+            fields,
+            constant_values,
+            storage: RwLock::new(storage),
+            instance_layout: RwLock::new(InstanceLayout::default()),
         }
     }
 
@@ -86,10 +79,14 @@ impl ClassDefinitionImpl {
         let methods = proto
             .methods
             .into_iter()
-            .map(|x| MethodImpl::from_method_proto(x, context.clone()))
+            .map(|x| Arc::new(MethodImpl::from_method_proto(x, context.clone())))
             .collect::<Vec<_>>();
 
-        let fields = proto.fields.into_iter().map(FieldImpl::from_field_proto).collect::<Vec<_>>();
+        let fields = proto
+            .fields
+            .into_iter()
+            .map(|x| Arc::new(FieldImpl::from_field_proto(x)))
+            .collect::<Vec<_>>();
 
         let interfaces = proto.interfaces.into_iter().map(|x| x.to_string()).collect();
 
@@ -117,7 +114,7 @@ impl ClassDefinitionImpl {
                     _ => None,
                 });
 
-                let field = FieldImpl::from_field_info(field_info);
+                let field = Arc::new(FieldImpl::from_field_info(field_info));
                 if let Some(x) = constant
                     && field.access_flags().contains(FieldAccessFlags::STATIC)
                 {
@@ -128,7 +125,11 @@ impl ClassDefinitionImpl {
             })
             .collect::<Vec<_>>();
 
-        let methods = class.methods.into_iter().map(MethodImpl::from_method_info).collect::<Vec<_>>();
+        let methods = class
+            .methods
+            .into_iter()
+            .map(|x| Arc::new(MethodImpl::from_method_info(x)))
+            .collect::<Vec<_>>();
 
         let interfaces = class.interfaces.into_iter().map(|x| x.to_string()).collect();
 
@@ -143,58 +144,65 @@ impl ClassDefinitionImpl {
         ))
     }
 
-    pub fn fields(&self) -> &[FieldImpl] {
-        &self.inner.fields
+    pub fn fields(&self) -> &[Arc<FieldImpl>] {
+        &self.fields
     }
 
     pub(crate) fn instance_layout(&self) -> InstanceLayout {
-        self.inner.instance_layout.read().clone()
+        self.instance_layout.read().clone()
     }
 }
 
 #[async_trait::async_trait]
 impl ClassDefinition for ClassDefinitionImpl {
     fn name(&self) -> Cow<'_, str> {
-        (&self.inner.name).into()
+        (&self.name).into()
     }
 
     fn super_class_name(&self) -> Option<String> {
-        self.inner.super_class_name.as_ref().map(|x| x.to_string())
+        self.super_class_name.as_ref().map(|x| x.to_string())
     }
 
     fn interface_names(&self) -> Vec<String> {
-        self.inner.interfaces.clone()
+        self.interfaces.clone()
     }
 
     fn access_flags(&self) -> ClassAccessFlags {
-        self.inner.access_flags
+        self.access_flags
     }
 
-    async fn instantiate(&self, _: &Jvm) -> Result<Arc<dyn ClassInstance>> {
+    async fn instantiate(self: Arc<Self>, _: &Jvm) -> Result<Arc<dyn ClassInstance>> {
         Ok(Arc::new(ClassInstanceImpl::new(self)))
     }
 
     async fn prepare(&self, jvm: &Jvm) -> Result<()> {
         let mut fields = Vec::new();
-        let mut class = Some(Box::new(self.clone()) as Box<dyn ClassDefinition>);
-        while let Some(x) = class {
+        let mut super_class = None;
+        loop {
+            let class = super_class.as_deref().unwrap_or(self as &dyn ClassDefinition);
             // fields of other ClassDefinition implementations cannot be stored in a ClassInstanceImpl
-            fields.extend(
-                x.fields()
-                    .iter()
-                    .filter(|field| !field.access_flags().contains(FieldAccessFlags::STATIC))
-                    .filter_map(|field| field.as_any().downcast_ref::<FieldImpl>().cloned()),
-            );
-            class = x.super_class_name().map(|name| jvm.get_class(&name).unwrap().definition);
+            if let Some(class) = class.as_any().downcast_ref::<ClassDefinitionImpl>() {
+                fields.extend(
+                    class
+                        .fields()
+                        .iter()
+                        .filter(|field| !field.access_flags().contains(FieldAccessFlags::STATIC))
+                        .cloned(),
+                );
+            }
+            let Some(name) = class.super_class_name() else {
+                break;
+            };
+            super_class = Some(jvm.get_class(&name).unwrap().definition);
         }
         let defaults = fields
             .iter()
             .map(|field| JavaValue::default_of(&JavaType::parse(&field.descriptor())))
             .collect();
 
-        *self.inner.instance_layout.write() = (fields.into(), defaults);
+        *self.instance_layout.write() = (fields.into(), defaults);
 
-        for (field, constant) in &self.inner.constant_values {
+        for (field, constant) in &self.constant_values {
             let value = match constant {
                 ConstantPoolReference::Integer(x) => match field.descriptor().as_ref() {
                     "Z" => JavaValue::Boolean(*x != 0),
@@ -210,50 +218,48 @@ impl ClassDefinition for ClassDefinitionImpl {
                 _ => continue,
             };
 
-            let slot = self.inner.fields.iter().position(|x| x == field).unwrap();
-            self.inner.storage.write()[slot] = value;
+            let slot = self.fields.iter().position(|x| x == field).unwrap();
+            self.storage.write()[slot] = value;
         }
 
         Ok(())
     }
 
-    fn method(&self, name: &str, descriptor: &str, is_static: bool) -> Option<Box<dyn Method>> {
-        self.inner
-            .methods
+    fn method(&self, name: &str, descriptor: &str, is_static: bool) -> Option<Arc<dyn Method>> {
+        self.methods
             .iter()
             .find(|&method| {
                 method.name() == name && method.descriptor() == descriptor && method.access_flags().contains(MethodAccessFlags::STATIC) == is_static
             })
-            .map(|x| Box::new(x.clone()) as Box<dyn Method>)
+            .map(|x| x.clone() as Arc<dyn Method>)
     }
 
-    fn field(&self, name: &str, descriptor: &str, is_static: bool) -> Option<Box<dyn Field>> {
-        self.inner
-            .fields
+    fn field(&self, name: &str, descriptor: &str, is_static: bool) -> Option<Arc<dyn Field>> {
+        self.fields
             .iter()
             .find(|&field| {
                 field.name() == name && field.descriptor() == descriptor && field.access_flags().contains(FieldAccessFlags::STATIC) == is_static
             })
-            .map(|x| Box::new(x.clone()) as Box<dyn Field>)
+            .map(|x| x.clone() as Arc<dyn Field>)
     }
 
-    fn fields(&self) -> Vec<Box<dyn Field>> {
-        self.inner.fields.iter().map(|x| Box::new(x.clone()) as Box<dyn Field>).collect()
+    fn fields(&self) -> Vec<Arc<dyn Field>> {
+        self.fields.iter().map(|x| x.clone() as Arc<dyn Field>).collect()
     }
 
     fn get_static_field(&self, field: &dyn Field) -> Result<JavaValue> {
         let field = field.as_any().downcast_ref::<FieldImpl>().unwrap();
 
-        let slot = self.inner.fields.iter().position(|x| x == field).unwrap();
+        let slot = self.fields.iter().position(|x| **x == *field).unwrap();
 
-        Ok(self.inner.storage.read()[slot].clone())
+        Ok(self.storage.read()[slot].clone())
     }
 
-    fn put_static_field(&mut self, field: &dyn Field, value: JavaValue) -> Result<()> {
+    fn put_static_field(&self, field: &dyn Field, value: JavaValue) -> Result<()> {
         let field = field.as_any().downcast_ref::<FieldImpl>().unwrap();
 
-        let slot = self.inner.fields.iter().position(|x| x == field).unwrap();
-        self.inner.storage.write()[slot] = value;
+        let slot = self.fields.iter().position(|x| **x == *field).unwrap();
+        self.storage.write()[slot] = value;
 
         Ok(())
     }

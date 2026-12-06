@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, collections::BTreeMap, sync::Arc, vec};
+use alloc::{collections::BTreeMap, sync::Arc, vec};
 use core::time::Duration;
 
 use jvm::{Array, ClassInstanceRef, JavaChar, JavaError, Jvm, Result, runtime::JavaLangString};
@@ -147,12 +147,12 @@ async fn stream_locking_jvm() -> Result<Jvm> {
     let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime.clone()).await?;
     jvm.register_class(
-        Box::new(ClassDefinitionImpl::from_class_proto(LockCheckingWriter::as_proto(), runtime.clone())),
+        Arc::new(ClassDefinitionImpl::from_class_proto(LockCheckingWriter::as_proto(), runtime.clone())),
         None,
     )
     .await?;
     jvm.register_class(
-        Box::new(ClassDefinitionImpl::from_class_proto(StreamOperationRunner::as_proto(), runtime)),
+        Arc::new(ClassDefinitionImpl::from_class_proto(StreamOperationRunner::as_proto(), runtime)),
         None,
     )
     .await?;

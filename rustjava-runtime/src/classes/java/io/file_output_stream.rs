@@ -103,7 +103,7 @@ impl FileOutputStream {
         }
 
         let fd = jvm.get_field(&this, "java/io/FileOutputStream", "fd", "Ljava/io/FileDescriptor;").await?;
-        let mut file = FileDescriptor::file(jvm, context, fd).await?;
+        let file = FileDescriptor::file(jvm, context, fd).await?;
 
         let mut buf = vec![0; length as _];
         buffer.as_array_instance().unwrap().read(offset as _, &mut buf)?;
@@ -126,7 +126,7 @@ impl FileOutputStream {
         tracing::debug!("java.io.FileOutputStream::write({this:?}, {byte:?})");
 
         let fd = jvm.get_field(&this, "java/io/FileOutputStream", "fd", "Ljava/io/FileDescriptor;").await?;
-        let mut file = FileDescriptor::file(jvm, context, fd).await?;
+        let file = FileDescriptor::file(jvm, context, fd).await?;
 
         if !matches!(file.write(&[byte as u8]).await, Ok(1)) {
             return Err(jvm.exception("java/io/IOException", "I/O error").await);

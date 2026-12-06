@@ -9,7 +9,6 @@ repository.workspace = true
 [dependencies]
 async-trait = { workspace = true }
 bytemuck = { workspace = true }
-dyn-clone = { workspace = true }
 hashbrown = { workspace = true }
 libm = { version = "^0.2", default-features = false }
 parking_lot = { workspace = true }
