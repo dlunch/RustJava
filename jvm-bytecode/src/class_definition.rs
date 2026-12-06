@@ -5,10 +5,7 @@ use alloc::{
     sync::Arc,
     vec::Vec,
 };
-use core::{
-    fmt::{self, Debug, Formatter},
-    ops::{Deref, DerefMut},
-};
+use core::fmt::{self, Debug, Formatter};
 
 use parking_lot::RwLock;
 
@@ -82,10 +79,9 @@ impl ClassDefinitionImpl {
         }
     }
 
-    pub fn from_class_proto<C, Context>(proto: JavaClassProto<C>, context: Context) -> Self
+    pub fn from_class_proto<C>(proto: JavaClassProto<C>, context: C) -> Self
     where
-        C: ?Sized + 'static + Send,
-        Context: Sync + Send + DerefMut + Deref<Target = C> + Clone + 'static,
+        C: Clone + Sync + Send + 'static,
     {
         let methods = proto
             .methods

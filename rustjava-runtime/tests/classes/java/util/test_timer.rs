@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, collections::BTreeMap, vec, vec::Vec};
+use alloc::{boxed::Box, collections::BTreeMap, sync::Arc, vec, vec::Vec};
 use core::time::Duration;
 
 use jvm::{ClassInstanceRef, JavaError, Jvm, MonitorWait, Result};
@@ -71,14 +71,11 @@ impl TestTimerTask {
     }
 }
 
-async fn timer_test_jvm(now: u64) -> Result<(TestRuntime, Jvm)> {
-    let runtime = TestRuntime::new_with_queued_spawns_and_manual_clock(BTreeMap::new(), now);
+async fn timer_test_jvm(now: u64) -> Result<(Arc<TestRuntime>, Jvm)> {
+    let runtime = Arc::new(TestRuntime::new_with_queued_spawns_and_manual_clock(BTreeMap::new(), now));
     let jvm = create_test_jvm(runtime.clone()).await?;
     jvm.register_class(
-        Box::new(ClassDefinitionImpl::from_class_proto(
-            TestTimerTask::as_proto(),
-            Box::new(runtime.clone()) as Box<_>,
-        )),
+        Box::new(ClassDefinitionImpl::from_class_proto(TestTimerTask::as_proto(), runtime.clone())),
         None,
     )
     .await?;

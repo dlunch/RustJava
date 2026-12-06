@@ -5,10 +5,7 @@ use jvm_types::{ClassAccessFlags, FieldAccessFlags, MethodAccessFlags};
 
 use crate::method::{MethodBody, MethodImpl};
 
-pub struct JavaClassProto<C>
-where
-    C: ?Sized + Send,
-{
+pub struct JavaClassProto<C> {
     pub name: &'static str,
     pub parent_class: Option<&'static str>,
     pub interfaces: Vec<&'static str>,
@@ -33,20 +30,14 @@ impl JavaFieldProto {
     }
 }
 
-pub struct JavaMethodProto<C>
-where
-    C: ?Sized + Send,
-{
+pub struct JavaMethodProto<C> {
     pub name: String,
     pub descriptor: String,
     pub body: Box<dyn MethodBody<JavaError, C>>,
     pub access_flags: MethodAccessFlags,
 }
 
-impl<C> JavaMethodProto<C>
-where
-    C: ?Sized + Send,
-{
+impl<C> JavaMethodProto<C> {
     pub fn new<M, F, R, P>(name: &str, descriptor: &str, method: M, flag: MethodAccessFlags) -> Self
     where
         M: MethodImpl<F, C, R, JavaError, P>,
@@ -59,7 +50,10 @@ where
         }
     }
 
-    pub fn new_abstract(name: &str, descriptor: &str, flag: MethodAccessFlags) -> Self {
+    pub fn new_abstract(name: &str, descriptor: &str, flag: MethodAccessFlags) -> Self
+    where
+        C: Send + 'static,
+    {
         struct AbstractCall {
             name: String,
             descriptor: String,
@@ -68,9 +62,9 @@ where
         #[async_trait::async_trait]
         impl<C> MethodBody<JavaError, C> for AbstractCall
         where
-            C: ?Sized + Send,
+            C: Send + 'static,
         {
-            async fn call(&self, jvm: &Jvm, _: &mut C, _: Box<[JavaValue]>) -> Result<JavaValue, JavaError> {
+            async fn call(&self, jvm: &Jvm, _: C, _: Box<[JavaValue]>) -> Result<JavaValue, JavaError> {
                 Err(jvm
                     .exception(
                         "java/lang/AbstractMethodError",

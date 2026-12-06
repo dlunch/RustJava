@@ -10,7 +10,8 @@ pub use self::{
     runtime::{File, FileDescriptorId, FileOpenOptions, FileSize, FileStat, FileType, IOError, IOResult, Runtime, SpawnCallback},
 };
 
-pub type RuntimeContext = dyn runtime::Runtime;
-pub type RuntimeClassProto = jvm_class_proto::JavaClassProto<dyn runtime::Runtime>;
+/// All invocations share the runtime service. Each pending invocation owns a handle and borrows the service only through shared references.
+pub type RuntimeContext = alloc::sync::Arc<dyn runtime::Runtime>;
+pub type RuntimeClassProto = jvm_class_proto::JavaClassProto<RuntimeContext>;
 
 pub static RT_RUSTJAR: &str = "rt.rustjar";
