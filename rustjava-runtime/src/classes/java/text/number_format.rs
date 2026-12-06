@@ -40,16 +40,14 @@ impl NumberFormat {
     }
 
     #[method(constructor, protected)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/text/Format", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/text/NumberFormat", "groupingUsed", "Z", true).await?;
-        jvm.put_field(&mut this, "java/text/NumberFormat", "parseIntegerOnly", "Z", false).await?;
-        jvm.put_field(&mut this, "java/text/NumberFormat", "maximumIntegerDigits", "I", 40)
-            .await?;
-        jvm.put_field(&mut this, "java/text/NumberFormat", "minimumIntegerDigits", "I", 1).await?;
-        jvm.put_field(&mut this, "java/text/NumberFormat", "maximumFractionDigits", "I", 3)
-            .await?;
-        jvm.put_field(&mut this, "java/text/NumberFormat", "minimumFractionDigits", "I", 0).await
+        jvm.put_field(&this, "java/text/NumberFormat", "groupingUsed", "Z", true).await?;
+        jvm.put_field(&this, "java/text/NumberFormat", "parseIntegerOnly", "Z", false).await?;
+        jvm.put_field(&this, "java/text/NumberFormat", "maximumIntegerDigits", "I", 40).await?;
+        jvm.put_field(&this, "java/text/NumberFormat", "minimumIntegerDigits", "I", 1).await?;
+        jvm.put_field(&this, "java/text/NumberFormat", "maximumFractionDigits", "I", 3).await?;
+        jvm.put_field(&this, "java/text/NumberFormat", "minimumFractionDigits", "I", 0).await
     }
 
     #[method(name = "format", public, final)]
@@ -349,8 +347,8 @@ impl NumberFormat {
     }
 
     #[method(public)]
-    async fn set_grouping_used(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, value: bool) -> Result<()> {
-        jvm.put_field(&mut this, "java/text/NumberFormat", "groupingUsed", "Z", value).await
+    async fn set_grouping_used(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: bool) -> Result<()> {
+        jvm.put_field(&this, "java/text/NumberFormat", "groupingUsed", "Z", value).await
     }
 
     #[method(public)]
@@ -359,8 +357,8 @@ impl NumberFormat {
     }
 
     #[method(public)]
-    async fn set_parse_integer_only(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, value: bool) -> Result<()> {
-        jvm.put_field(&mut this, "java/text/NumberFormat", "parseIntegerOnly", "Z", value).await
+    async fn set_parse_integer_only(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: bool) -> Result<()> {
+        jvm.put_field(&this, "java/text/NumberFormat", "parseIntegerOnly", "Z", value).await
     }
 
     #[method(public)]
@@ -369,14 +367,12 @@ impl NumberFormat {
     }
 
     #[method(public)]
-    async fn set_maximum_integer_digits(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, value: i32) -> Result<()> {
+    async fn set_maximum_integer_digits(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: i32) -> Result<()> {
         let value = value.max(0);
-        jvm.put_field(&mut this, "java/text/NumberFormat", "maximumIntegerDigits", "I", value)
-            .await?;
+        jvm.put_field(&this, "java/text/NumberFormat", "maximumIntegerDigits", "I", value).await?;
         let minimum: i32 = jvm.get_field(&this, "java/text/NumberFormat", "minimumIntegerDigits", "I").await?;
         if minimum > value {
-            jvm.put_field(&mut this, "java/text/NumberFormat", "minimumIntegerDigits", "I", value)
-                .await?;
+            jvm.put_field(&this, "java/text/NumberFormat", "minimumIntegerDigits", "I", value).await?;
         }
         Ok(())
     }
@@ -387,14 +383,12 @@ impl NumberFormat {
     }
 
     #[method(public)]
-    async fn set_minimum_integer_digits(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, value: i32) -> Result<()> {
+    async fn set_minimum_integer_digits(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: i32) -> Result<()> {
         let value = value.max(0);
-        jvm.put_field(&mut this, "java/text/NumberFormat", "minimumIntegerDigits", "I", value)
-            .await?;
+        jvm.put_field(&this, "java/text/NumberFormat", "minimumIntegerDigits", "I", value).await?;
         let maximum: i32 = jvm.get_field(&this, "java/text/NumberFormat", "maximumIntegerDigits", "I").await?;
         if maximum < value {
-            jvm.put_field(&mut this, "java/text/NumberFormat", "maximumIntegerDigits", "I", value)
-                .await?;
+            jvm.put_field(&this, "java/text/NumberFormat", "maximumIntegerDigits", "I", value).await?;
         }
         Ok(())
     }
@@ -405,13 +399,13 @@ impl NumberFormat {
     }
 
     #[method(public)]
-    async fn set_maximum_fraction_digits(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, value: i32) -> Result<()> {
+    async fn set_maximum_fraction_digits(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: i32) -> Result<()> {
         let value = value.max(0);
-        jvm.put_field(&mut this, "java/text/NumberFormat", "maximumFractionDigits", "I", value)
+        jvm.put_field(&this, "java/text/NumberFormat", "maximumFractionDigits", "I", value)
             .await?;
         let minimum: i32 = jvm.get_field(&this, "java/text/NumberFormat", "minimumFractionDigits", "I").await?;
         if minimum > value {
-            jvm.put_field(&mut this, "java/text/NumberFormat", "minimumFractionDigits", "I", value)
+            jvm.put_field(&this, "java/text/NumberFormat", "minimumFractionDigits", "I", value)
                 .await?;
         }
         Ok(())
@@ -423,13 +417,13 @@ impl NumberFormat {
     }
 
     #[method(public)]
-    async fn set_minimum_fraction_digits(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, value: i32) -> Result<()> {
+    async fn set_minimum_fraction_digits(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: i32) -> Result<()> {
         let value = value.max(0);
-        jvm.put_field(&mut this, "java/text/NumberFormat", "minimumFractionDigits", "I", value)
+        jvm.put_field(&this, "java/text/NumberFormat", "minimumFractionDigits", "I", value)
             .await?;
         let maximum: i32 = jvm.get_field(&this, "java/text/NumberFormat", "maximumFractionDigits", "I").await?;
         if maximum < value {
-            jvm.put_field(&mut this, "java/text/NumberFormat", "maximumFractionDigits", "I", value)
+            jvm.put_field(&this, "java/text/NumberFormat", "maximumFractionDigits", "I", value)
                 .await?;
         }
         Ok(())

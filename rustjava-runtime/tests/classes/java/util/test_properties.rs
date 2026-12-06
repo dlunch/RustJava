@@ -87,13 +87,13 @@ impl FailingAfterInputStream {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, data: ClassInstanceRef<Array<i8>>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, data: ClassInstanceRef<Array<i8>>) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/io/InputStream", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "FailingAfterInputStream", "data", "[B", data).await?;
-        jvm.put_field(&mut this, "FailingAfterInputStream", "position", "I", 0).await
+        jvm.put_field(&this, "FailingAfterInputStream", "data", "[B", data).await?;
+        jvm.put_field(&this, "FailingAfterInputStream", "position", "I", 0).await
     }
 
-    async fn read(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<i32> {
+    async fn read(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<i32> {
         let data: ClassInstanceRef<Array<i8>> = jvm.get_field(&this, "FailingAfterInputStream", "data", "[B").await?;
         let position: i32 = jvm.get_field(&this, "FailingAfterInputStream", "position", "I").await?;
         if position as usize >= jvm.array_length(&data).await? {
@@ -101,7 +101,7 @@ impl FailingAfterInputStream {
         }
 
         let value: i8 = jvm.load_array(&data, position as usize, 1).await?.into_iter().next().unwrap();
-        jvm.put_field(&mut this, "FailingAfterInputStream", "position", "I", position + 1).await?;
+        jvm.put_field(&this, "FailingAfterInputStream", "position", "I", position + 1).await?;
         Ok(value as u8 as i32)
     }
 }
@@ -350,8 +350,8 @@ async fn prop_03_load_store_property_names_and_failures() -> Result<()> {
     let jvm = properties_jvm().await?;
     let source =
         b"# comment ending in backslash\\\ncontinued=hello\\\n  world\nescaped\\ key\\:=value\\tend\nlatin=\xE9\nunicode=\\u00E9\ntail=slash\\";
-    let mut bytes = jvm.instantiate_array("B", source.len()).await?;
-    jvm.store_array(&mut bytes, 0, source.iter().map(|byte| *byte as i8)).await?;
+    let bytes = jvm.instantiate_array("B", source.len()).await?;
+    jvm.store_array(&bytes, 0, source.iter().map(|byte| *byte as i8)).await?;
     let input: ClassInstanceRef<InputStream> = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (bytes,)).await?.into();
     let properties = jvm.new_class("java/util/Properties", "()V", ()).await?;
     let _: () = jvm
@@ -490,8 +490,8 @@ async fn prop_03_load_store_property_names_and_failures() -> Result<()> {
     assert_eq!(JavaLangString::to_rust_string(&jvm, &value).await?, "é");
 
     let malformed = b"broken=\\u12G4\n";
-    let mut bytes = jvm.instantiate_array("B", malformed.len()).await?;
-    jvm.store_array(&mut bytes, 0, malformed.iter().map(|byte| *byte as i8)).await?;
+    let bytes = jvm.instantiate_array("B", malformed.len()).await?;
+    jvm.store_array(&bytes, 0, malformed.iter().map(|byte| *byte as i8)).await?;
     let input: ClassInstanceRef<InputStream> = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (bytes,)).await?.into();
     let malformed_result: Result<()> = jvm
         .invoke_virtual(
@@ -519,9 +519,8 @@ async fn prop_03_load_store_property_names_and_failures() -> Result<()> {
     assert!(broken_value.is_null(), "a malformed logical line must not be committed");
 
     let partial_source = b"committed=first\r\nunfinished=discarded";
-    let mut partial_bytes = jvm.instantiate_array("B", partial_source.len()).await?;
-    jvm.store_array(&mut partial_bytes, 0, partial_source.iter().map(|byte| *byte as i8))
-        .await?;
+    let partial_bytes = jvm.instantiate_array("B", partial_source.len()).await?;
+    jvm.store_array(&partial_bytes, 0, partial_source.iter().map(|byte| *byte as i8)).await?;
     let partial_input: ClassInstanceRef<InputStream> = jvm.new_class("FailingAfterInputStream", "([B)V", (partial_bytes,)).await?.into();
     let partial_properties = jvm.new_class("java/util/Properties", "()V", ()).await?;
     let partial_result: Result<()> = jvm
@@ -655,8 +654,8 @@ async fn prop_03_eof_backslash_parity_and_incomplete_logical_line() -> Result<()
         (&b"even=slash\\\\"[..], "even", "slash\\"),
         (&b"incomplete=value"[..], "incomplete", "value"),
     ] {
-        let mut bytes = jvm.instantiate_array("B", source.len()).await?;
-        jvm.store_array(&mut bytes, 0, source.iter().map(|byte| *byte as i8)).await?;
+        let bytes = jvm.instantiate_array("B", source.len()).await?;
+        jvm.store_array(&bytes, 0, source.iter().map(|byte| *byte as i8)).await?;
 
         let input = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (bytes,)).await?;
         let properties = jvm.new_class("java/util/Properties", "()V", ()).await?;

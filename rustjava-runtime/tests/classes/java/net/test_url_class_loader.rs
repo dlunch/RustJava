@@ -54,8 +54,8 @@ async fn test_jar_loading() -> Result<()> {
 
     let url_str = JavaLangString::from_rust_string(&jvm, "file:%ED%95%9C%EA%B8%80%20+%2520%23.jar").await?;
     let url = jvm.new_class("java/net/URL", "(Ljava/lang/String;)V", (url_str,)).await?;
-    let mut urls = jvm.instantiate_array("Ljava/net/URL;", 1).await?;
-    jvm.store_array(&mut urls, 0, vec![url]).await?;
+    let urls = jvm.instantiate_array("Ljava/net/URL;", 1).await?;
+    jvm.store_array(&urls, 0, vec![url]).await?;
 
     let class_loader = jvm
         .new_class("java/net/URLClassLoader", "([Ljava/net/URL;Ljava/lang/ClassLoader;)V", (urls, None))
@@ -73,7 +73,7 @@ async fn test_jar_loading() -> Result<()> {
         .await?;
     assert!(!resource.is_null());
 
-    let stream: Box<dyn ClassInstance> = jvm
+    let stream: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &resource,
             &resource.class_definition().name(),
@@ -89,7 +89,7 @@ async fn test_jar_loading() -> Result<()> {
         .await?;
 
     let mut data = vec![0; len as _];
-    jvm.array_raw_buffer(&buf).await?.read(0, &mut data)?;
+    buf.as_array_instance().unwrap().read(0, &mut data)?;
 
     assert_eq!(data, b"test content\n");
 
@@ -104,8 +104,8 @@ async fn test_jar_resource_with_leading_slash_is_not_found() -> Result<()> {
 
     let url_str = JavaLangString::from_rust_string(&jvm, "file:test.jar").await?;
     let url = jvm.new_class("java/net/URL", "(Ljava/lang/String;)V", (url_str,)).await?;
-    let mut urls = jvm.instantiate_array("Ljava/net/URL;", 1).await?;
-    jvm.store_array(&mut urls, 0, vec![url]).await?;
+    let urls = jvm.instantiate_array("Ljava/net/URL;", 1).await?;
+    jvm.store_array(&urls, 0, vec![url]).await?;
 
     let class_loader = jvm
         .new_class("java/net/URLClassLoader", "([Ljava/net/URL;Ljava/lang/ClassLoader;)V", (urls, None))
@@ -143,8 +143,8 @@ async fn test_load_from_dir() -> Result<()> {
 
     let url_str = JavaLangString::from_rust_string(&jvm, "file:%ED%95%9C%EA%B8%80%20+%2520%23/").await?;
     let url = jvm.new_class("java/net/URL", "(Ljava/lang/String;)V", (url_str,)).await?;
-    let mut urls = jvm.instantiate_array("Ljava/net/URL;", 1).await?;
-    jvm.store_array(&mut urls, 0, vec![url]).await?;
+    let urls = jvm.instantiate_array("Ljava/net/URL;", 1).await?;
+    jvm.store_array(&urls, 0, vec![url]).await?;
 
     let class_loader = jvm
         .new_class("java/net/URLClassLoader", "([Ljava/net/URL;Ljava/lang/ClassLoader;)V", (urls, None))
@@ -164,7 +164,7 @@ async fn test_load_from_dir() -> Result<()> {
     assert_eq!(runtime.open_file_count(), 0);
 
     let resource_name = JavaLangString::from_rust_string(&jvm, "\u{c790}\u{b8cc} +%20#.txt").await?;
-    let resource: Box<dyn ClassInstance> = jvm
+    let resource: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &class_loader,
             &class_loader.class_definition().name(),
@@ -174,7 +174,7 @@ async fn test_load_from_dir() -> Result<()> {
         )
         .await?;
 
-    let stream: Box<dyn ClassInstance> = jvm
+    let stream: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(
             &resource,
             &resource.class_definition().name(),
@@ -190,7 +190,7 @@ async fn test_load_from_dir() -> Result<()> {
         .await?;
 
     let mut data = vec![0; len as _];
-    jvm.array_raw_buffer(&buf).await?.read(0, &mut data)?;
+    buf.as_array_instance().unwrap().read(0, &mut data)?;
 
     assert_eq!(data, b"test content\n");
 
@@ -205,8 +205,8 @@ async fn test_jar_loading_no_file() -> Result<()> {
 
     let url_str = JavaLangString::from_rust_string(&jvm, "file:test.jar").await?;
     let url = jvm.new_class("java/net/URL", "(Ljava/lang/String;)V", (url_str,)).await?;
-    let mut urls = jvm.instantiate_array("Ljava/net/URL;", 1).await?;
-    jvm.store_array(&mut urls, 0, vec![url]).await?;
+    let urls = jvm.instantiate_array("Ljava/net/URL;", 1).await?;
+    jvm.store_array(&urls, 0, vec![url]).await?;
 
     let class_loader = jvm
         .new_class("java/net/URLClassLoader", "([Ljava/net/URL;Ljava/lang/ClassLoader;)V", (urls, None))
@@ -235,8 +235,8 @@ async fn test_load_from_dir_no_file() -> Result<()> {
 
     let url_str = JavaLangString::from_rust_string(&jvm, "file:.").await?;
     let url = jvm.new_class("java/net/URL", "(Ljava/lang/String;)V", (url_str,)).await?;
-    let mut urls = jvm.instantiate_array("Ljava/net/URL;", 1).await?;
-    jvm.store_array(&mut urls, 0, vec![url]).await?;
+    let urls = jvm.instantiate_array("Ljava/net/URL;", 1).await?;
+    jvm.store_array(&urls, 0, vec![url]).await?;
 
     let class_loader = jvm
         .new_class("java/net/URLClassLoader", "([Ljava/net/URL;Ljava/lang/ClassLoader;)V", (urls, None))
@@ -267,8 +267,8 @@ async fn test_missing_url_does_not_prevent_later_jar_lookup() -> Result<()> {
     let missing = jvm.new_class("java/net/URL", "(Ljava/lang/String;)V", (missing,)).await?;
     let existing = JavaLangString::from_rust_string(&jvm, "file:test.jar").await?;
     let existing = jvm.new_class("java/net/URL", "(Ljava/lang/String;)V", (existing,)).await?;
-    let mut urls = jvm.instantiate_array("Ljava/net/URL;", 2).await?;
-    jvm.store_array(&mut urls, 0, vec![missing, existing]).await?;
+    let urls = jvm.instantiate_array("Ljava/net/URL;", 2).await?;
+    jvm.store_array(&urls, 0, vec![missing, existing]).await?;
 
     let class_loader = jvm
         .new_class("java/net/URLClassLoader", "([Ljava/net/URL;Ljava/lang/ClassLoader;)V", (urls, None))
@@ -295,8 +295,8 @@ async fn test_url_class_loader_does_not_load_rustjar_classes() -> Result<()> {
 
     let url = JavaLangString::from_rust_string(&jvm, "file:rt.rustjar").await?;
     let url = jvm.new_class("java/net/URL", "(Ljava/lang/String;)V", (url,)).await?;
-    let mut urls = jvm.instantiate_array("Ljava/net/URL;", 1).await?;
-    jvm.store_array(&mut urls, 0, vec![url]).await?;
+    let urls = jvm.instantiate_array("Ljava/net/URL;", 1).await?;
+    jvm.store_array(&urls, 0, vec![url]).await?;
     let class_loader = jvm
         .new_class("java/net/URLClassLoader", "([Ljava/net/URL;Ljava/lang/ClassLoader;)V", (urls, None))
         .await?;

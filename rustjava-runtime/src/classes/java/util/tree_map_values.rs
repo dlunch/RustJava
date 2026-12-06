@@ -16,9 +16,9 @@ pub struct TreeMapValues {
 #[java_methods]
 impl TreeMapValues {
     #[method(constructor, descriptor = "(Ljava/util/SortedMap;)V")]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, map: ClassInstanceRef<Object>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, map: ClassInstanceRef<Object>) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/util/AbstractCollection", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/TreeMap$Values", "map", "Ljava/util/SortedMap;", map)
+        jvm.put_field(&this, "java/util/TreeMap$Values", "map", "Ljava/util/SortedMap;", map)
             .await
     }
 

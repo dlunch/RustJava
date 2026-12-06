@@ -224,7 +224,7 @@ impl DecimalFormat {
     }
 
     #[method(public)]
-    async fn apply_pattern(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, pattern: ClassInstanceRef<String>) -> Result<()> {
+    async fn apply_pattern(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, pattern: ClassInstanceRef<String>) -> Result<()> {
         if pattern.is_null() {
             return Err(jvm.exception("java/lang/NullPointerException", "pattern").await);
         }
@@ -237,50 +237,25 @@ impl DecimalFormat {
         let positive_suffix = JavaLangString::from_rust_string(jvm, &parsed.positive_suffix).await?;
         let negative_prefix = JavaLangString::from_rust_string(jvm, &parsed.negative_prefix).await?;
         let negative_suffix = JavaLangString::from_rust_string(jvm, &parsed.negative_suffix).await?;
-        jvm.put_field(&mut this, "java/text/DecimalFormat", "pattern", "Ljava/lang/String;", pattern)
+        jvm.put_field(&this, "java/text/DecimalFormat", "pattern", "Ljava/lang/String;", pattern)
             .await?;
-        jvm.put_field(
-            &mut this,
-            "java/text/DecimalFormat",
-            "positivePrefix",
-            "Ljava/lang/String;",
-            positive_prefix,
-        )
-        .await?;
-        jvm.put_field(
-            &mut this,
-            "java/text/DecimalFormat",
-            "positiveSuffix",
-            "Ljava/lang/String;",
-            positive_suffix,
-        )
-        .await?;
-        jvm.put_field(
-            &mut this,
-            "java/text/DecimalFormat",
-            "negativePrefix",
-            "Ljava/lang/String;",
-            negative_prefix,
-        )
-        .await?;
-        jvm.put_field(
-            &mut this,
-            "java/text/DecimalFormat",
-            "negativeSuffix",
-            "Ljava/lang/String;",
-            negative_suffix,
-        )
-        .await?;
-        jvm.put_field(&mut this, "java/text/DecimalFormat", "multiplier", "I", parsed.multiplier)
+        jvm.put_field(&this, "java/text/DecimalFormat", "positivePrefix", "Ljava/lang/String;", positive_prefix)
             .await?;
-        jvm.put_field(&mut this, "java/text/DecimalFormat", "groupingSize", "I", parsed.grouping_size)
+        jvm.put_field(&this, "java/text/DecimalFormat", "positiveSuffix", "Ljava/lang/String;", positive_suffix)
             .await?;
-        jvm.put_field(&mut this, "java/text/DecimalFormat", "groupingUsed", "Z", parsed.grouping_used)
+        jvm.put_field(&this, "java/text/DecimalFormat", "negativePrefix", "Ljava/lang/String;", negative_prefix)
             .await?;
-        jvm.put_field(&mut this, "java/text/DecimalFormat", "maximumIntegerDigits", "I", 309)
+        jvm.put_field(&this, "java/text/DecimalFormat", "negativeSuffix", "Ljava/lang/String;", negative_suffix)
             .await?;
+        jvm.put_field(&this, "java/text/DecimalFormat", "multiplier", "I", parsed.multiplier)
+            .await?;
+        jvm.put_field(&this, "java/text/DecimalFormat", "groupingSize", "I", parsed.grouping_size)
+            .await?;
+        jvm.put_field(&this, "java/text/DecimalFormat", "groupingUsed", "Z", parsed.grouping_used)
+            .await?;
+        jvm.put_field(&this, "java/text/DecimalFormat", "maximumIntegerDigits", "I", 309).await?;
         jvm.put_field(
-            &mut this,
+            &this,
             "java/text/DecimalFormat",
             "minimumIntegerDigits",
             "I",
@@ -288,7 +263,7 @@ impl DecimalFormat {
         )
         .await?;
         jvm.put_field(
-            &mut this,
+            &this,
             "java/text/DecimalFormat",
             "maximumFractionDigits",
             "I",
@@ -296,7 +271,7 @@ impl DecimalFormat {
         )
         .await?;
         jvm.put_field(
-            &mut this,
+            &this,
             "java/text/DecimalFormat",
             "minimumFractionDigits",
             "I",
@@ -664,7 +639,7 @@ impl DecimalFormat {
     }
 
     #[method(public)]
-    async fn set_multiplier(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, multiplier: i32) -> Result<()> {
-        jvm.put_field(&mut this, "java/text/DecimalFormat", "multiplier", "I", multiplier).await
+    async fn set_multiplier(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, multiplier: i32) -> Result<()> {
+        jvm.put_field(&this, "java/text/DecimalFormat", "multiplier", "I", multiplier).await
     }
 }

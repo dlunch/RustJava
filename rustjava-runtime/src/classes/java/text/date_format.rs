@@ -102,7 +102,7 @@ impl DateFormat {
     }
 
     #[method(constructor, protected)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/text/Format", "<init>", "()V", ()).await?;
         let calendar: ClassInstanceRef<Calendar> = jvm
             .invoke_static("java/util/Calendar", "getInstance", "()Ljava/util/Calendar;", ())
@@ -110,16 +110,10 @@ impl DateFormat {
         let number_format: ClassInstanceRef<NumberFormat> = jvm
             .invoke_static("java/text/NumberFormat", "getInstance", "()Ljava/text/NumberFormat;", ())
             .await?;
-        jvm.put_field(&mut this, "java/text/DateFormat", "calendar", "Ljava/util/Calendar;", calendar)
+        jvm.put_field(&this, "java/text/DateFormat", "calendar", "Ljava/util/Calendar;", calendar)
             .await?;
-        jvm.put_field(
-            &mut this,
-            "java/text/DateFormat",
-            "numberFormat",
-            "Ljava/text/NumberFormat;",
-            number_format,
-        )
-        .await
+        jvm.put_field(&this, "java/text/DateFormat", "numberFormat", "Ljava/text/NumberFormat;", number_format)
+            .await
     }
 
     #[method(name = "format", public, final)]
@@ -382,8 +376,8 @@ impl DateFormat {
     }
 
     #[method(public)]
-    async fn set_calendar(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, calendar: ClassInstanceRef<Calendar>) -> Result<()> {
-        jvm.put_field(&mut this, "java/text/DateFormat", "calendar", "Ljava/util/Calendar;", calendar)
+    async fn set_calendar(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, calendar: ClassInstanceRef<Calendar>) -> Result<()> {
+        jvm.put_field(&this, "java/text/DateFormat", "calendar", "Ljava/util/Calendar;", calendar)
             .await
     }
 
@@ -397,17 +391,11 @@ impl DateFormat {
     async fn set_number_format(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         number_format: ClassInstanceRef<NumberFormat>,
     ) -> Result<()> {
-        jvm.put_field(
-            &mut this,
-            "java/text/DateFormat",
-            "numberFormat",
-            "Ljava/text/NumberFormat;",
-            number_format,
-        )
-        .await
+        jvm.put_field(&this, "java/text/DateFormat", "numberFormat", "Ljava/text/NumberFormat;", number_format)
+            .await
     }
 
     #[method(public)]
@@ -458,8 +446,8 @@ impl DateFormat {
         if calendar.is_null() || number_format.is_null() {
             return Err(jvm.exception("java/lang/NullPointerException", "calendar or numberFormat").await);
         }
-        let mut cloned: ClassInstanceRef<Self> = jvm.shallow_clone(&this)?.into();
-        let mut cloned_calendar: ClassInstanceRef<Calendar> = jvm.shallow_clone(&calendar)?.into();
+        let cloned: ClassInstanceRef<Self> = jvm.shallow_clone(&this)?.into();
+        let cloned_calendar: ClassInstanceRef<Calendar> = jvm.shallow_clone(&calendar)?.into();
         let fields: ClassInstanceRef<Array<i32>> = jvm.get_field(&calendar, "java/util/Calendar", "fields", "[I").await?;
         let cloned_fields: ClassInstanceRef<Array<i32>> = jvm.shallow_clone(&fields)?.into();
         let time_zone: ClassInstanceRef<TimeZone> = jvm.get_field(&calendar, "java/util/Calendar", "timeZone", "Ljava/util/TimeZone;").await?;
@@ -467,10 +455,10 @@ impl DateFormat {
             return Err(jvm.exception("java/lang/NullPointerException", "timeZone").await);
         }
         let cloned_time_zone: ClassInstanceRef<TimeZone> = jvm.shallow_clone(&time_zone)?.into();
-        jvm.put_field(&mut cloned_calendar, "java/util/Calendar", "fields", "[I", cloned_fields)
+        jvm.put_field(&cloned_calendar, "java/util/Calendar", "fields", "[I", cloned_fields)
             .await?;
         jvm.put_field(
-            &mut cloned_calendar,
+            &cloned_calendar,
             "java/util/Calendar",
             "timeZone",
             "Ljava/util/TimeZone;",
@@ -478,10 +466,10 @@ impl DateFormat {
         )
         .await?;
         let cloned_number_format: ClassInstanceRef<NumberFormat> = jvm.shallow_clone(&number_format)?.into();
-        jvm.put_field(&mut cloned, "java/text/DateFormat", "calendar", "Ljava/util/Calendar;", cloned_calendar)
+        jvm.put_field(&cloned, "java/text/DateFormat", "calendar", "Ljava/util/Calendar;", cloned_calendar)
             .await?;
         jvm.put_field(
-            &mut cloned,
+            &cloned,
             "java/text/DateFormat",
             "numberFormat",
             "Ljava/text/NumberFormat;",

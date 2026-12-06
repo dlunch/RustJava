@@ -13,13 +13,13 @@ pub struct MissingFormatWidthException {
 #[java_methods]
 impl MissingFormatWidthException {
     #[method(constructor, public)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, specifier: ClassInstanceRef<String>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, specifier: ClassInstanceRef<String>) -> Result<()> {
         if specifier.is_null() {
             return Err(jvm.exception("java/lang/NullPointerException", "specifier is null").await);
         }
         let _: () = jvm.invoke_special(&this, "java/util/IllegalFormatException", "<init>", "()V", ()).await?;
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/MissingFormatWidthException",
             "specifier",
             "Ljava/lang/String;",

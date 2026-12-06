@@ -40,46 +40,46 @@ impl LockCheckingWriter {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, fail_writes: i32, fail_close: bool) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, fail_writes: i32, fail_close: bool) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/io/Writer", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "LockCheckingWriter", "failWrites", "I", fail_writes).await?;
-        jvm.put_field(&mut this, "LockCheckingWriter", "failClose", "Z", fail_close).await?;
-        jvm.put_field(&mut this, "LockCheckingWriter", "writeCalls", "I", 0).await?;
-        jvm.put_field(&mut this, "LockCheckingWriter", "flushCalls", "I", 0).await?;
-        jvm.put_field(&mut this, "LockCheckingWriter", "closeCalls", "I", 0).await?;
-        jvm.put_field(&mut this, "LockCheckingWriter", "written", "I", 0).await
+        jvm.put_field(&this, "LockCheckingWriter", "failWrites", "I", fail_writes).await?;
+        jvm.put_field(&this, "LockCheckingWriter", "failClose", "Z", fail_close).await?;
+        jvm.put_field(&this, "LockCheckingWriter", "writeCalls", "I", 0).await?;
+        jvm.put_field(&this, "LockCheckingWriter", "flushCalls", "I", 0).await?;
+        jvm.put_field(&this, "LockCheckingWriter", "closeCalls", "I", 0).await?;
+        jvm.put_field(&this, "LockCheckingWriter", "written", "I", 0).await
     }
 
     async fn write(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         _: ClassInstanceRef<Array<JavaChar>>,
         _: i32,
         length: i32,
     ) -> Result<()> {
         jvm.object_notify(&this, 1).await?;
         let calls: i32 = jvm.get_field(&this, "LockCheckingWriter", "writeCalls", "I").await?;
-        jvm.put_field(&mut this, "LockCheckingWriter", "writeCalls", "I", calls + 1).await?;
+        jvm.put_field(&this, "LockCheckingWriter", "writeCalls", "I", calls + 1).await?;
         let failures: i32 = jvm.get_field(&this, "LockCheckingWriter", "failWrites", "I").await?;
         if failures > 0 {
-            jvm.put_field(&mut this, "LockCheckingWriter", "failWrites", "I", failures - 1).await?;
+            jvm.put_field(&this, "LockCheckingWriter", "failWrites", "I", failures - 1).await?;
             return Err(jvm.exception("java/io/IOException", "write failed").await);
         }
         let written: i32 = jvm.get_field(&this, "LockCheckingWriter", "written", "I").await?;
-        jvm.put_field(&mut this, "LockCheckingWriter", "written", "I", written + length).await
+        jvm.put_field(&this, "LockCheckingWriter", "written", "I", written + length).await
     }
 
-    async fn flush(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn flush(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         jvm.object_notify(&this, 1).await?;
         let calls: i32 = jvm.get_field(&this, "LockCheckingWriter", "flushCalls", "I").await?;
-        jvm.put_field(&mut this, "LockCheckingWriter", "flushCalls", "I", calls + 1).await
+        jvm.put_field(&this, "LockCheckingWriter", "flushCalls", "I", calls + 1).await
     }
 
-    async fn close(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn close(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         jvm.object_notify(&this, 1).await?;
         let calls: i32 = jvm.get_field(&this, "LockCheckingWriter", "closeCalls", "I").await?;
-        jvm.put_field(&mut this, "LockCheckingWriter", "closeCalls", "I", calls + 1).await?;
+        jvm.put_field(&this, "LockCheckingWriter", "closeCalls", "I", calls + 1).await?;
         if jvm.get_field::<bool>(&this, "LockCheckingWriter", "failClose", "Z").await? {
             return Err(jvm.exception("java/io/IOException", "close failed").await);
         }
@@ -109,23 +109,17 @@ impl StreamOperationRunner {
         }
     }
 
-    async fn init(
-        jvm: &Jvm,
-        _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
-        target: ClassInstanceRef<Object>,
-        operation: i32,
-    ) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, target: ClassInstanceRef<Object>, operation: i32) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "StreamOperationRunner", "target", "Ljava/lang/Object;", target)
+        jvm.put_field(&this, "StreamOperationRunner", "target", "Ljava/lang/Object;", target)
             .await?;
-        jvm.put_field(&mut this, "StreamOperationRunner", "operation", "I", operation).await?;
-        jvm.put_field(&mut this, "StreamOperationRunner", "started", "Z", false).await?;
-        jvm.put_field(&mut this, "StreamOperationRunner", "done", "Z", false).await
+        jvm.put_field(&this, "StreamOperationRunner", "operation", "I", operation).await?;
+        jvm.put_field(&this, "StreamOperationRunner", "started", "Z", false).await?;
+        jvm.put_field(&this, "StreamOperationRunner", "done", "Z", false).await
     }
 
-    async fn run(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
-        jvm.put_field(&mut this, "StreamOperationRunner", "started", "Z", true).await?;
+    async fn run(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
+        jvm.put_field(&this, "StreamOperationRunner", "started", "Z", true).await?;
         let target: ClassInstanceRef<Object> = jvm.get_field(&this, "StreamOperationRunner", "target", "Ljava/lang/Object;").await?;
         match jvm.get_field::<i32>(&this, "StreamOperationRunner", "operation", "I").await? {
             0 => {
@@ -145,7 +139,7 @@ impl StreamOperationRunner {
                     .await?;
             }
         }
-        jvm.put_field(&mut this, "StreamOperationRunner", "done", "Z", true).await
+        jvm.put_field(&this, "StreamOperationRunner", "done", "Z", true).await
     }
 }
 
@@ -206,7 +200,7 @@ async fn assert_worker_waits_for_lock(jvm: &Jvm, target: ClassInstanceRef<Object
 #[tokio::test]
 async fn buffered_writer_preserves_state_and_closes_after_backing_failures() -> Result<()> {
     let jvm = stream_locking_jvm().await?;
-    let mut backing: ClassInstanceRef<LockCheckingWriter> = jvm.new_class("LockCheckingWriter", "(IZ)V", (1, false)).await?.into();
+    let backing: ClassInstanceRef<LockCheckingWriter> = jvm.new_class("LockCheckingWriter", "(IZ)V", (1, false)).await?.into();
     let backing_writer: ClassInstanceRef<Writer> = backing.instance.clone().into();
     let writer: ClassInstanceRef<BufferedWriter> = jvm
         .new_class("java/io/BufferedWriter", "(Ljava/io/Writer;I)V", (backing_writer, 4))
@@ -234,7 +228,7 @@ async fn buffered_writer_preserves_state_and_closes_after_backing_failures() -> 
     assert_eq!(jvm.get_field::<i32>(&writer, "java/io/BufferedWriter", "nextChar", "I").await?, 0);
     assert_eq!(jvm.get_field::<i32>(&backing, "LockCheckingWriter", "written", "I").await?, 2);
 
-    jvm.put_field(&mut backing, "LockCheckingWriter", "failClose", "Z", true).await?;
+    jvm.put_field(&backing, "LockCheckingWriter", "failClose", "Z", true).await?;
     let failed_close: Result<()> = jvm.invoke_virtual(&writer, "java/io/BufferedWriter", "close", "()V", ()).await;
     let Err(JavaError::JavaException(exception)) = failed_close else {
         panic!("backing close failure must escape BufferedWriter.close");

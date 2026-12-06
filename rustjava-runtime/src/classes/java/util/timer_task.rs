@@ -22,14 +22,13 @@ impl TimerTask {
     pub(crate) const CANCELLED: i32 = 3;
 
     #[method(constructor, protected)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.util.TimerTask::<init>({this:?})");
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
         let lock = jvm.new_class("java/lang/Object", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/TimerTask", "lock", "Ljava/lang/Object;", lock)
-            .await?;
-        jvm.put_field(&mut this, "java/util/TimerTask", "state", "I", Self::VIRGIN).await?;
+        jvm.put_field(&this, "java/util/TimerTask", "lock", "Ljava/lang/Object;", lock).await?;
+        jvm.put_field(&this, "java/util/TimerTask", "state", "I", Self::VIRGIN).await?;
 
         Ok(())
     }
@@ -38,14 +37,14 @@ impl TimerTask {
     async fn run(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()>;
 
     #[method(public)]
-    async fn cancel(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<bool> {
+    async fn cancel(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<bool> {
         tracing::debug!("java.util.TimerTask::cancel({this:?})");
 
         let lock: ClassInstanceRef<Object> = jvm.get_field(&this, "java/util/TimerTask", "lock", "Ljava/lang/Object;").await?;
         jvm.monitor_enter(&lock).await?;
         let result = async {
             let state: i32 = jvm.get_field(&this, "java/util/TimerTask", "state", "I").await?;
-            jvm.put_field(&mut this, "java/util/TimerTask", "state", "I", Self::CANCELLED).await?;
+            jvm.put_field(&this, "java/util/TimerTask", "state", "I", Self::CANCELLED).await?;
             Ok(state == Self::SCHEDULED)
         }
         .await;

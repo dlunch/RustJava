@@ -13,20 +13,18 @@ pub struct InterruptedIOException {
 #[java_methods]
 impl InterruptedIOException {
     #[method(constructor, public)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.io.InterruptedIOException::<init>({this:?})");
         let _: () = jvm.invoke_special(&this, "java/io/IOException", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/io/InterruptedIOException", "bytesTransferred", "I", 0)
-            .await
+        jvm.put_field(&this, "java/io/InterruptedIOException", "bytesTransferred", "I", 0).await
     }
 
     #[method(constructor, public)]
-    async fn init_with_message(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, message: ClassInstanceRef<String>) -> Result<()> {
+    async fn init_with_message(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, message: ClassInstanceRef<String>) -> Result<()> {
         tracing::debug!("java.io.InterruptedIOException::<init>({this:?}, {message:?})");
         let _: () = jvm
             .invoke_special(&this, "java/io/IOException", "<init>", "(Ljava/lang/String;)V", (message,))
             .await?;
-        jvm.put_field(&mut this, "java/io/InterruptedIOException", "bytesTransferred", "I", 0)
-            .await
+        jvm.put_field(&this, "java/io/InterruptedIOException", "bytesTransferred", "I", 0).await
     }
 }

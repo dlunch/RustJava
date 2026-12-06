@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, vec, vec::Vec};
+use alloc::{sync::Arc, vec, vec::Vec};
 
 use jiff::{Timestamp, civil, tz::Offset};
 
@@ -14,11 +14,11 @@ pub struct GregorianCalendar;
 #[java_methods]
 impl GregorianCalendar {
     #[method(constructor, public)]
-    async fn init(jvm: &Jvm, context: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn init(jvm: &Jvm, context: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.util.GregorianCalendar::<init>({this:?})");
 
         let _: () = jvm.invoke_special(&this, "java/util/Calendar", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/GregorianCalendar", "time", "J", context.now() as i64)
+        jvm.put_field(&this, "java/util/GregorianCalendar", "time", "J", context.now() as i64)
             .await?;
         jvm.invoke_virtual(&this, "java/util/GregorianCalendar", "computeFields", "()V", ()).await
     }
@@ -27,7 +27,7 @@ impl GregorianCalendar {
     async fn init_with_time_zone(
         jvm: &Jvm,
         context: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         time_zone: ClassInstanceRef<TimeZone>,
     ) -> Result<()> {
         tracing::debug!("java.util.GregorianCalendar::<init>({this:?}, {time_zone:?})");
@@ -37,20 +37,20 @@ impl GregorianCalendar {
         }
 
         let _: () = jvm.invoke_special(&this, "java/util/Calendar", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/GregorianCalendar", "timeZone", "Ljava/util/TimeZone;", time_zone)
+        jvm.put_field(&this, "java/util/GregorianCalendar", "timeZone", "Ljava/util/TimeZone;", time_zone)
             .await?;
-        jvm.put_field(&mut this, "java/util/GregorianCalendar", "time", "J", context.now() as i64)
+        jvm.put_field(&this, "java/util/GregorianCalendar", "time", "J", context.now() as i64)
             .await?;
         jvm.invoke_virtual(&this, "java/util/GregorianCalendar", "computeFields", "()V", ()).await
     }
 
     #[method(protected)]
-    async fn compute_time(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn compute_time(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.util.GregorianCalendar::computeTime({this:?})");
 
         // fields -> time
 
-        let fields: Box<dyn ClassInstance> = jvm.get_field(&this, "java/util/GregorianCalendar", "fields", "[I").await?;
+        let fields: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/util/GregorianCalendar", "fields", "[I").await?;
 
         // TODO constant
         let fields: Vec<i32> = jvm.load_array(&fields, 0, 17).await?;
@@ -91,8 +91,7 @@ impl GregorianCalendar {
             return Err(jvm.exception("java/lang/IllegalArgumentException", "calendar time out of range").await);
         };
 
-        jvm.put_field(&mut this, "java/util/GregorianCalendar", "time", "J", calculated_time)
-            .await?;
+        jvm.put_field(&this, "java/util/GregorianCalendar", "time", "J", calculated_time).await?;
 
         Ok(())
     }
@@ -139,8 +138,8 @@ impl GregorianCalendar {
             0,
         ];
 
-        let mut fields = jvm.get_field(&this, "java/util/GregorianCalendar", "fields", "[I").await?;
-        jvm.store_array(&mut fields, 0, calculated_fields).await?;
+        let fields: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/util/GregorianCalendar", "fields", "[I").await?;
+        jvm.store_array(&fields, 0, calculated_fields).await?;
 
         Ok(())
     }

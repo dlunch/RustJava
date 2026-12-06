@@ -46,35 +46,28 @@ impl ProbeOutputStream {
         }
     }
 
-    async fn init(
-        jvm: &Jvm,
-        _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
-        write_mode: i32,
-        flush_mode: i32,
-        close_mode: i32,
-    ) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, write_mode: i32, flush_mode: i32, close_mode: i32) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/io/OutputStream", "<init>", "()V", ()).await?;
         let content = jvm.new_class("java/io/ByteArrayOutputStream", "()V", ()).await?;
-        jvm.put_field(&mut this, "ProbeOutputStream", "content", "Ljava/io/ByteArrayOutputStream;", content)
+        jvm.put_field(&this, "ProbeOutputStream", "content", "Ljava/io/ByteArrayOutputStream;", content)
             .await?;
-        jvm.put_field(&mut this, "ProbeOutputStream", "writeMode", "I", write_mode).await?;
-        jvm.put_field(&mut this, "ProbeOutputStream", "flushMode", "I", flush_mode).await?;
-        jvm.put_field(&mut this, "ProbeOutputStream", "closeMode", "I", close_mode).await?;
-        jvm.put_field(&mut this, "ProbeOutputStream", "writeCount", "I", 0).await?;
-        jvm.put_field(&mut this, "ProbeOutputStream", "flushCount", "I", 0).await?;
-        jvm.put_field(&mut this, "ProbeOutputStream", "closeCount", "I", 0).await?;
-        jvm.put_field(&mut this, "ProbeOutputStream", "blockFirstWrite", "Z", false).await?;
-        jvm.put_field(&mut this, "ProbeOutputStream", "firstWriteEntered", "Z", false).await?;
-        jvm.put_field(&mut this, "ProbeOutputStream", "releaseFirstWrite", "Z", false).await?;
-        jvm.put_field(&mut this, "ProbeOutputStream", "blockFirstClose", "Z", false).await?;
-        jvm.put_field(&mut this, "ProbeOutputStream", "firstCloseEntered", "Z", false).await?;
-        jvm.put_field(&mut this, "ProbeOutputStream", "releaseFirstClose", "Z", false).await
+        jvm.put_field(&this, "ProbeOutputStream", "writeMode", "I", write_mode).await?;
+        jvm.put_field(&this, "ProbeOutputStream", "flushMode", "I", flush_mode).await?;
+        jvm.put_field(&this, "ProbeOutputStream", "closeMode", "I", close_mode).await?;
+        jvm.put_field(&this, "ProbeOutputStream", "writeCount", "I", 0).await?;
+        jvm.put_field(&this, "ProbeOutputStream", "flushCount", "I", 0).await?;
+        jvm.put_field(&this, "ProbeOutputStream", "closeCount", "I", 0).await?;
+        jvm.put_field(&this, "ProbeOutputStream", "blockFirstWrite", "Z", false).await?;
+        jvm.put_field(&this, "ProbeOutputStream", "firstWriteEntered", "Z", false).await?;
+        jvm.put_field(&this, "ProbeOutputStream", "releaseFirstWrite", "Z", false).await?;
+        jvm.put_field(&this, "ProbeOutputStream", "blockFirstClose", "Z", false).await?;
+        jvm.put_field(&this, "ProbeOutputStream", "firstCloseEntered", "Z", false).await?;
+        jvm.put_field(&this, "ProbeOutputStream", "releaseFirstClose", "Z", false).await
     }
 
-    async fn write(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, value: i32) -> Result<()> {
+    async fn write(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: i32) -> Result<()> {
         let count: i32 = jvm.get_field(&this, "ProbeOutputStream", "writeCount", "I").await?;
-        jvm.put_field(&mut this, "ProbeOutputStream", "writeCount", "I", count + 1).await?;
+        jvm.put_field(&this, "ProbeOutputStream", "writeCount", "I", count + 1).await?;
         match jvm.get_field::<i32>(&this, "ProbeOutputStream", "writeMode", "I").await? {
             1 => return Err(jvm.exception("java/io/IOException", "write failed").await),
             2 => return Err(jvm.exception("java/lang/IllegalStateException", "write failed").await),
@@ -83,7 +76,7 @@ impl ProbeOutputStream {
             _ => {}
         }
         if count == 0 && jvm.get_field::<bool>(&this, "ProbeOutputStream", "blockFirstWrite", "Z").await? {
-            jvm.put_field(&mut this, "ProbeOutputStream", "firstWriteEntered", "Z", true).await?;
+            jvm.put_field(&this, "ProbeOutputStream", "firstWriteEntered", "Z", true).await?;
             for _ in 0..1000 {
                 if jvm.get_field::<bool>(&this, "ProbeOutputStream", "releaseFirstWrite", "Z").await? {
                     break;
@@ -104,9 +97,9 @@ impl ProbeOutputStream {
             .await
     }
 
-    async fn flush(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn flush(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         let count: i32 = jvm.get_field(&this, "ProbeOutputStream", "flushCount", "I").await?;
-        jvm.put_field(&mut this, "ProbeOutputStream", "flushCount", "I", count + 1).await?;
+        jvm.put_field(&this, "ProbeOutputStream", "flushCount", "I", count + 1).await?;
         match jvm.get_field::<i32>(&this, "ProbeOutputStream", "flushMode", "I").await? {
             1 => Err(jvm.exception("java/io/IOException", "flush failed").await),
             2 => Err(jvm.exception("java/lang/IllegalStateException", "flush failed").await),
@@ -115,11 +108,11 @@ impl ProbeOutputStream {
         }
     }
 
-    async fn close(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn close(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         let count: i32 = jvm.get_field(&this, "ProbeOutputStream", "closeCount", "I").await?;
-        jvm.put_field(&mut this, "ProbeOutputStream", "closeCount", "I", count + 1).await?;
+        jvm.put_field(&this, "ProbeOutputStream", "closeCount", "I", count + 1).await?;
         if count == 0 && jvm.get_field::<bool>(&this, "ProbeOutputStream", "blockFirstClose", "Z").await? {
-            jvm.put_field(&mut this, "ProbeOutputStream", "firstCloseEntered", "Z", true).await?;
+            jvm.put_field(&this, "ProbeOutputStream", "firstCloseEntered", "Z", true).await?;
             for _ in 0..1000 {
                 if jvm.get_field::<bool>(&this, "ProbeOutputStream", "releaseFirstClose", "Z").await? {
                     break;
@@ -163,38 +156,38 @@ impl OverridePrintStream {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, out: ClassInstanceRef<OutputStream>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, out: ClassInstanceRef<OutputStream>) -> Result<()> {
         let _: () = jvm
             .invoke_special(&this, "java/io/PrintStream", "<init>", "(Ljava/io/OutputStream;)V", (out,))
             .await?;
-        jvm.put_field(&mut this, "OverridePrintStream", "printCount", "I", 0).await?;
-        jvm.put_field(&mut this, "OverridePrintStream", "printlnCount", "I", 0).await?;
-        jvm.put_field(&mut this, "OverridePrintStream", "writeCount", "I", 0).await
+        jvm.put_field(&this, "OverridePrintStream", "printCount", "I", 0).await?;
+        jvm.put_field(&this, "OverridePrintStream", "printlnCount", "I", 0).await?;
+        jvm.put_field(&this, "OverridePrintStream", "writeCount", "I", 0).await
     }
 
-    async fn print_int(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, value: i32) -> Result<()> {
+    async fn print_int(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: i32) -> Result<()> {
         let count: i32 = jvm.get_field(&this, "OverridePrintStream", "printCount", "I").await?;
-        jvm.put_field(&mut this, "OverridePrintStream", "printCount", "I", count + 1).await?;
+        jvm.put_field(&this, "OverridePrintStream", "printCount", "I", count + 1).await?;
         let value = JavaLangString::from_rust_string(jvm, &format!("<{value}>")).await?;
         jvm.invoke_special(&this, "java/io/PrintStream", "print", "(Ljava/lang/String;)V", (value,))
             .await
     }
 
-    async fn println(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn println(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         let count: i32 = jvm.get_field(&this, "OverridePrintStream", "printlnCount", "I").await?;
-        jvm.put_field(&mut this, "OverridePrintStream", "printlnCount", "I", count + 1).await
+        jvm.put_field(&this, "OverridePrintStream", "printlnCount", "I", count + 1).await
     }
 
     async fn write(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         bytes: ClassInstanceRef<Array<i8>>,
         offset: i32,
         length: i32,
     ) -> Result<()> {
         let count: i32 = jvm.get_field(&this, "OverridePrintStream", "writeCount", "I").await?;
-        jvm.put_field(&mut this, "OverridePrintStream", "writeCount", "I", count + 1).await?;
+        jvm.put_field(&this, "OverridePrintStream", "writeCount", "I", count + 1).await?;
         jvm.invoke_special(&this, "java/io/PrintStream", "write", "([BII)V", (bytes, offset, length))
             .await
     }
@@ -222,27 +215,21 @@ impl PrintStreamRunner {
         }
     }
 
-    async fn init(
-        jvm: &Jvm,
-        _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
-        stream: ClassInstanceRef<PrintStream>,
-        value: i32,
-    ) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, stream: ClassInstanceRef<PrintStream>, value: i32) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "PrintStreamRunner", "stream", "Ljava/io/PrintStream;", stream)
+        jvm.put_field(&this, "PrintStreamRunner", "stream", "Ljava/io/PrintStream;", stream)
             .await?;
-        jvm.put_field(&mut this, "PrintStreamRunner", "value", "I", value).await?;
-        jvm.put_field(&mut this, "PrintStreamRunner", "started", "Z", false).await?;
-        jvm.put_field(&mut this, "PrintStreamRunner", "done", "Z", false).await
+        jvm.put_field(&this, "PrintStreamRunner", "value", "I", value).await?;
+        jvm.put_field(&this, "PrintStreamRunner", "started", "Z", false).await?;
+        jvm.put_field(&this, "PrintStreamRunner", "done", "Z", false).await
     }
 
-    async fn run(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
-        jvm.put_field(&mut this, "PrintStreamRunner", "started", "Z", true).await?;
+    async fn run(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
+        jvm.put_field(&this, "PrintStreamRunner", "started", "Z", true).await?;
         let stream: ClassInstanceRef<PrintStream> = jvm.get_field(&this, "PrintStreamRunner", "stream", "Ljava/io/PrintStream;").await?;
         let value: i32 = jvm.get_field(&this, "PrintStreamRunner", "value", "I").await?;
         let _: () = jvm.invoke_virtual(&stream, "java/io/PrintStream", "println", "(I)V", (value,)).await?;
-        jvm.put_field(&mut this, "PrintStreamRunner", "done", "Z", true).await
+        jvm.put_field(&this, "PrintStreamRunner", "done", "Z", true).await
     }
 }
 
@@ -267,19 +254,19 @@ impl PrintStreamCloseRunner {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, stream: ClassInstanceRef<PrintStream>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, stream: ClassInstanceRef<PrintStream>) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "PrintStreamCloseRunner", "stream", "Ljava/io/PrintStream;", stream)
+        jvm.put_field(&this, "PrintStreamCloseRunner", "stream", "Ljava/io/PrintStream;", stream)
             .await?;
-        jvm.put_field(&mut this, "PrintStreamCloseRunner", "started", "Z", false).await?;
-        jvm.put_field(&mut this, "PrintStreamCloseRunner", "done", "Z", false).await
+        jvm.put_field(&this, "PrintStreamCloseRunner", "started", "Z", false).await?;
+        jvm.put_field(&this, "PrintStreamCloseRunner", "done", "Z", false).await
     }
 
-    async fn run(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
-        jvm.put_field(&mut this, "PrintStreamCloseRunner", "started", "Z", true).await?;
+    async fn run(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
+        jvm.put_field(&this, "PrintStreamCloseRunner", "started", "Z", true).await?;
         let stream: ClassInstanceRef<PrintStream> = jvm.get_field(&this, "PrintStreamCloseRunner", "stream", "Ljava/io/PrintStream;").await?;
         let _: () = jvm.invoke_virtual(&stream, "java/io/PrintStream", "close", "()V", ()).await?;
-        jvm.put_field(&mut this, "PrintStreamCloseRunner", "done", "Z", true).await
+        jvm.put_field(&this, "PrintStreamCloseRunner", "done", "Z", true).await
     }
 }
 
@@ -419,8 +406,8 @@ async fn ps_02_auto_flush_matches_public_write_and_println_contracts() -> Result
         .await?;
     let format = JavaLangString::from_rust_string(&jvm, "%s").await?;
     let value = JavaLangString::from_rust_string(&jvm, "value").await?;
-    let mut arguments: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 1).await?.into();
-    jvm.store_array(&mut arguments, 0, [JavaValue::Object(Some(value))]).await?;
+    let arguments: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", 1).await?.into();
+    jvm.store_array(&arguments, 0, [JavaValue::Object(Some(value))]).await?;
     let _: ClassInstanceRef<PrintStream> = jvm
         .invoke_virtual(
             &formatted_stream,
@@ -439,8 +426,8 @@ async fn ps_02_auto_flush_matches_public_write_and_println_contracts() -> Result
         .await?;
     assert_eq!(jvm.get_field::<i32>(&output, "ProbeOutputStream", "flushCount", "I").await?, 1);
 
-    let mut bytes = jvm.instantiate_array("B", 2).await?;
-    jvm.store_array(&mut bytes, 0, [b'a' as i8, b'b' as i8]).await?;
+    let bytes = jvm.instantiate_array("B", 2).await?;
+    jvm.store_array(&bytes, 0, [b'a' as i8, b'b' as i8]).await?;
     let _: () = jvm
         .invoke_virtual(&stream, "java/io/PrintStream", "write", "([BII)V", (bytes, 0, 2))
         .await?;
@@ -448,8 +435,8 @@ async fn ps_02_auto_flush_matches_public_write_and_println_contracts() -> Result
 
     let text = JavaLangString::from_rust_string(&jvm, "s").await?;
     let object: ClassInstanceRef<Object> = text.clone().into();
-    let mut chars = jvm.instantiate_array("C", 1).await?;
-    jvm.store_array(&mut chars, 0, ['c' as JavaChar]).await?;
+    let chars = jvm.instantiate_array("C", 1).await?;
+    jvm.store_array(&chars, 0, ['c' as JavaChar]).await?;
     let _: () = jvm.invoke_virtual(&stream, "java/io/PrintStream", "println", "()V", ()).await?;
     let _: () = jvm
         .invoke_virtual(&stream, "java/io/PrintStream", "println", "(Ljava/lang/Object;)V", (object,))
@@ -474,8 +461,8 @@ async fn ps_02_auto_flush_matches_public_write_and_println_contracts() -> Result
     let stream = jvm
         .new_class("java/io/PrintStream", "(Ljava/io/OutputStream;)V", (output.clone(),))
         .await?;
-    let mut bytes = jvm.instantiate_array("B", 1).await?;
-    jvm.store_array(&mut bytes, 0, [b'\n' as i8]).await?;
+    let bytes = jvm.instantiate_array("B", 1).await?;
+    jvm.store_array(&bytes, 0, [b'\n' as i8]).await?;
     let _: () = jvm
         .invoke_virtual(&stream, "java/io/PrintStream", "write", "(I)V", ('\n' as i32,))
         .await?;
@@ -590,9 +577,8 @@ async fn ps_02_typed_println_is_atomic_and_preserves_virtual_dispatch() -> Resul
         b"<7>\n".iter().map(|value| *value as i8).collect::<Vec<_>>()
     );
 
-    let mut blocking_output = jvm.new_class("ProbeOutputStream", "(III)V", (0, 0, 0)).await?;
-    jvm.put_field(&mut blocking_output, "ProbeOutputStream", "blockFirstWrite", "Z", true)
-        .await?;
+    let blocking_output = jvm.new_class("ProbeOutputStream", "(III)V", (0, 0, 0)).await?;
+    jvm.put_field(&blocking_output, "ProbeOutputStream", "blockFirstWrite", "Z", true).await?;
     let stream: ClassInstanceRef<PrintStream> = jvm
         .new_class("java/io/PrintStream", "(Ljava/io/OutputStream;)V", (blocking_output.clone(),))
         .await?
@@ -641,7 +627,7 @@ async fn ps_02_typed_println_is_atomic_and_preserves_virtual_dispatch() -> Resul
     assert_eq!(jvm.get_field::<i32>(&blocking_output, "ProbeOutputStream", "writeCount", "I").await?, 1);
     assert!(!jvm.get_field::<bool>(&second_runner, "PrintStreamRunner", "done", "Z").await?);
 
-    jvm.put_field(&mut blocking_output, "ProbeOutputStream", "releaseFirstWrite", "Z", true)
+    jvm.put_field(&blocking_output, "ProbeOutputStream", "releaseFirstWrite", "Z", true)
         .await?;
     let _: () = jvm
         .invoke_virtual(&first_thread, &first_thread.class_definition().name(), "join", "()V", ())
@@ -666,8 +652,8 @@ async fn ps_02_typed_println_is_atomic_and_preserves_virtual_dispatch() -> Resul
 #[tokio::test]
 async fn ps_02_write_and_close_are_serialized_on_the_stream_monitor() -> Result<()> {
     let jvm = probe_jvm().await?;
-    let mut output = jvm.new_class("ProbeOutputStream", "(III)V", (0, 0, 0)).await?;
-    jvm.put_field(&mut output, "ProbeOutputStream", "blockFirstWrite", "Z", true).await?;
+    let output = jvm.new_class("ProbeOutputStream", "(III)V", (0, 0, 0)).await?;
+    jvm.put_field(&output, "ProbeOutputStream", "blockFirstWrite", "Z", true).await?;
     let stream: ClassInstanceRef<PrintStream> = jvm
         .new_class("java/io/PrintStream", "(Ljava/io/OutputStream;)V", (output.clone(),))
         .await?
@@ -710,7 +696,7 @@ async fn ps_02_write_and_close_are_serialized_on_the_stream_monitor() -> Result<
     assert_eq!(jvm.get_field::<i32>(&output, "ProbeOutputStream", "closeCount", "I").await?, 0);
     assert!(!jvm.get_field::<bool>(&closer, "PrintStreamCloseRunner", "done", "Z").await?);
 
-    jvm.put_field(&mut output, "ProbeOutputStream", "releaseFirstWrite", "Z", true).await?;
+    jvm.put_field(&output, "ProbeOutputStream", "releaseFirstWrite", "Z", true).await?;
     let _: () = jvm
         .invoke_virtual(&writer_thread, &writer_thread.class_definition().name(), "join", "()V", ())
         .await?;
@@ -891,7 +877,7 @@ async fn ps_02_suppresses_only_ioexception_and_closes_once() -> Result<()> {
     assert!(closed_writer.is_null());
     assert_monitor_released(&jvm, &stream).await?;
 
-    let mut runtime_close_failure = jvm.new_class("ProbeOutputStream", "(III)V", (0, 0, 2)).await?;
+    let runtime_close_failure = jvm.new_class("ProbeOutputStream", "(III)V", (0, 0, 2)).await?;
     let stream: ClassInstanceRef<PrintStream> = jvm
         .new_class("java/io/PrintStream", "(Ljava/io/OutputStream;)V", (runtime_close_failure.clone(),))
         .await?
@@ -915,8 +901,7 @@ async fn ps_02_suppresses_only_ioexception_and_closes_once() -> Result<()> {
     assert!(jvm.get_field::<bool>(&stream, "java/io/PrintStream", "closing", "Z").await?);
     assert!(!jvm.get_field::<bool>(&stream, "java/io/PrintStream", "trouble", "Z").await?);
     assert_monitor_released(&jvm, &stream).await?;
-    jvm.put_field(&mut runtime_close_failure, "ProbeOutputStream", "closeMode", "I", 0)
-        .await?;
+    jvm.put_field(&runtime_close_failure, "ProbeOutputStream", "closeMode", "I", 0).await?;
     let _: () = jvm.invoke_virtual(&stream, "java/io/PrintStream", "close", "()V", ()).await?;
     assert_eq!(
         jvm.get_field::<i32>(&runtime_close_failure, "ProbeOutputStream", "closeCount", "I")
@@ -927,7 +912,7 @@ async fn ps_02_suppresses_only_ioexception_and_closes_once() -> Result<()> {
     assert_eq!(stored_output.identity(), runtime_close_failure.identity());
     assert_monitor_released(&jvm, &stream).await?;
 
-    let mut encoder_close_failure = jvm.new_class("ProbeOutputStream", "(III)V", (2, 0, 0)).await?;
+    let encoder_close_failure = jvm.new_class("ProbeOutputStream", "(III)V", (2, 0, 0)).await?;
     let stream: ClassInstanceRef<PrintStream> = jvm
         .new_class("java/io/PrintStream", "(Ljava/io/OutputStream;)V", (encoder_close_failure.clone(),))
         .await?
@@ -953,8 +938,7 @@ async fn ps_02_suppresses_only_ioexception_and_closes_once() -> Result<()> {
     assert!(jvm.get_field::<bool>(&stream, "java/io/PrintStream", "closing", "Z").await?);
     assert!(!jvm.get_field::<bool>(&stream, "java/io/PrintStream", "trouble", "Z").await?);
     assert_monitor_released(&jvm, &stream).await?;
-    jvm.put_field(&mut encoder_close_failure, "ProbeOutputStream", "writeMode", "I", 0)
-        .await?;
+    jvm.put_field(&encoder_close_failure, "ProbeOutputStream", "writeMode", "I", 0).await?;
     let _: () = jvm.invoke_virtual(&stream, "java/io/PrintStream", "close", "()V", ()).await?;
     assert_eq!(
         jvm.get_field::<i32>(&encoder_close_failure, "ProbeOutputStream", "writeCount", "I")
@@ -1005,8 +989,8 @@ async fn test_print_stream_cldc_api() -> Result<()> {
     let _: () = jvm.invoke_virtual(&stream, "java/io/PrintStream", "print", "(Z)V", (true,)).await?;
     let _: () = jvm.invoke_virtual(&stream, "java/io/PrintStream", "println", "()V", ()).await?;
 
-    let mut chars = jvm.instantiate_array("C", 2).await?;
-    jvm.store_array(&mut chars, 0, ['O' as JavaChar, 'K' as JavaChar]).await?;
+    let chars = jvm.instantiate_array("C", 2).await?;
+    jvm.store_array(&chars, 0, ['O' as JavaChar, 'K' as JavaChar]).await?;
     let _: () = jvm.invoke_virtual(&stream, "java/io/PrintStream", "print", "([C)V", (chars,)).await?;
     let _: () = jvm.invoke_virtual(&stream, "java/io/PrintStream", "println", "(D)V", (1.5f64,)).await?;
     let _: () = jvm.invoke_virtual(&stream, "java/io/PrintStream", "print", "(F)V", (1.0f32,)).await?;
@@ -1066,8 +1050,8 @@ async fn test_print_stream_remaining_overloads_and_close() -> Result<()> {
         .invoke_virtual(&stream, "java/io/PrintStream", "println", "(C)V", ('A' as JavaChar,))
         .await?;
 
-    let mut chars = jvm.instantiate_array("C", 2).await?;
-    jvm.store_array(&mut chars, 0, ['B' as JavaChar, 'C' as JavaChar]).await?;
+    let chars = jvm.instantiate_array("C", 2).await?;
+    jvm.store_array(&chars, 0, ['B' as JavaChar, 'C' as JavaChar]).await?;
     let _: () = jvm.invoke_virtual(&stream, "java/io/PrintStream", "println", "([C)V", (chars,)).await?;
     let _: () = jvm.invoke_virtual(&stream, "java/io/PrintStream", "println", "(I)V", (-3,)).await?;
     let _: () = jvm.invoke_virtual(&stream, "java/io/PrintStream", "println", "(I)V", (4,)).await?;

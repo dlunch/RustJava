@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, vec::Vec};
+use alloc::{sync::Arc, vec::Vec};
 
 use jvm::{ClassInstance, ClassInstanceRef, Jvm, Result, runtime::JavaLangString};
 use jvm_class_proto::{java_class, java_methods};
@@ -24,7 +24,7 @@ pub struct JarURLConnection {
 #[java_methods]
 impl JarURLConnection {
     #[method(constructor, protected)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, url: ClassInstanceRef<URL>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, url: ClassInstanceRef<URL>) -> Result<()> {
         tracing::debug!("java.net.JarURLConnection::<init>({this:?}, {url:?})");
 
         if url.is_null() {
@@ -35,20 +35,20 @@ impl JarURLConnection {
             .invoke_special(&this, "java/net/URLConnection", "<init>", "(Ljava/net/URL;)V", (url.clone(),))
             .await?;
 
-        let file: Box<dyn ClassInstance> = jvm.invoke_virtual(&url, "java/net/URL", "getFile", "()Ljava/lang/String;", ()).await?;
+        let file: Arc<dyn ClassInstance> = jvm.invoke_virtual(&url, "java/net/URL", "getFile", "()Ljava/lang/String;", ()).await?;
         let file = JavaLangString::to_rust_string(jvm, &file).await?;
         let split = file.splitn(2, "!/").collect::<Vec<_>>();
 
         let file_url = JavaLangString::from_rust_string(jvm, split[0]).await?;
         let file_url = jvm.new_class("java/net/URL", "(Ljava/lang/String;)V", (file_url,)).await?;
-        jvm.put_field(&mut this, "java/net/JarURLConnection", "fileUrl", "Ljava/net/URL;", file_url)
+        jvm.put_field(&this, "java/net/JarURLConnection", "fileUrl", "Ljava/net/URL;", file_url)
             .await?;
 
         let entry = JavaLangString::from_rust_string(jvm, split[1]).await?;
         let entry: ClassInstanceRef<String> = jvm
             .invoke_static("org/rustjava/net/URLPath", "decode", "(Ljava/lang/String;)Ljava/lang/String;", (entry,))
             .await?;
-        jvm.put_field(&mut this, "java/net/JarURLConnection", "entry", "Ljava/lang/String;", entry)
+        jvm.put_field(&this, "java/net/JarURLConnection", "entry", "Ljava/lang/String;", entry)
             .await?;
 
         Ok(())
@@ -79,7 +79,7 @@ impl JarURLConnection {
     async fn get_jar_entry(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<URL>> {
         tracing::debug!("java.net.JarURLConnection::getJarEntry({this:?})");
 
-        let jar_file: Box<dyn ClassInstance> = jvm
+        let jar_file: Arc<dyn ClassInstance> = jvm
             .invoke_virtual(&this, "java/net/JarURLConnection", "getJarFile", "()Ljava/util/jar/JarFile;", ())
             .await?;
         let entry_name: ClassInstanceRef<String> = jvm
@@ -103,10 +103,10 @@ impl JarURLConnection {
     async fn get_main_attributes(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Attributes>> {
         tracing::debug!("java.net.JarURLConnection::getMainAttributes({this:?})");
 
-        let jar_file: Box<dyn ClassInstance> = jvm
+        let jar_file: Arc<dyn ClassInstance> = jvm
             .invoke_virtual(&this, "java/net/JarURLConnection", "getJarFile", "()Ljava/util/jar/JarFile;", ())
             .await?;
-        let manifest: Box<dyn ClassInstance> = jvm
+        let manifest: Arc<dyn ClassInstance> = jvm
             .invoke_virtual(&jar_file, "java/util/jar/JarFile", "getManifest", "()Ljava/util/jar/Manifest;", ())
             .await?;
         let main_attributes = jvm

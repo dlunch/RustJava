@@ -20,7 +20,7 @@ impl HashtableEntry {
     async fn init(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         hash: i32,
         key: ClassInstanceRef<Object>,
         value: ClassInstanceRef<Object>,
@@ -30,12 +30,12 @@ impl HashtableEntry {
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
 
-        jvm.put_field(&mut this, "java/util/Hashtable$Entry", "hash", "I", hash).await?;
-        jvm.put_field(&mut this, "java/util/Hashtable$Entry", "key", "Ljava/lang/Object;", key)
+        jvm.put_field(&this, "java/util/Hashtable$Entry", "hash", "I", hash).await?;
+        jvm.put_field(&this, "java/util/Hashtable$Entry", "key", "Ljava/lang/Object;", key)
             .await?;
-        jvm.put_field(&mut this, "java/util/Hashtable$Entry", "value", "Ljava/lang/Object;", value)
+        jvm.put_field(&this, "java/util/Hashtable$Entry", "value", "Ljava/lang/Object;", value)
             .await?;
-        jvm.put_field(&mut this, "java/util/Hashtable$Entry", "next", "Ljava/util/Hashtable$Entry;", next)
+        jvm.put_field(&this, "java/util/Hashtable$Entry", "next", "Ljava/util/Hashtable$Entry;", next)
             .await?;
 
         Ok(())
@@ -59,7 +59,7 @@ impl HashtableEntry {
     async fn set_value(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         value: ClassInstanceRef<Object>,
     ) -> Result<ClassInstanceRef<Object>> {
         tracing::debug!("java.util.Hashtable$Entry::setValue({this:?}, {value:?})");
@@ -69,7 +69,7 @@ impl HashtableEntry {
         }
 
         let old_value = jvm.get_field(&this, "java/util/Hashtable$Entry", "value", "Ljava/lang/Object;").await?;
-        jvm.put_field(&mut this, "java/util/Hashtable$Entry", "value", "Ljava/lang/Object;", value)
+        jvm.put_field(&this, "java/util/Hashtable$Entry", "value", "Ljava/lang/Object;", value)
             .await?;
 
         Ok(old_value)

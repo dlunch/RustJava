@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use jvm::{ClassInstance, ClassInstanceRef, JavaError, Result, runtime::JavaLangString};
 use rustjava_runtime::classes::java::lang::{Long, Object, String};
 
@@ -213,7 +215,7 @@ async fn test_long_api() -> Result<()> {
 
     assert_eq!(jvm.get_static_field::<i64>("java/lang/Long", "MIN_VALUE", "J").await?, i64::MIN);
     assert_eq!(jvm.get_static_field::<i64>("java/lang/Long", "MAX_VALUE", "J").await?, i64::MAX);
-    let typ: Box<dyn ClassInstance> = jvm.get_static_field("java/lang/Long", "TYPE", "Ljava/lang/Class;").await?;
+    let typ: Arc<dyn ClassInstance> = jvm.get_static_field("java/lang/Long", "TYPE", "Ljava/lang/Class;").await?;
     let type_name: ClassInstanceRef<String> = jvm
         .invoke_virtual(&typ, &typ.class_definition().name(), "getName", "()Ljava/lang/String;", ())
         .await?;

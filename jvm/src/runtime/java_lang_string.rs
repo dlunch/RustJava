@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, format, string::String, vec::Vec};
+use alloc::{format, string::String, sync::Arc, vec::Vec};
 
 use crate::{AsClassInstance, JavaChar, Result, class_instance::ClassInstance, jvm::Jvm};
 
@@ -6,7 +6,7 @@ pub struct JavaLangString;
 
 impl JavaLangString {
     pub async fn to_utf16(jvm: &Jvm, this: &(impl AsClassInstance + Sync + ?Sized)) -> Result<Vec<JavaChar>> {
-        let value: Box<dyn ClassInstance> = jvm.get_field(this, "java/lang/String", "value", "[C").await?;
+        let value: Arc<dyn ClassInstance> = jvm.get_field(this, "java/lang/String", "value", "[C").await?;
         let offset: i32 = jvm.get_field(this, "java/lang/String", "offset", "I").await?;
         let count: i32 = jvm.get_field(this, "java/lang/String", "count", "I").await?;
 
@@ -24,17 +24,17 @@ impl JavaLangString {
         Ok(String::from_utf16_lossy(&Self::to_utf16(jvm, this).await?))
     }
 
-    pub async fn from_rust_string(jvm: &Jvm, string: &str) -> Result<Box<dyn ClassInstance>> {
+    pub async fn from_rust_string(jvm: &Jvm, string: &str) -> Result<Arc<dyn ClassInstance>> {
         let utf16 = string.encode_utf16().collect::<Vec<_>>();
 
         Self::from_utf16(jvm, utf16).await
     }
 
-    pub async fn from_utf16(jvm: &Jvm, data: Vec<u16>) -> Result<Box<dyn ClassInstance>> {
+    pub async fn from_utf16(jvm: &Jvm, data: Vec<u16>) -> Result<Arc<dyn ClassInstance>> {
         let length = data.len();
-        let mut java_value = jvm.instantiate_array("C", length).await?;
+        let java_value = jvm.instantiate_array("C", length).await?;
 
-        jvm.store_array(&mut java_value, 0, data).await?;
+        jvm.store_array(&java_value, 0, data).await?;
 
         // the array is fresh, so the package-private sharing constructor is safe and avoids a second copy
         let instance = jvm.new_class("java/lang/String", "(II[C)V", (0, length as i32, java_value)).await?;

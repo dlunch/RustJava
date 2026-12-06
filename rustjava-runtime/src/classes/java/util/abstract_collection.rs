@@ -84,9 +84,9 @@ impl AbstractCollection {
             elements.push(current);
         }
 
-        let mut array: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", elements.len()).await?.into();
+        let array: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", elements.len()).await?.into();
         if !elements.is_empty() {
-            jvm.store_array(&mut array, 0, elements).await?;
+            jvm.store_array(&array, 0, elements).await?;
         }
 
         Ok(array)
@@ -115,7 +115,7 @@ impl AbstractCollection {
             jvm.load_array(&snapshot, 0, size).await?
         };
         let destination_length = jvm.array_length(&destination).await?;
-        let mut result = if destination_length < size {
+        let result = if destination_length < size {
             let class_definition = destination.class_definition();
             let class_name = class_definition.name();
             let component_descriptor = class_name.strip_prefix('[').unwrap();
@@ -128,11 +128,11 @@ impl AbstractCollection {
             if !element.is_null() && !jvm.array_store_allowed(result.as_class_instance(), element.as_class_instance()) {
                 return Err(jvm.exception("java/lang/ArrayStoreException", &element.class_definition().name()).await);
             }
-            jvm.store_array(&mut result, index, core::iter::once(element)).await?;
+            jvm.store_array(&result, index, core::iter::once(element)).await?;
         }
         if destination_length > size {
             let null: ClassInstanceRef<Object> = None.into();
-            jvm.store_array(&mut result, size, core::iter::once(null)).await?;
+            jvm.store_array(&result, size, core::iter::once(null)).await?;
         }
 
         Ok(result)

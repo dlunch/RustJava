@@ -20,7 +20,7 @@ pub struct CollectionsUnmodifiableSortedMap {
 #[java_methods]
 impl CollectionsUnmodifiableSortedMap {
     #[method(constructor, descriptor = "(Ljava/util/SortedMap;)V")]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, map: ClassInstanceRef<Object>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, map: ClassInstanceRef<Object>) -> Result<()> {
         let _: () = jvm
             .invoke_special(
                 &this,
@@ -30,14 +30,8 @@ impl CollectionsUnmodifiableSortedMap {
                 (map.clone(),),
             )
             .await?;
-        jvm.put_field(
-            &mut this,
-            "java/util/Collections$UnmodifiableSortedMap",
-            "sm",
-            "Ljava/util/SortedMap;",
-            map,
-        )
-        .await
+        jvm.put_field(&this, "java/util/Collections$UnmodifiableSortedMap", "sm", "Ljava/util/SortedMap;", map)
+            .await
     }
 
     #[method(descriptor = "()Ljava/util/Comparator;", public)]

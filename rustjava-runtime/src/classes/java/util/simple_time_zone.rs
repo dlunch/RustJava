@@ -27,7 +27,7 @@ impl SimpleTimeZone {
     async fn init_with_raw_offset(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         raw_offset: i32,
         id: ClassInstanceRef<String>,
     ) -> Result<()> {
@@ -38,8 +38,8 @@ impl SimpleTimeZone {
         }
 
         let _: () = jvm.invoke_special(&this, "java/util/TimeZone", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/SimpleTimeZone", "rawOffset", "I", raw_offset).await?;
-        jvm.put_field(&mut this, "java/util/SimpleTimeZone", "ID", "Ljava/lang/String;", id).await
+        jvm.put_field(&this, "java/util/SimpleTimeZone", "rawOffset", "I", raw_offset).await?;
+        jvm.put_field(&this, "java/util/SimpleTimeZone", "ID", "Ljava/lang/String;", id).await
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -80,9 +80,9 @@ impl SimpleTimeZone {
     }
 
     #[method(public)]
-    async fn set_raw_offset(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, offset: i32) -> Result<()> {
+    async fn set_raw_offset(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, offset: i32) -> Result<()> {
         tracing::debug!("java.util.SimpleTimeZone::setRawOffset({this:?}, {offset:?})");
-        jvm.put_field(&mut this, "java/util/SimpleTimeZone", "rawOffset", "I", offset).await
+        jvm.put_field(&this, "java/util/SimpleTimeZone", "rawOffset", "I", offset).await
     }
 
     #[method(public)]

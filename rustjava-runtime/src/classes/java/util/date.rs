@@ -35,12 +35,12 @@ impl Date {
     }
 
     #[method(constructor, public)]
-    async fn init_with_time(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, time: i64) -> Result<()> {
+    async fn init_with_time(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, time: i64) -> Result<()> {
         tracing::debug!("java.util.Date::<init>({this:?}, {time:?})");
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
 
-        jvm.put_field(&mut this, "java/util/Date", "value", "J", time).await?;
+        jvm.put_field(&this, "java/util/Date", "value", "J", time).await?;
 
         Ok(())
     }
@@ -55,10 +55,10 @@ impl Date {
     }
 
     #[method(public)]
-    async fn set_time(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, time: i64) -> Result<()> {
+    async fn set_time(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, time: i64) -> Result<()> {
         tracing::debug!("java.util.Date::setTime({this:?}, {time:?})");
 
-        jvm.put_field(&mut this, "java/util/Date", "value", "J", time).await?;
+        jvm.put_field(&this, "java/util/Date", "value", "J", time).await?;
 
         Ok(())
     }

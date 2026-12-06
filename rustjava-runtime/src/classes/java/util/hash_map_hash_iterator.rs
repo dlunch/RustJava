@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, vec::Vec};
+use alloc::{sync::Arc, vec::Vec};
 
 use jvm::{Array, ClassInstance, ClassInstanceRef, Jvm, Result};
 use jvm_class_proto::{java_class, java_methods};
@@ -25,7 +25,7 @@ impl HashMapHashIterator {
     async fn init(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         map: ClassInstanceRef<HashMap>,
         elements: ClassInstanceRef<Array<Object>>,
     ) -> Result<()> {
@@ -33,11 +33,11 @@ impl HashMapHashIterator {
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
 
-        jvm.put_field(&mut this, "java/util/HashMap$HashIterator", "map", "Ljava/util/HashMap;", map)
+        jvm.put_field(&this, "java/util/HashMap$HashIterator", "map", "Ljava/util/HashMap;", map)
             .await?;
-        jvm.put_field(&mut this, "java/util/HashMap$HashIterator", "elements", "[Ljava/lang/Object;", elements)
+        jvm.put_field(&this, "java/util/HashMap$HashIterator", "elements", "[Ljava/lang/Object;", elements)
             .await?;
-        jvm.put_field(&mut this, "java/util/HashMap$HashIterator", "index", "I", 0).await?;
+        jvm.put_field(&this, "java/util/HashMap$HashIterator", "index", "I", 0).await?;
 
         Ok(())
     }
@@ -58,7 +58,7 @@ impl HashMapHashIterator {
     }
 
     #[method(public)]
-    async fn next(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
+    async fn next(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Object>> {
         tracing::debug!("java.util.HashMap$HashIterator::next({this:?})");
 
         let elements: ClassInstanceRef<Array<Object>> = jvm
@@ -73,10 +73,9 @@ impl HashMapHashIterator {
         let Some(element) = values.pop() else {
             return Err(jvm.exception("java/util/NoSuchElementException", "HashMap iterator exhausted").await);
         };
-        jvm.put_field(&mut this, "java/util/HashMap$HashIterator", "index", "I", index + 1)
-            .await?;
+        jvm.put_field(&this, "java/util/HashMap$HashIterator", "index", "I", index + 1).await?;
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/HashMap$HashIterator",
             "lastReturned",
             "Ljava/util/HashMap$Entry;",
@@ -88,7 +87,7 @@ impl HashMapHashIterator {
     }
 
     #[method(public, final)]
-    async fn remove(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn remove(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.util.HashMap$HashIterator::remove({this:?})");
 
         let entry: ClassInstanceRef<HashMapEntry> = jvm
@@ -97,7 +96,7 @@ impl HashMapHashIterator {
         if entry.is_null() {
             return Err(jvm.exception("java/lang/IllegalStateException", "No entry to remove").await);
         }
-        let map: Box<dyn ClassInstance> = jvm
+        let map: Arc<dyn ClassInstance> = jvm
             .get_field(&this, "java/util/HashMap$HashIterator", "map", "Ljava/util/HashMap;")
             .await?;
         let key: ClassInstanceRef<Object> = jvm.get_field(&entry, "java/util/HashMap$Entry", "key", "Ljava/lang/Object;").await?;
@@ -106,7 +105,7 @@ impl HashMapHashIterator {
             .await?;
         let null_entry: ClassInstanceRef<HashMapEntry> = None.into();
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/HashMap$HashIterator",
             "lastReturned",
             "Ljava/util/HashMap$Entry;",

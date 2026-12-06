@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, string::ToString, vec::Vec};
+use alloc::{string::ToString, sync::Arc, vec::Vec};
 use core::iter;
 
 // XXX for zip..
@@ -7,7 +7,7 @@ use std::io::{self, Read, Seek, SeekFrom};
 
 use zip::ZipArchive;
 
-use jvm::{Array, ArrayRawBuffer, ClassInstance, ClassInstanceRef, Jvm, Result, runtime::JavaLangString};
+use jvm::{Array, ClassInstance, ClassInstanceRef, Jvm, Result, runtime::JavaLangString};
 use jvm_class_proto::{java_class, java_methods};
 
 use crate::{
@@ -32,7 +32,7 @@ impl ZipFile {
         let zip_data: ClassInstanceRef<Array<i8>> = jvm.get_field(this, "java/util/zip/ZipFile", "zipData", "[B").await?;
         let reader = ZipDataReader {
             length: jvm.array_length(&zip_data).await? as u64,
-            buffer: jvm.array_raw_buffer(&zip_data).await?,
+            buffer: zip_data,
             position: 0,
         };
 
@@ -43,7 +43,7 @@ impl ZipFile {
     }
 
     #[method(constructor, public)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, file: ClassInstanceRef<File>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, file: ClassInstanceRef<File>) -> Result<()> {
         tracing::debug!("java.util.zip.ZipFile::<init>({this:?}, {file:?})");
 
         if file.is_null() {
@@ -66,7 +66,7 @@ impl ZipFile {
         let closed: Result<()> = jvm.invoke_virtual(&is, "java/io/InputStream", "close", "()V", ()).await;
         read.and(closed)?;
 
-        jvm.put_field(&mut this, "java/util/zip/ZipFile", "zipData", "[B", buf).await?;
+        jvm.put_field(&this, "java/util/zip/ZipFile", "zipData", "[B", buf).await?;
 
         // the constructor throws ZipException for a malformed archive
         let _ = Self::get_zip_archive(jvm, &this).await?;
@@ -110,10 +110,10 @@ impl ZipFile {
             Err(err) => return Err(jvm.exception("java/util/zip/ZipException", &err.to_string()).await),
         };
 
-        let mut name_array = jvm.instantiate_array("Ljava/lang/String;", names.len() as _).await?;
+        let name_array = jvm.instantiate_array("Ljava/lang/String;", names.len() as _).await?;
         for (i, name) in names.iter().enumerate() {
             let name = JavaLangString::from_rust_string(jvm, name).await?;
-            jvm.store_array(&mut name_array, i as _, iter::once(name)).await?;
+            jvm.store_array(&name_array, i as _, iter::once(name)).await?;
         }
 
         let entries = jvm
@@ -140,7 +140,7 @@ impl ZipFile {
             return Err(jvm.exception("java/lang/NullPointerException", "entry is null").await);
         }
 
-        let entry_name: Box<dyn ClassInstance> = jvm
+        let entry_name: Arc<dyn ClassInstance> = jvm
             .invoke_virtual(&entry, "java/util/zip/ZipEntry", "getName", "()Ljava/lang/String;", ())
             .await?;
         let entry_name = JavaLangString::to_rust_string(jvm, &entry_name).await?;
@@ -161,8 +161,8 @@ impl ZipFile {
         };
 
         // TODO do we have to use InflaterInputStream?
-        let mut java_buf = jvm.instantiate_array("B", data.len() as _).await?;
-        jvm.array_raw_buffer_mut(&mut java_buf).await?.write(0, &data)?;
+        let java_buf = jvm.instantiate_array("B", data.len() as _).await?;
+        java_buf.as_array_instance().unwrap().write(0, &data)?;
 
         let input_stream = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (java_buf,)).await?;
 
@@ -173,7 +173,7 @@ impl ZipFile {
 // Reads the archive in place from the zipData array, so each lookup only touches the
 // central directory and the requested entry instead of copying the whole archive.
 pub(crate) struct ZipDataReader {
-    buffer: Box<dyn ArrayRawBuffer>,
+    buffer: ClassInstanceRef<Array<i8>>,
     length: u64,
     position: u64,
 }
@@ -181,11 +181,13 @@ pub(crate) struct ZipDataReader {
 impl Read for ZipDataReader {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let count = buf.len().min(self.length.saturating_sub(self.position) as usize);
-        // Corrupt archives can point past the end; the raw buffer slices at `position` even for empty reads.
+        // Corrupt archives can point past the end; the array read slices at `position` even for empty reads.
         if count == 0 {
             return Ok(0);
         }
         self.buffer
+            .as_array_instance()
+            .unwrap()
             .read(self.position as usize, &mut buf[..count])
             .map_err(|_| io::Error::other("zip data read failed"))?;
         self.position += count as u64;

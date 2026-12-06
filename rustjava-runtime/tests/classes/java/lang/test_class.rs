@@ -373,7 +373,7 @@ async fn test_wrapper_type_fields_survive_gc() -> Result<()> {
         ("java/lang/Float", "float"),
         ("java/lang/Double", "double"),
     ] {
-        let typ: Box<dyn ClassInstance> = jvm.get_static_field(wrapper, "TYPE", "Ljava/lang/Class;").await?;
+        let typ: Arc<dyn ClassInstance> = jvm.get_static_field(wrapper, "TYPE", "Ljava/lang/Class;").await?;
         let name: ClassInstanceRef<String> = jvm
             .invoke_virtual(&typ, &typ.class_definition().name(), "getName", "()Ljava/lang/String;", ())
             .await?;
@@ -396,7 +396,7 @@ async fn test_wrapper_type_fields_survive_gc() -> Result<()> {
         "java/lang/Float",
         "java/lang/Double",
     ] {
-        let typ: Box<dyn ClassInstance> = jvm.get_static_field(wrapper, "TYPE", "Ljava/lang/Class;").await?;
+        let typ: Arc<dyn ClassInstance> = jvm.get_static_field(wrapper, "TYPE", "Ljava/lang/Class;").await?;
         assert!(
             jvm.invoke_virtual::<_, bool>(&typ, &typ.class_definition().name(), "isPrimitive", "()Z", ())
                 .await?
@@ -635,8 +635,8 @@ async fn test_define_class_translates_parser_errors_to_java_errors() -> Result<(
         (verification_error, "java/lang/VerifyError"),
     ] {
         let length = data.len() as i32;
-        let mut bytes = jvm.instantiate_array("B", data.len()).await?;
-        jvm.store_array(&mut bytes, 0, data.into_iter().map(|byte| byte as i8).collect::<Vec<_>>())
+        let bytes = jvm.instantiate_array("B", data.len()).await?;
+        jvm.store_array(&bytes, 0, data.into_iter().map(|byte| byte as i8).collect::<Vec<_>>())
             .await?;
 
         let result: Result<ClassInstanceRef<Class>> = jvm

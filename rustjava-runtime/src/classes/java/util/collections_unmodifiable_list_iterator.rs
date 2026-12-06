@@ -16,13 +16,13 @@ pub struct CollectionsUnmodifiableListIterator {
 #[java_methods]
 impl CollectionsUnmodifiableListIterator {
     #[method(constructor, descriptor = "(Ljava/util/ListIterator;)V")]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, iterator: ClassInstanceRef<Object>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, iterator: ClassInstanceRef<Object>) -> Result<()> {
         if iterator.is_null() {
             return Err(jvm.exception("java/lang/NullPointerException", "iterator").await);
         }
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/Collections$UnmodifiableList$1",
             "i",
             "Ljava/util/ListIterator;",

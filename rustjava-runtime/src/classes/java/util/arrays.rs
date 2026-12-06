@@ -31,7 +31,7 @@ impl Arrays {
         Ok((from_index as usize, to_index as usize))
     }
 
-    async fn sort_primitive<T, F>(jvm: &Jvm, mut array: ClassInstanceRef<Array<T>>, from_index: usize, to_index: usize, mut compare: F) -> Result<()>
+    async fn sort_primitive<T, F>(jvm: &Jvm, array: ClassInstanceRef<Array<T>>, from_index: usize, to_index: usize, mut compare: F) -> Result<()>
     where
         T: ArrayElement + Send,
         F: FnMut(&T, &T) -> Ordering + Send,
@@ -39,7 +39,7 @@ impl Arrays {
         let mut values = jvm.load_array::<T>(array.as_class_instance(), from_index, to_index - from_index).await?;
         values.sort_by(|left, right| compare(left, right));
         if !values.is_empty() {
-            jvm.store_array(&mut array, from_index, values).await?;
+            jvm.store_array(array.as_class_instance(), from_index, values).await?;
         }
         Ok(())
     }
@@ -200,7 +200,7 @@ impl Arrays {
 
     async fn sort_objects(
         jvm: &Jvm,
-        mut array: ClassInstanceRef<Array<Object>>,
+        array: ClassInstanceRef<Array<Object>>,
         from_index: usize,
         to_index: usize,
         comparator: ClassInstanceRef<Object>,
@@ -248,7 +248,7 @@ impl Arrays {
         }
 
         if !source.is_empty() {
-            jvm.store_array(&mut array, from_index, source).await?;
+            jvm.store_array(&array, from_index, source).await?;
         }
         Ok(())
     }
@@ -566,7 +566,7 @@ impl Arrays {
         Ok(true)
     }
 
-    async fn fill_primitive_array<T>(jvm: &Jvm, mut array: ClassInstanceRef<Array<T>>, value: T) -> Result<()>
+    async fn fill_primitive_array<T>(jvm: &Jvm, array: ClassInstanceRef<Array<T>>, value: T) -> Result<()>
     where
         T: ArrayElement + Clone + Send,
     {
@@ -575,18 +575,19 @@ impl Arrays {
         }
         let length = jvm.array_length(array.as_class_instance()).await?;
         if length != 0 {
-            jvm.store_array(&mut array, 0, vec![value; length]).await?;
+            jvm.store_array(array.as_class_instance(), 0, vec![value; length]).await?;
         }
         Ok(())
     }
 
-    async fn fill_primitive_range<T>(jvm: &Jvm, mut array: ClassInstanceRef<Array<T>>, from_index: i32, to_index: i32, value: T) -> Result<()>
+    async fn fill_primitive_range<T>(jvm: &Jvm, array: ClassInstanceRef<Array<T>>, from_index: i32, to_index: i32, value: T) -> Result<()>
     where
         T: ArrayElement + Clone + Send,
     {
         let (from_index, to_index) = Self::checked_range(jvm, &array, from_index, to_index).await?;
         if from_index != to_index {
-            jvm.store_array(&mut array, from_index, vec![value; to_index - from_index]).await?;
+            jvm.store_array(array.as_class_instance(), from_index, vec![value; to_index - from_index])
+                .await?;
         }
         Ok(())
     }
@@ -751,7 +752,7 @@ impl Arrays {
 
     async fn fill_objects(
         jvm: &Jvm,
-        mut array: ClassInstanceRef<Array<Object>>,
+        array: ClassInstanceRef<Array<Object>>,
         from_index: usize,
         to_index: usize,
         value: ClassInstanceRef<Object>,
@@ -760,7 +761,7 @@ impl Arrays {
             if !value.is_null() && !jvm.array_store_allowed(array.as_ref(), value.as_ref()) {
                 return Err(jvm.exception("java/lang/ArrayStoreException", &value.class_definition().name()).await);
             }
-            jvm.store_array(&mut array, index, core::iter::once(value.clone())).await?;
+            jvm.store_array(&array, index, core::iter::once(value.clone())).await?;
         }
         Ok(())
     }

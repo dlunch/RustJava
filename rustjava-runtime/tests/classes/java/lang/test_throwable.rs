@@ -1,4 +1,4 @@
-use alloc::boxed::Box;
+use std::sync::Arc;
 
 use jvm::{ClassInstance, ClassInstanceRef, JavaError, Result, runtime::JavaLangString};
 use rustjava_runtime::classes::java::lang::String;
@@ -12,7 +12,7 @@ async fn test_to_string() -> Result<()> {
     let message = JavaLangString::from_rust_string(&jvm, "test message").await?;
 
     let throwable = jvm.new_class("java/lang/Throwable", "(Ljava/lang/String;)V", (message,)).await?;
-    let to_string: Box<dyn ClassInstance> = jvm
+    let to_string: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&throwable, &throwable.class_definition().name(), "toString", "()Ljava/lang/String;", ())
         .await?;
 
@@ -55,7 +55,7 @@ async fn test_stacktrace() -> Result<()> {
 
     // get exception by creating invalid url
     let url_string = JavaLangString::from_rust_string(&jvm, "invalid://invalid").await?;
-    let url: Result<Box<dyn ClassInstance>> = jvm.new_class("java/net/URL", "(Ljava/lang/String;)V", (url_string,)).await;
+    let url: Result<Arc<dyn ClassInstance>> = jvm.new_class("java/net/URL", "(Ljava/lang/String;)V", (url_string,)).await;
 
     let JavaError::JavaException(exception) = url.err().unwrap();
 

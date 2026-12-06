@@ -385,7 +385,7 @@ impl SimpleDateFormat {
     async fn init_with_pattern_and_locale(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         pattern: ClassInstanceRef<String>,
         locale: ClassInstanceRef<Locale>,
     ) -> Result<()> {
@@ -397,12 +397,12 @@ impl SimpleDateFormat {
             return Err(jvm.exception("java/lang/IllegalArgumentException", "Illegal pattern character").await);
         }
         let _: () = jvm.invoke_special(&this, "java/text/DateFormat", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/text/SimpleDateFormat", "pattern", "Ljava/lang/String;", pattern)
+        jvm.put_field(&this, "java/text/SimpleDateFormat", "pattern", "Ljava/lang/String;", pattern)
             .await
     }
 
     #[method(public)]
-    async fn apply_pattern(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, pattern: ClassInstanceRef<String>) -> Result<()> {
+    async fn apply_pattern(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, pattern: ClassInstanceRef<String>) -> Result<()> {
         if pattern.is_null() {
             return Err(jvm.exception("java/lang/NullPointerException", "pattern").await);
         }
@@ -410,7 +410,7 @@ impl SimpleDateFormat {
         if Self::tokenize_pattern(&value).is_none() {
             return Err(jvm.exception("java/lang/IllegalArgumentException", "Illegal pattern character").await);
         }
-        jvm.put_field(&mut this, "java/text/SimpleDateFormat", "pattern", "Ljava/lang/String;", pattern)
+        jvm.put_field(&this, "java/text/SimpleDateFormat", "pattern", "Ljava/lang/String;", pattern)
             .await
     }
 

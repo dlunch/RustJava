@@ -40,7 +40,7 @@ impl BufferedInputStream {
     async fn init_with_size(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         r#in: ClassInstanceRef<InputStream>,
         size: i32,
     ) -> Result<()> {
@@ -57,14 +57,14 @@ impl BufferedInputStream {
             .invoke_special(&this, "java/io/FilterInputStream", "<init>", "(Ljava/io/InputStream;)V", (r#in,))
             .await?;
         let buffer = jvm.instantiate_array("B", size as usize).await?;
-        jvm.put_field(&mut this, "java/io/BufferedInputStream", "buf", "[B", buffer).await?;
-        jvm.put_field(&mut this, "java/io/BufferedInputStream", "count", "I", 0).await?;
-        jvm.put_field(&mut this, "java/io/BufferedInputStream", "pos", "I", 0).await?;
-        jvm.put_field(&mut this, "java/io/BufferedInputStream", "markpos", "I", -1).await?;
-        jvm.put_field(&mut this, "java/io/BufferedInputStream", "marklimit", "I", 0).await
+        jvm.put_field(&this, "java/io/BufferedInputStream", "buf", "[B", buffer).await?;
+        jvm.put_field(&this, "java/io/BufferedInputStream", "count", "I", 0).await?;
+        jvm.put_field(&this, "java/io/BufferedInputStream", "pos", "I", 0).await?;
+        jvm.put_field(&this, "java/io/BufferedInputStream", "markpos", "I", -1).await?;
+        jvm.put_field(&this, "java/io/BufferedInputStream", "marklimit", "I", 0).await
     }
 
-    async fn fill(jvm: &Jvm, this: &mut ClassInstanceRef<Self>) -> Result<i32> {
+    async fn fill(jvm: &Jvm, this: &ClassInstanceRef<Self>) -> Result<i32> {
         let r#in: ClassInstanceRef<InputStream> = jvm.get_field(this, "java/io/BufferedInputStream", "in", "Ljava/io/InputStream;").await?;
         let mut buffer: ClassInstanceRef<Array<i8>> = jvm.get_field(this, "java/io/BufferedInputStream", "buf", "[B").await?;
         if r#in.is_null() || buffer.is_null() {
@@ -131,7 +131,7 @@ impl BufferedInputStream {
     }
 
     #[method(name = "read", public, synchronized)]
-    async fn read_byte(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<i32> {
+    async fn read_byte(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<i32> {
         tracing::debug!("java.io.BufferedInputStream::read({this:?})");
 
         let r#in: ClassInstanceRef<InputStream> = jvm.get_field(&this, "java/io/BufferedInputStream", "in", "Ljava/io/InputStream;").await?;
@@ -143,7 +143,7 @@ impl BufferedInputStream {
         let mut position: i32 = jvm.get_field(&this, "java/io/BufferedInputStream", "pos", "I").await?;
         let mut count: i32 = jvm.get_field(&this, "java/io/BufferedInputStream", "count", "I").await?;
         if position >= count {
-            if Self::fill(jvm, &mut this).await? == -1 {
+            if Self::fill(jvm, &this).await? == -1 {
                 return Ok(-1);
             }
             position = jvm.get_field(&this, "java/io/BufferedInputStream", "pos", "I").await?;
@@ -155,7 +155,7 @@ impl BufferedInputStream {
 
         let buffer: ClassInstanceRef<Array<i8>> = jvm.get_field(&this, "java/io/BufferedInputStream", "buf", "[B").await?;
         let value = jvm.load_array::<i8>(&buffer, position as usize, 1).await?[0];
-        jvm.put_field(&mut this, "java/io/BufferedInputStream", "pos", "I", position + 1).await?;
+        jvm.put_field(&this, "java/io/BufferedInputStream", "pos", "I", position + 1).await?;
         Ok(value as u8 as i32)
     }
 
@@ -163,7 +163,7 @@ impl BufferedInputStream {
     async fn read(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         target: ClassInstanceRef<Array<i8>>,
         offset: i32,
         length: i32,
@@ -191,7 +191,7 @@ impl BufferedInputStream {
             let mut position: i32 = jvm.get_field(&this, "java/io/BufferedInputStream", "pos", "I").await?;
             let mut count: i32 = jvm.get_field(&this, "java/io/BufferedInputStream", "count", "I").await?;
             if position >= count {
-                if Self::fill(jvm, &mut this).await? == -1 {
+                if Self::fill(jvm, &this).await? == -1 {
                     break;
                 }
                 position = jvm.get_field(&this, "java/io/BufferedInputStream", "pos", "I").await?;
@@ -211,8 +211,7 @@ impl BufferedInputStream {
                     (buffer, position, target.clone(), offset + total, copied),
                 )
                 .await?;
-            jvm.put_field(&mut this, "java/io/BufferedInputStream", "pos", "I", position + copied)
-                .await?;
+            jvm.put_field(&this, "java/io/BufferedInputStream", "pos", "I", position + copied).await?;
             total += copied;
 
             if total < length {
@@ -227,7 +226,7 @@ impl BufferedInputStream {
     }
 
     #[method(public, synchronized)]
-    async fn skip(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, amount: i64) -> Result<i64> {
+    async fn skip(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, amount: i64) -> Result<i64> {
         tracing::debug!("java.io.BufferedInputStream::skip({this:?}, {amount})");
 
         let r#in: ClassInstanceRef<InputStream> = jvm.get_field(&this, "java/io/BufferedInputStream", "in", "Ljava/io/InputStream;").await?;
@@ -246,7 +245,7 @@ impl BufferedInputStream {
             if mark_position < 0 {
                 return jvm.invoke_virtual(&r#in, "java/io/InputStream", "skip", "(J)J", (amount,)).await;
             }
-            if Self::fill(jvm, &mut this).await? == -1 {
+            if Self::fill(jvm, &this).await? == -1 {
                 return Ok(0);
             }
             position = jvm.get_field(&this, "java/io/BufferedInputStream", "pos", "I").await?;
@@ -254,7 +253,7 @@ impl BufferedInputStream {
         }
 
         let skipped = amount.min((count - position) as i64);
-        jvm.put_field(&mut this, "java/io/BufferedInputStream", "pos", "I", position + skipped as i32)
+        jvm.put_field(&this, "java/io/BufferedInputStream", "pos", "I", position + skipped as i32)
             .await?;
         Ok(skipped)
     }
@@ -275,17 +274,16 @@ impl BufferedInputStream {
     }
 
     #[method(public, synchronized)]
-    async fn mark(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, read_limit: i32) -> Result<()> {
+    async fn mark(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, read_limit: i32) -> Result<()> {
         tracing::debug!("java.io.BufferedInputStream::mark({this:?}, {read_limit})");
 
         let position: i32 = jvm.get_field(&this, "java/io/BufferedInputStream", "pos", "I").await?;
-        jvm.put_field(&mut this, "java/io/BufferedInputStream", "marklimit", "I", read_limit)
-            .await?;
-        jvm.put_field(&mut this, "java/io/BufferedInputStream", "markpos", "I", position).await
+        jvm.put_field(&this, "java/io/BufferedInputStream", "marklimit", "I", read_limit).await?;
+        jvm.put_field(&this, "java/io/BufferedInputStream", "markpos", "I", position).await
     }
 
     #[method(public, synchronized)]
-    async fn reset(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn reset(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.io.BufferedInputStream::reset({this:?})");
 
         let r#in: ClassInstanceRef<InputStream> = jvm.get_field(&this, "java/io/BufferedInputStream", "in", "Ljava/io/InputStream;").await?;
@@ -297,7 +295,7 @@ impl BufferedInputStream {
         if mark_position < 0 {
             return Err(jvm.exception("java/io/IOException", "Resetting to invalid mark").await);
         }
-        jvm.put_field(&mut this, "java/io/BufferedInputStream", "pos", "I", mark_position).await
+        jvm.put_field(&this, "java/io/BufferedInputStream", "pos", "I", mark_position).await
     }
 
     #[method(public)]
@@ -307,7 +305,7 @@ impl BufferedInputStream {
     }
 
     #[method(public)]
-    async fn close(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn close(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.io.BufferedInputStream::close({this:?})");
 
         let r#in: ClassInstanceRef<InputStream> = jvm.get_field(&this, "java/io/BufferedInputStream", "in", "Ljava/io/InputStream;").await?;
@@ -316,9 +314,9 @@ impl BufferedInputStream {
         }
         let null_input: ClassInstanceRef<InputStream> = None.into();
         let null_buffer: ClassInstanceRef<Array<i8>> = None.into();
-        jvm.put_field(&mut this, "java/io/BufferedInputStream", "in", "Ljava/io/InputStream;", null_input)
+        jvm.put_field(&this, "java/io/BufferedInputStream", "in", "Ljava/io/InputStream;", null_input)
             .await?;
-        jvm.put_field(&mut this, "java/io/BufferedInputStream", "buf", "[B", null_buffer).await?;
+        jvm.put_field(&this, "java/io/BufferedInputStream", "buf", "[B", null_buffer).await?;
         jvm.invoke_virtual(&r#in, "java/io/InputStream", "close", "()V", ()).await
     }
 }

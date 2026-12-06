@@ -27,7 +27,7 @@ impl TreeMapSubMap {
     async fn init(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         map: ClassInstanceRef<TreeMap>,
         from_start: bool,
         from_key: ClassInstanceRef<Object>,
@@ -47,13 +47,12 @@ impl TreeMapSubMap {
             return Err(jvm.exception("java/lang/IllegalArgumentException", "fromKey > toKey").await);
         }
         let _: () = jvm.invoke_special(&this, "java/util/AbstractMap", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/TreeMap$SubMap", "m", "Ljava/util/TreeMap;", map)
+        jvm.put_field(&this, "java/util/TreeMap$SubMap", "m", "Ljava/util/TreeMap;", map).await?;
+        jvm.put_field(&this, "java/util/TreeMap$SubMap", "fromStart", "Z", from_start).await?;
+        jvm.put_field(&this, "java/util/TreeMap$SubMap", "fromKey", "Ljava/lang/Object;", from_key)
             .await?;
-        jvm.put_field(&mut this, "java/util/TreeMap$SubMap", "fromStart", "Z", from_start).await?;
-        jvm.put_field(&mut this, "java/util/TreeMap$SubMap", "fromKey", "Ljava/lang/Object;", from_key)
-            .await?;
-        jvm.put_field(&mut this, "java/util/TreeMap$SubMap", "toEnd", "Z", to_end).await?;
-        jvm.put_field(&mut this, "java/util/TreeMap$SubMap", "toKey", "Ljava/lang/Object;", to_key)
+        jvm.put_field(&this, "java/util/TreeMap$SubMap", "toEnd", "Z", to_end).await?;
+        jvm.put_field(&this, "java/util/TreeMap$SubMap", "toKey", "Ljava/lang/Object;", to_key)
             .await
     }
 

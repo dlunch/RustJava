@@ -36,7 +36,7 @@ impl CharArrayReader {
     async fn init_with_range(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         buffer: ClassInstanceRef<Array<JavaChar>>,
         offset: i32,
         length: i32,
@@ -53,10 +53,10 @@ impl CharArrayReader {
         }
 
         let _: () = jvm.invoke_special(&this, "java/io/Reader", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/io/CharArrayReader", "buf", "[C", buffer).await?;
-        jvm.put_field(&mut this, "java/io/CharArrayReader", "pos", "I", offset).await?;
-        jvm.put_field(&mut this, "java/io/CharArrayReader", "markedPos", "I", offset).await?;
-        jvm.put_field(&mut this, "java/io/CharArrayReader", "count", "I", end.min(buffer_length as i64) as i32)
+        jvm.put_field(&this, "java/io/CharArrayReader", "buf", "[C", buffer).await?;
+        jvm.put_field(&this, "java/io/CharArrayReader", "pos", "I", offset).await?;
+        jvm.put_field(&this, "java/io/CharArrayReader", "markedPos", "I", offset).await?;
+        jvm.put_field(&this, "java/io/CharArrayReader", "count", "I", end.min(buffer_length as i64) as i32)
             .await
     }
 
@@ -85,7 +85,7 @@ impl CharArrayReader {
         Self::with_lock(jvm, &lock, Self::read_char_locked(jvm, this)).await
     }
 
-    async fn read_char_locked(jvm: &Jvm, mut this: ClassInstanceRef<Self>) -> Result<i32> {
+    async fn read_char_locked(jvm: &Jvm, this: ClassInstanceRef<Self>) -> Result<i32> {
         tracing::debug!("java.io.CharArrayReader::read({this:?})");
 
         let buffer: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(&this, "java/io/CharArrayReader", "buf", "[C").await?;
@@ -98,7 +98,7 @@ impl CharArrayReader {
             return Ok(-1);
         }
         let value = jvm.load_array::<JavaChar>(&buffer, position as usize, 1).await?[0];
-        jvm.put_field(&mut this, "java/io/CharArrayReader", "pos", "I", position + 1).await?;
+        jvm.put_field(&this, "java/io/CharArrayReader", "pos", "I", position + 1).await?;
         Ok(value as i32)
     }
 
@@ -117,7 +117,7 @@ impl CharArrayReader {
 
     async fn read_locked(
         jvm: &Jvm,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         target: ClassInstanceRef<Array<JavaChar>>,
         offset: i32,
         length: i32,
@@ -152,7 +152,7 @@ impl CharArrayReader {
                 (buffer, position, target, offset, copied),
             )
             .await?;
-        jvm.put_field(&mut this, "java/io/CharArrayReader", "pos", "I", position + copied).await?;
+        jvm.put_field(&this, "java/io/CharArrayReader", "pos", "I", position + copied).await?;
         Ok(copied)
     }
 
@@ -162,7 +162,7 @@ impl CharArrayReader {
         Self::with_lock(jvm, &lock, Self::skip_locked(jvm, this, amount)).await
     }
 
-    async fn skip_locked(jvm: &Jvm, mut this: ClassInstanceRef<Self>, amount: i64) -> Result<i64> {
+    async fn skip_locked(jvm: &Jvm, this: ClassInstanceRef<Self>, amount: i64) -> Result<i64> {
         tracing::debug!("java.io.CharArrayReader::skip({this:?}, {amount})");
 
         let buffer: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(&this, "java/io/CharArrayReader", "buf", "[C").await?;
@@ -175,7 +175,7 @@ impl CharArrayReader {
         let position: i32 = jvm.get_field(&this, "java/io/CharArrayReader", "pos", "I").await?;
         let count: i32 = jvm.get_field(&this, "java/io/CharArrayReader", "count", "I").await?;
         let skipped = amount.min((count - position) as i64);
-        jvm.put_field(&mut this, "java/io/CharArrayReader", "pos", "I", position + skipped as i32)
+        jvm.put_field(&this, "java/io/CharArrayReader", "pos", "I", position + skipped as i32)
             .await?;
         Ok(skipped)
     }
@@ -210,7 +210,7 @@ impl CharArrayReader {
         Self::with_lock(jvm, &lock, Self::mark_locked(jvm, this, read_ahead_limit)).await
     }
 
-    async fn mark_locked(jvm: &Jvm, mut this: ClassInstanceRef<Self>, read_ahead_limit: i32) -> Result<()> {
+    async fn mark_locked(jvm: &Jvm, this: ClassInstanceRef<Self>, read_ahead_limit: i32) -> Result<()> {
         tracing::debug!("java.io.CharArrayReader::mark({this:?}, {read_ahead_limit})");
 
         let buffer: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(&this, "java/io/CharArrayReader", "buf", "[C").await?;
@@ -218,7 +218,7 @@ impl CharArrayReader {
             return Err(jvm.exception("java/io/IOException", "Stream closed").await);
         }
         let position: i32 = jvm.get_field(&this, "java/io/CharArrayReader", "pos", "I").await?;
-        jvm.put_field(&mut this, "java/io/CharArrayReader", "markedPos", "I", position).await
+        jvm.put_field(&this, "java/io/CharArrayReader", "markedPos", "I", position).await
     }
 
     #[method(public)]
@@ -227,7 +227,7 @@ impl CharArrayReader {
         Self::with_lock(jvm, &lock, Self::reset_locked(jvm, this)).await
     }
 
-    async fn reset_locked(jvm: &Jvm, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn reset_locked(jvm: &Jvm, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.io.CharArrayReader::reset({this:?})");
 
         let buffer: ClassInstanceRef<Array<JavaChar>> = jvm.get_field(&this, "java/io/CharArrayReader", "buf", "[C").await?;
@@ -235,7 +235,7 @@ impl CharArrayReader {
             return Err(jvm.exception("java/io/IOException", "Stream closed").await);
         }
         let marked_position: i32 = jvm.get_field(&this, "java/io/CharArrayReader", "markedPos", "I").await?;
-        jvm.put_field(&mut this, "java/io/CharArrayReader", "pos", "I", marked_position).await
+        jvm.put_field(&this, "java/io/CharArrayReader", "pos", "I", marked_position).await
     }
 
     #[method(public)]
@@ -244,10 +244,10 @@ impl CharArrayReader {
         Self::with_lock(jvm, &lock, Self::close_locked(jvm, this)).await
     }
 
-    async fn close_locked(jvm: &Jvm, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn close_locked(jvm: &Jvm, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.io.CharArrayReader::close({this:?})");
 
         let null_buffer: ClassInstanceRef<Array<JavaChar>> = None.into();
-        jvm.put_field(&mut this, "java/io/CharArrayReader", "buf", "[C", null_buffer).await
+        jvm.put_field(&this, "java/io/CharArrayReader", "buf", "[C", null_buffer).await
     }
 }

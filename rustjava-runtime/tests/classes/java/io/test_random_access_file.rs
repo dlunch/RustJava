@@ -66,7 +66,7 @@ async fn test_random_access_file() -> Result<()> {
     assert_eq!(read, 11);
 
     let mut rust_buf = vec![0; 11];
-    jvm.array_raw_buffer(&buf).await?.read(0, &mut rust_buf).unwrap();
+    buf.as_array_instance().unwrap().read(0, &mut rust_buf).unwrap();
     assert_eq!(rust_buf, vec![104, 101, 108, 108, 111, 32, 119, 111, 114, 108, 100]);
 
     Ok(())

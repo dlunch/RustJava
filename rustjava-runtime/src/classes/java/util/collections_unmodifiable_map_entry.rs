@@ -19,13 +19,13 @@ pub struct CollectionsUnmodifiableMapEntry {
 #[java_methods]
 impl CollectionsUnmodifiableMapEntry {
     #[method(constructor, descriptor = "(Ljava/util/Map$Entry;)V")]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, entry: ClassInstanceRef<Object>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, entry: ClassInstanceRef<Object>) -> Result<()> {
         if entry.is_null() {
             return Err(jvm.exception("java/lang/NullPointerException", "entry").await);
         }
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/Collections$UnmodifiableMap$UnmodifiableEntrySet$UnmodifiableEntry",
             "e",
             "Ljava/util/Map$Entry;",

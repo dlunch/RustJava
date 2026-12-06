@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, format, vec::Vec};
+use alloc::{format, sync::Arc, vec::Vec};
 
 use jvm::{Array, ClassInstance, ClassInstanceRef, Jvm, Result, runtime::JavaLangString};
 use jvm_class_proto::{java_class, java_methods};
@@ -38,12 +38,12 @@ impl Throwable {
     }
 
     #[method(constructor, public)]
-    async fn init_with_message(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, message: ClassInstanceRef<String>) -> Result<()> {
+    async fn init_with_message(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, message: ClassInstanceRef<String>) -> Result<()> {
         tracing::debug!("java.lang.Throwable::<init>({this:?}, {message:?})");
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
 
-        jvm.put_field(&mut this, "java/lang/Throwable", "detailMessage", "Ljava/lang/String;", message)
+        jvm.put_field(&this, "java/lang/Throwable", "detailMessage", "Ljava/lang/String;", message)
             .await?;
 
         let _: ClassInstanceRef<Self> = jvm
@@ -54,7 +54,7 @@ impl Throwable {
     }
 
     #[method(constructor, public)]
-    async fn init_with_cause(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, cause: ClassInstanceRef<Self>) -> Result<()> {
+    async fn init_with_cause(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, cause: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.lang.Throwable::<init>({this:?}, {cause:?})");
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
@@ -65,9 +65,9 @@ impl Throwable {
             jvm.invoke_virtual(&cause, "java/lang/Object", "toString", "()Ljava/lang/String;", ())
                 .await?
         };
-        jvm.put_field(&mut this, "java/lang/Throwable", "detailMessage", "Ljava/lang/String;", message)
+        jvm.put_field(&this, "java/lang/Throwable", "detailMessage", "Ljava/lang/String;", message)
             .await?;
-        jvm.put_field(&mut this, "java/lang/Throwable", "cause", "Ljava/lang/Throwable;", cause)
+        jvm.put_field(&this, "java/lang/Throwable", "cause", "Ljava/lang/Throwable;", cause)
             .await?;
 
         let _: ClassInstanceRef<Self> = jvm
@@ -81,7 +81,7 @@ impl Throwable {
     async fn init_with_message_and_cause(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         message: ClassInstanceRef<String>,
         cause: ClassInstanceRef<Self>,
     ) -> Result<()> {
@@ -89,9 +89,9 @@ impl Throwable {
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
 
-        jvm.put_field(&mut this, "java/lang/Throwable", "detailMessage", "Ljava/lang/String;", message)
+        jvm.put_field(&this, "java/lang/Throwable", "detailMessage", "Ljava/lang/String;", message)
             .await?;
-        jvm.put_field(&mut this, "java/lang/Throwable", "cause", "Ljava/lang/Throwable;", cause)
+        jvm.put_field(&this, "java/lang/Throwable", "cause", "Ljava/lang/Throwable;", cause)
             .await?;
 
         let _: ClassInstanceRef<Self> = jvm
@@ -127,28 +127,28 @@ impl Throwable {
     async fn init_cause(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         cause: ClassInstanceRef<Self>,
     ) -> Result<ClassInstanceRef<Self>> {
         tracing::debug!("java.lang.Throwable::initCause({this:?}, {cause:?})");
 
-        jvm.put_field(&mut this, "java/lang/Throwable", "cause", "Ljava/lang/Throwable;", cause)
+        jvm.put_field(&this, "java/lang/Throwable", "cause", "Ljava/lang/Throwable;", cause)
             .await?;
 
         Ok(this)
     }
 
     #[method(public, synchronized)]
-    async fn fill_in_stack_trace(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Self>> {
+    async fn fill_in_stack_trace(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Self>> {
         tracing::debug!("java.lang.Throwable::fillInStackTrace({this:?})");
 
         let stack_trace = jvm.stack_trace();
-        let mut stack_trace_array = jvm.instantiate_array("Ljava/lang/String;", stack_trace.len()).await?;
+        let stack_trace_array = jvm.instantiate_array("Ljava/lang/String;", stack_trace.len()).await?;
         for (i, line) in stack_trace.iter().enumerate() {
             let java_line = JavaLangString::from_rust_string(jvm, line).await?;
-            jvm.store_array(&mut stack_trace_array, i, core::iter::once(java_line)).await?;
+            jvm.store_array(&stack_trace_array, i, core::iter::once(java_line)).await?;
         }
-        jvm.put_field(&mut this, "java/lang/Throwable", "stackTrace", "[Ljava/lang/String;", stack_trace_array)
+        jvm.put_field(&this, "java/lang/Throwable", "stackTrace", "[Ljava/lang/String;", stack_trace_array)
             .await?;
 
         Ok(this)
@@ -207,10 +207,10 @@ impl Throwable {
     async fn to_string(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<String>> {
         tracing::debug!("java.lang.Throwable::toString({this:?})");
 
-        let class: Box<dyn ClassInstance> = jvm
+        let class: Arc<dyn ClassInstance> = jvm
             .invoke_virtual(&this, "java/lang/Object", "getClass", "()Ljava/lang/Class;", ())
             .await?;
-        let class_name: Box<dyn ClassInstance> = jvm
+        let class_name: Arc<dyn ClassInstance> = jvm
             .invoke_virtual(&class, "java/lang/Class", "getName", "()Ljava/lang/String;", ())
             .await?;
 
@@ -233,7 +233,7 @@ impl Throwable {
         Ok(message.into())
     }
 
-    async fn do_print_stack_trace(jvm: &Jvm, this: ClassInstanceRef<Self>, stream_or_writer: Box<dyn ClassInstance>) -> Result<()> {
+    async fn do_print_stack_trace(jvm: &Jvm, this: ClassInstanceRef<Self>, stream_or_writer: Arc<dyn ClassInstance>) -> Result<()> {
         let mut current: ClassInstanceRef<Self> = this;
         let mut header: Option<&str> = None;
 

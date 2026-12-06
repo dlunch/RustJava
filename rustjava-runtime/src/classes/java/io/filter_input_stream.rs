@@ -13,12 +13,12 @@ pub struct FilterInputStream {
 #[java_methods]
 impl FilterInputStream {
     #[method(constructor, protected)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, r#in: ClassInstanceRef<InputStream>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, r#in: ClassInstanceRef<InputStream>) -> Result<()> {
         tracing::debug!("java.io.FilterInputStream::<init>({this:?}, {:?})", &r#in);
 
         let _: () = jvm.invoke_special(&this, "java/io/InputStream", "<init>", "()V", ()).await?;
 
-        jvm.put_field(&mut this, "java/io/FilterInputStream", "in", "Ljava/io/InputStream;", r#in)
+        jvm.put_field(&this, "java/io/FilterInputStream", "in", "Ljava/io/InputStream;", r#in)
             .await?;
 
         Ok(())

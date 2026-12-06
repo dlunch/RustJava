@@ -25,25 +25,25 @@ impl AbstractListSubList {
     async fn init(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         root: ClassInstanceRef<Object>,
         parent: ClassInstanceRef<Self>,
         offset: i32,
         size: i32,
     ) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/util/AbstractList", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/AbstractList$SubList", "root", "Ljava/util/List;", root)
+        jvm.put_field(&this, "java/util/AbstractList$SubList", "root", "Ljava/util/List;", root)
             .await?;
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/AbstractList$SubList",
             "parent",
             "Ljava/util/AbstractList$SubList;",
             parent,
         )
         .await?;
-        jvm.put_field(&mut this, "java/util/AbstractList$SubList", "offset", "I", offset).await?;
-        jvm.put_field(&mut this, "java/util/AbstractList$SubList", "size", "I", size).await
+        jvm.put_field(&this, "java/util/AbstractList$SubList", "offset", "I", offset).await?;
+        jvm.put_field(&this, "java/util/AbstractList$SubList", "size", "I", size).await
     }
 
     #[method(public)]
@@ -297,7 +297,7 @@ impl AbstractListSubList {
     async fn update_sizes(jvm: &Jvm, mut current: ClassInstanceRef<Self>, delta: i32) -> Result<()> {
         while !current.is_null() {
             let size: i32 = jvm.get_field(&current, "java/util/AbstractList$SubList", "size", "I").await?;
-            jvm.put_field(&mut current, "java/util/AbstractList$SubList", "size", "I", size + delta)
+            jvm.put_field(&current, "java/util/AbstractList$SubList", "size", "I", size + delta)
                 .await?;
             current = jvm
                 .get_field(&current, "java/util/AbstractList$SubList", "parent", "Ljava/util/AbstractList$SubList;")

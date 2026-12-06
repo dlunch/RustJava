@@ -69,9 +69,9 @@ impl CollectionsUnmodifiableMapEntrySet {
                 .into(),
             );
         }
-        let mut result: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", length).await?.into();
+        let result: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", length).await?.into();
         if !wrapped.is_empty() {
-            jvm.store_array(&mut result, 0, wrapped).await?;
+            jvm.store_array(&result, 0, wrapped).await?;
         }
         Ok(result)
     }
@@ -115,7 +115,7 @@ impl CollectionsUnmodifiableMapEntrySet {
         }
 
         let destination_length = jvm.array_length(&destination).await?;
-        let mut result = if destination_length < length {
+        let result = if destination_length < length {
             ClassInstanceRef::from(jvm.instantiate_array(component_descriptor, length).await?)
         } else {
             destination
@@ -124,10 +124,10 @@ impl CollectionsUnmodifiableMapEntrySet {
             if !jvm.array_store_allowed(result.as_class_instance(), entry.as_class_instance()) {
                 return Err(jvm.exception("java/lang/ArrayStoreException", &entry.class_definition().name()).await);
             }
-            jvm.store_array(&mut result, index, core::iter::once(entry)).await?;
+            jvm.store_array(&result, index, core::iter::once(entry)).await?;
         }
         if destination_length > length {
-            jvm.store_array(&mut result, length, core::iter::once(ClassInstanceRef::<Object>::from(None)))
+            jvm.store_array(&result, length, core::iter::once(ClassInstanceRef::<Object>::from(None)))
                 .await?;
         }
         Ok(result)

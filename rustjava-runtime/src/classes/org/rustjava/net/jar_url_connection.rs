@@ -1,4 +1,4 @@
-use alloc::boxed::Box;
+use alloc::sync::Arc;
 
 use jvm::{ClassInstance, ClassInstanceRef, Jvm, Result, runtime::JavaLangString};
 use jvm_class_proto::{java_class, java_methods};
@@ -48,10 +48,10 @@ impl JarURLConnection {
     async fn get_jar_file(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<JarFile>> {
         tracing::debug!("org.rustjava.net.JarURLConnection::getJarFile({this:?})");
 
-        let url: Box<dyn ClassInstance> = jvm
+        let url: Arc<dyn ClassInstance> = jvm
             .invoke_virtual(&this, "org/rustjava/net/JarURLConnection", "getJarFileURL", "()Ljava/net/URL;", ())
             .await?;
-        let protocol: Box<dyn ClassInstance> = jvm
+        let protocol: Arc<dyn ClassInstance> = jvm
             .invoke_virtual(&url, "java/net/URL", "getProtocol", "()Ljava/lang/String;", ())
             .await?;
         let protocol = JavaLangString::to_rust_string(jvm, &protocol).await?;
@@ -59,7 +59,7 @@ impl JarURLConnection {
         if protocol == "file" {
             let name: ClassInstanceRef<String> = jvm.invoke_virtual(&url, "java/net/URL", "getFile", "()Ljava/lang/String;", ()).await?;
 
-            let opened_files: Box<dyn ClassInstance> = jvm
+            let opened_files: Arc<dyn ClassInstance> = jvm
                 .get_static_field("org/rustjava/net/JarURLConnection", "openedFiles", "Ljava/util/Hashtable;")
                 .await?;
             let cache: ClassInstanceRef<JarFile> = jvm
@@ -110,7 +110,7 @@ impl JarURLConnection {
         let entry: ClassInstanceRef<String> = jvm
             .invoke_virtual(&this, "org/rustjava/net/JarURLConnection", "getEntryName", "()Ljava/lang/String;", ())
             .await?;
-        let jar_file: Box<dyn ClassInstance> = jvm
+        let jar_file: Arc<dyn ClassInstance> = jvm
             .invoke_virtual(&this, "org/rustjava/net/JarURLConnection", "getJarFile", "()Ljava/util/jar/JarFile;", ())
             .await?;
 

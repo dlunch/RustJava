@@ -55,8 +55,8 @@ async fn test_find_class_uses_rustjar_runtime_source() -> Result<()> {
     let jvm = test_jvm().await?;
 
     let class_path = JavaLangString::from_rust_string(&jvm, "rt.rustjar").await?;
-    let mut class_paths = jvm.instantiate_array("Ljava/lang/String;", 1).await?;
-    jvm.store_array(&mut class_paths, 0, vec![class_path]).await?;
+    let class_paths = jvm.instantiate_array("Ljava/lang/String;", 1).await?;
+    jvm.store_array(&class_paths, 0, vec![class_path]).await?;
     let class_loader: ClassInstanceRef<RustJarClassLoader> = jvm
         .new_class(
             "org/rustjava/lang/RustJarClassLoader",

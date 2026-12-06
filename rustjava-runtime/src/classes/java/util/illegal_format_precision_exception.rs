@@ -15,9 +15,9 @@ pub struct IllegalFormatPrecisionException {
 #[java_methods]
 impl IllegalFormatPrecisionException {
     #[method(constructor, public)]
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, precision: i32) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, precision: i32) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/util/IllegalFormatException", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/IllegalFormatPrecisionException", "precision", "I", precision)
+        jvm.put_field(&this, "java/util/IllegalFormatPrecisionException", "precision", "I", precision)
             .await
     }
 

@@ -33,14 +33,9 @@ impl TreeMap {
     }
 
     #[method(constructor, descriptor = "(Ljava/util/Comparator;)V", public)]
-    async fn init_comparator(
-        jvm: &Jvm,
-        _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
-        comparator: ClassInstanceRef<Object>,
-    ) -> Result<()> {
+    async fn init_comparator(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, comparator: ClassInstanceRef<Object>) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/util/AbstractMap", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/util/TreeMap", "comparator", "Ljava/util/Comparator;", comparator)
+        jvm.put_field(&this, "java/util/TreeMap", "comparator", "Ljava/util/Comparator;", comparator)
             .await
     }
 
@@ -109,7 +104,7 @@ impl TreeMap {
     async fn put(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         key: ClassInstanceRef<Object>,
         value: ClassInstanceRef<Object>,
     ) -> Result<ClassInstanceRef<Object>> {
@@ -124,9 +119,9 @@ impl TreeMap {
                 )
                 .await?
                 .into();
-            jvm.put_field(&mut this, "java/util/TreeMap", "root", "Ljava/util/TreeMap$Entry;", entry)
+            jvm.put_field(&this, "java/util/TreeMap", "root", "Ljava/util/TreeMap$Entry;", entry)
                 .await?;
-            jvm.put_field(&mut this, "java/util/TreeMap", "size", "I", 1).await?;
+            jvm.put_field(&this, "java/util/TreeMap", "size", "I", 1).await?;
             return Ok(None.into());
         }
 
@@ -137,8 +132,8 @@ impl TreeMap {
             let current_comparison = Self::compare(jvm, &this, &key, &stored_key).await?;
             if current_comparison == 0 {
                 let old_value: ClassInstanceRef<Object> = jvm.get_field(&parent, "java/util/TreeMap$Entry", "value", "Ljava/lang/Object;").await?;
-                let mut parent = parent;
-                jvm.put_field(&mut parent, "java/util/TreeMap$Entry", "value", "Ljava/lang/Object;", value)
+                let parent = parent;
+                jvm.put_field(&parent, "java/util/TreeMap$Entry", "value", "Ljava/lang/Object;", value)
                     .await?;
                 return Ok(old_value);
             }
@@ -156,7 +151,7 @@ impl TreeMap {
             parent = child;
         }
 
-        let mut entry: ClassInstanceRef<TreeMapEntry> = jvm
+        let entry: ClassInstanceRef<TreeMapEntry> = jvm
             .new_class(
                 "java/util/TreeMap$Entry",
                 "(Ljava/lang/Object;Ljava/lang/Object;Ljava/util/TreeMap$Entry;)V",
@@ -164,24 +159,18 @@ impl TreeMap {
             )
             .await?
             .into();
-        jvm.put_field(&mut entry, "java/util/TreeMap$Entry", "color", "Z", false).await?;
-        let mut parent = parent;
+        jvm.put_field(&entry, "java/util/TreeMap$Entry", "color", "Z", false).await?;
+        let parent = parent;
         if comparison < 0 {
-            jvm.put_field(&mut parent, "java/util/TreeMap$Entry", "left", "Ljava/util/TreeMap$Entry;", entry.clone())
+            jvm.put_field(&parent, "java/util/TreeMap$Entry", "left", "Ljava/util/TreeMap$Entry;", entry.clone())
                 .await?;
         } else {
-            jvm.put_field(
-                &mut parent,
-                "java/util/TreeMap$Entry",
-                "right",
-                "Ljava/util/TreeMap$Entry;",
-                entry.clone(),
-            )
-            .await?;
+            jvm.put_field(&parent, "java/util/TreeMap$Entry", "right", "Ljava/util/TreeMap$Entry;", entry.clone())
+                .await?;
         }
         let size: i32 = jvm.get_field(&this, "java/util/TreeMap", "size", "I").await?;
-        jvm.put_field(&mut this, "java/util/TreeMap", "size", "I", size + 1).await?;
-        Self::fix_after_insertion(jvm, &mut this, entry).await?;
+        jvm.put_field(&this, "java/util/TreeMap", "size", "I", size + 1).await?;
+        Self::fix_after_insertion(jvm, &this, entry).await?;
         Ok(None.into())
     }
 
@@ -200,7 +189,7 @@ impl TreeMap {
     async fn remove(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         key: ClassInstanceRef<Object>,
     ) -> Result<ClassInstanceRef<Object>> {
         let entry = Self::find_entry(jvm, &this, &key).await?;
@@ -208,21 +197,21 @@ impl TreeMap {
             return Ok(None.into());
         }
         let old_value: ClassInstanceRef<Object> = jvm.get_field(&entry, "java/util/TreeMap$Entry", "value", "Ljava/lang/Object;").await?;
-        Self::delete_entry(jvm, &mut this, entry).await?;
+        Self::delete_entry(jvm, &this, entry).await?;
         Ok(old_value)
     }
 
     #[method(public)]
-    async fn clear(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn clear(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/TreeMap",
             "root",
             "Ljava/util/TreeMap$Entry;",
             ClassInstanceRef::<TreeMapEntry>::from(None),
         )
         .await?;
-        jvm.put_field(&mut this, "java/util/TreeMap", "size", "I", 0).await
+        jvm.put_field(&this, "java/util/TreeMap", "size", "I", 0).await
     }
 
     #[method(descriptor = "()Ljava/util/Comparator;", public)]
@@ -601,15 +590,15 @@ impl TreeMap {
         Ok(parent)
     }
 
-    async fn rotate_left(jvm: &Jvm, this: &mut ClassInstanceRef<Self>, mut pivot: ClassInstanceRef<TreeMapEntry>) -> Result<()> {
-        let mut right: ClassInstanceRef<TreeMapEntry> = jvm
+    async fn rotate_left(jvm: &Jvm, this: &ClassInstanceRef<Self>, pivot: ClassInstanceRef<TreeMapEntry>) -> Result<()> {
+        let right: ClassInstanceRef<TreeMapEntry> = jvm
             .get_field(&pivot, "java/util/TreeMap$Entry", "right", "Ljava/util/TreeMap$Entry;")
             .await?;
         let right_left: ClassInstanceRef<TreeMapEntry> = jvm
             .get_field(&right, "java/util/TreeMap$Entry", "left", "Ljava/util/TreeMap$Entry;")
             .await?;
         jvm.put_field(
-            &mut pivot,
+            &pivot,
             "java/util/TreeMap$Entry",
             "right",
             "Ljava/util/TreeMap$Entry;",
@@ -617,9 +606,9 @@ impl TreeMap {
         )
         .await?;
         if !right_left.is_null() {
-            let mut right_left = right_left;
+            let right_left = right_left;
             jvm.put_field(
-                &mut right_left,
+                &right_left,
                 "java/util/TreeMap$Entry",
                 "parent",
                 "Ljava/util/TreeMap$Entry;",
@@ -630,14 +619,8 @@ impl TreeMap {
         let parent: ClassInstanceRef<TreeMapEntry> = jvm
             .get_field(&pivot, "java/util/TreeMap$Entry", "parent", "Ljava/util/TreeMap$Entry;")
             .await?;
-        jvm.put_field(
-            &mut right,
-            "java/util/TreeMap$Entry",
-            "parent",
-            "Ljava/util/TreeMap$Entry;",
-            parent.clone(),
-        )
-        .await?;
+        jvm.put_field(&right, "java/util/TreeMap$Entry", "parent", "Ljava/util/TreeMap$Entry;", parent.clone())
+            .await?;
         if parent.is_null() {
             jvm.put_field(this, "java/util/TreeMap", "root", "Ljava/util/TreeMap$Entry;", right.clone())
                 .await?;
@@ -645,46 +628,34 @@ impl TreeMap {
             let parent_left: ClassInstanceRef<TreeMapEntry> = jvm
                 .get_field(&parent, "java/util/TreeMap$Entry", "left", "Ljava/util/TreeMap$Entry;")
                 .await?;
-            let mut parent = parent;
+            let parent = parent;
             if !parent_left.is_null() && parent_left.identity() == pivot.identity() {
-                jvm.put_field(&mut parent, "java/util/TreeMap$Entry", "left", "Ljava/util/TreeMap$Entry;", right.clone())
+                jvm.put_field(&parent, "java/util/TreeMap$Entry", "left", "Ljava/util/TreeMap$Entry;", right.clone())
                     .await?;
             } else {
-                jvm.put_field(
-                    &mut parent,
-                    "java/util/TreeMap$Entry",
-                    "right",
-                    "Ljava/util/TreeMap$Entry;",
-                    right.clone(),
-                )
-                .await?;
+                jvm.put_field(&parent, "java/util/TreeMap$Entry", "right", "Ljava/util/TreeMap$Entry;", right.clone())
+                    .await?;
             }
         }
-        jvm.put_field(&mut right, "java/util/TreeMap$Entry", "left", "Ljava/util/TreeMap$Entry;", pivot.clone())
+        jvm.put_field(&right, "java/util/TreeMap$Entry", "left", "Ljava/util/TreeMap$Entry;", pivot.clone())
             .await?;
-        jvm.put_field(&mut pivot, "java/util/TreeMap$Entry", "parent", "Ljava/util/TreeMap$Entry;", right)
+        jvm.put_field(&pivot, "java/util/TreeMap$Entry", "parent", "Ljava/util/TreeMap$Entry;", right)
             .await
     }
 
-    async fn rotate_right(jvm: &Jvm, this: &mut ClassInstanceRef<Self>, mut pivot: ClassInstanceRef<TreeMapEntry>) -> Result<()> {
-        let mut left: ClassInstanceRef<TreeMapEntry> = jvm
+    async fn rotate_right(jvm: &Jvm, this: &ClassInstanceRef<Self>, pivot: ClassInstanceRef<TreeMapEntry>) -> Result<()> {
+        let left: ClassInstanceRef<TreeMapEntry> = jvm
             .get_field(&pivot, "java/util/TreeMap$Entry", "left", "Ljava/util/TreeMap$Entry;")
             .await?;
         let left_right: ClassInstanceRef<TreeMapEntry> = jvm
             .get_field(&left, "java/util/TreeMap$Entry", "right", "Ljava/util/TreeMap$Entry;")
             .await?;
-        jvm.put_field(
-            &mut pivot,
-            "java/util/TreeMap$Entry",
-            "left",
-            "Ljava/util/TreeMap$Entry;",
-            left_right.clone(),
-        )
-        .await?;
+        jvm.put_field(&pivot, "java/util/TreeMap$Entry", "left", "Ljava/util/TreeMap$Entry;", left_right.clone())
+            .await?;
         if !left_right.is_null() {
-            let mut left_right = left_right;
+            let left_right = left_right;
             jvm.put_field(
-                &mut left_right,
+                &left_right,
                 "java/util/TreeMap$Entry",
                 "parent",
                 "Ljava/util/TreeMap$Entry;",
@@ -695,14 +666,8 @@ impl TreeMap {
         let parent: ClassInstanceRef<TreeMapEntry> = jvm
             .get_field(&pivot, "java/util/TreeMap$Entry", "parent", "Ljava/util/TreeMap$Entry;")
             .await?;
-        jvm.put_field(
-            &mut left,
-            "java/util/TreeMap$Entry",
-            "parent",
-            "Ljava/util/TreeMap$Entry;",
-            parent.clone(),
-        )
-        .await?;
+        jvm.put_field(&left, "java/util/TreeMap$Entry", "parent", "Ljava/util/TreeMap$Entry;", parent.clone())
+            .await?;
         if parent.is_null() {
             jvm.put_field(this, "java/util/TreeMap", "root", "Ljava/util/TreeMap$Entry;", left.clone())
                 .await?;
@@ -710,23 +675,23 @@ impl TreeMap {
             let parent_right: ClassInstanceRef<TreeMapEntry> = jvm
                 .get_field(&parent, "java/util/TreeMap$Entry", "right", "Ljava/util/TreeMap$Entry;")
                 .await?;
-            let mut parent = parent;
+            let parent = parent;
             if !parent_right.is_null() && parent_right.identity() == pivot.identity() {
-                jvm.put_field(&mut parent, "java/util/TreeMap$Entry", "right", "Ljava/util/TreeMap$Entry;", left.clone())
+                jvm.put_field(&parent, "java/util/TreeMap$Entry", "right", "Ljava/util/TreeMap$Entry;", left.clone())
                     .await?;
             } else {
-                jvm.put_field(&mut parent, "java/util/TreeMap$Entry", "left", "Ljava/util/TreeMap$Entry;", left.clone())
+                jvm.put_field(&parent, "java/util/TreeMap$Entry", "left", "Ljava/util/TreeMap$Entry;", left.clone())
                     .await?;
             }
         }
-        jvm.put_field(&mut left, "java/util/TreeMap$Entry", "right", "Ljava/util/TreeMap$Entry;", pivot.clone())
+        jvm.put_field(&left, "java/util/TreeMap$Entry", "right", "Ljava/util/TreeMap$Entry;", pivot.clone())
             .await?;
-        jvm.put_field(&mut pivot, "java/util/TreeMap$Entry", "parent", "Ljava/util/TreeMap$Entry;", left)
+        jvm.put_field(&pivot, "java/util/TreeMap$Entry", "parent", "Ljava/util/TreeMap$Entry;", left)
             .await
     }
 
-    async fn fix_after_insertion(jvm: &Jvm, this: &mut ClassInstanceRef<Self>, mut entry: ClassInstanceRef<TreeMapEntry>) -> Result<()> {
-        jvm.put_field(&mut entry, "java/util/TreeMap$Entry", "color", "Z", false).await?;
+    async fn fix_after_insertion(jvm: &Jvm, this: &ClassInstanceRef<Self>, mut entry: ClassInstanceRef<TreeMapEntry>) -> Result<()> {
+        jvm.put_field(&entry, "java/util/TreeMap$Entry", "color", "Z", false).await?;
         loop {
             let root: ClassInstanceRef<TreeMapEntry> = jvm.get_field(this, "java/util/TreeMap", "root", "Ljava/util/TreeMap$Entry;").await?;
             if entry.identity() == root.identity() {
@@ -745,14 +710,14 @@ impl TreeMap {
                 .get_field(&grand, "java/util/TreeMap$Entry", "left", "Ljava/util/TreeMap$Entry;")
                 .await?;
             if !grand_left.is_null() && grand_left.identity() == parent.identity() {
-                let mut uncle: ClassInstanceRef<TreeMapEntry> = jvm
+                let uncle: ClassInstanceRef<TreeMapEntry> = jvm
                     .get_field(&grand, "java/util/TreeMap$Entry", "right", "Ljava/util/TreeMap$Entry;")
                     .await?;
                 let uncle_is_red = !uncle.is_null() && !jvm.get_field::<bool>(&uncle, "java/util/TreeMap$Entry", "color", "Z").await?;
                 if uncle_is_red {
-                    jvm.put_field(&mut parent, "java/util/TreeMap$Entry", "color", "Z", true).await?;
-                    jvm.put_field(&mut uncle, "java/util/TreeMap$Entry", "color", "Z", true).await?;
-                    jvm.put_field(&mut grand, "java/util/TreeMap$Entry", "color", "Z", false).await?;
+                    jvm.put_field(&parent, "java/util/TreeMap$Entry", "color", "Z", true).await?;
+                    jvm.put_field(&uncle, "java/util/TreeMap$Entry", "color", "Z", true).await?;
+                    jvm.put_field(&grand, "java/util/TreeMap$Entry", "color", "Z", false).await?;
                     entry = grand;
                     continue;
                 }
@@ -769,18 +734,18 @@ impl TreeMap {
                         .get_field(&parent, "java/util/TreeMap$Entry", "parent", "Ljava/util/TreeMap$Entry;")
                         .await?;
                 }
-                jvm.put_field(&mut parent, "java/util/TreeMap$Entry", "color", "Z", true).await?;
-                jvm.put_field(&mut grand, "java/util/TreeMap$Entry", "color", "Z", false).await?;
+                jvm.put_field(&parent, "java/util/TreeMap$Entry", "color", "Z", true).await?;
+                jvm.put_field(&grand, "java/util/TreeMap$Entry", "color", "Z", false).await?;
                 Self::rotate_right(jvm, this, grand).await?;
             } else {
-                let mut uncle: ClassInstanceRef<TreeMapEntry> = jvm
+                let uncle: ClassInstanceRef<TreeMapEntry> = jvm
                     .get_field(&grand, "java/util/TreeMap$Entry", "left", "Ljava/util/TreeMap$Entry;")
                     .await?;
                 let uncle_is_red = !uncle.is_null() && !jvm.get_field::<bool>(&uncle, "java/util/TreeMap$Entry", "color", "Z").await?;
                 if uncle_is_red {
-                    jvm.put_field(&mut parent, "java/util/TreeMap$Entry", "color", "Z", true).await?;
-                    jvm.put_field(&mut uncle, "java/util/TreeMap$Entry", "color", "Z", true).await?;
-                    jvm.put_field(&mut grand, "java/util/TreeMap$Entry", "color", "Z", false).await?;
+                    jvm.put_field(&parent, "java/util/TreeMap$Entry", "color", "Z", true).await?;
+                    jvm.put_field(&uncle, "java/util/TreeMap$Entry", "color", "Z", true).await?;
+                    jvm.put_field(&grand, "java/util/TreeMap$Entry", "color", "Z", false).await?;
                     entry = grand;
                     continue;
                 }
@@ -797,17 +762,17 @@ impl TreeMap {
                         .get_field(&parent, "java/util/TreeMap$Entry", "parent", "Ljava/util/TreeMap$Entry;")
                         .await?;
                 }
-                jvm.put_field(&mut parent, "java/util/TreeMap$Entry", "color", "Z", true).await?;
-                jvm.put_field(&mut grand, "java/util/TreeMap$Entry", "color", "Z", false).await?;
+                jvm.put_field(&parent, "java/util/TreeMap$Entry", "color", "Z", true).await?;
+                jvm.put_field(&grand, "java/util/TreeMap$Entry", "color", "Z", false).await?;
                 Self::rotate_left(jvm, this, grand).await?;
             }
         }
-        let mut root: ClassInstanceRef<TreeMapEntry> = jvm.get_field(this, "java/util/TreeMap", "root", "Ljava/util/TreeMap$Entry;").await?;
-        jvm.put_field(&mut root, "java/util/TreeMap$Entry", "color", "Z", true).await?;
+        let root: ClassInstanceRef<TreeMapEntry> = jvm.get_field(this, "java/util/TreeMap", "root", "Ljava/util/TreeMap$Entry;").await?;
+        jvm.put_field(&root, "java/util/TreeMap$Entry", "color", "Z", true).await?;
         Ok(())
     }
 
-    pub(super) async fn delete_entry(jvm: &Jvm, this: &mut ClassInstanceRef<Self>, entry: ClassInstanceRef<TreeMapEntry>) -> Result<()> {
+    pub(super) async fn delete_entry(jvm: &Jvm, this: &ClassInstanceRef<Self>, entry: ClassInstanceRef<TreeMapEntry>) -> Result<()> {
         let size: i32 = jvm.get_field(this, "java/util/TreeMap", "size", "I").await?;
         jvm.put_field(this, "java/util/TreeMap", "size", "I", size - 1).await?;
 
@@ -824,9 +789,9 @@ impl TreeMap {
             let value: ClassInstanceRef<Object> = jvm
                 .get_field(&successor, "java/util/TreeMap$Entry", "value", "Ljava/lang/Object;")
                 .await?;
-            jvm.put_field(&mut target, "java/util/TreeMap$Entry", "key", "Ljava/lang/Object;", key)
+            jvm.put_field(&target, "java/util/TreeMap$Entry", "key", "Ljava/lang/Object;", key)
                 .await?;
-            jvm.put_field(&mut target, "java/util/TreeMap$Entry", "value", "Ljava/lang/Object;", value)
+            jvm.put_field(&target, "java/util/TreeMap$Entry", "value", "Ljava/lang/Object;", value)
                 .await?;
             target = successor;
         }
@@ -837,13 +802,13 @@ impl TreeMap {
         let target_right: ClassInstanceRef<TreeMapEntry> = jvm
             .get_field(&target, "java/util/TreeMap$Entry", "right", "Ljava/util/TreeMap$Entry;")
             .await?;
-        let mut replacement = if !target_left.is_null() { target_left } else { target_right };
+        let replacement = if !target_left.is_null() { target_left } else { target_right };
         if !replacement.is_null() {
             let parent: ClassInstanceRef<TreeMapEntry> = jvm
                 .get_field(&target, "java/util/TreeMap$Entry", "parent", "Ljava/util/TreeMap$Entry;")
                 .await?;
             jvm.put_field(
-                &mut replacement,
+                &replacement,
                 "java/util/TreeMap$Entry",
                 "parent",
                 "Ljava/util/TreeMap$Entry;",
@@ -857,10 +822,10 @@ impl TreeMap {
                 let parent_left: ClassInstanceRef<TreeMapEntry> = jvm
                     .get_field(&parent, "java/util/TreeMap$Entry", "left", "Ljava/util/TreeMap$Entry;")
                     .await?;
-                let mut parent = parent;
+                let parent = parent;
                 if !parent_left.is_null() && parent_left.identity() == target.identity() {
                     jvm.put_field(
-                        &mut parent,
+                        &parent,
                         "java/util/TreeMap$Entry",
                         "left",
                         "Ljava/util/TreeMap$Entry;",
@@ -869,7 +834,7 @@ impl TreeMap {
                     .await?;
                 } else {
                     jvm.put_field(
-                        &mut parent,
+                        &parent,
                         "java/util/TreeMap$Entry",
                         "right",
                         "Ljava/util/TreeMap$Entry;",
@@ -879,7 +844,7 @@ impl TreeMap {
                 }
             }
             jvm.put_field(
-                &mut target,
+                &target,
                 "java/util/TreeMap$Entry",
                 "left",
                 "Ljava/util/TreeMap$Entry;",
@@ -887,7 +852,7 @@ impl TreeMap {
             )
             .await?;
             jvm.put_field(
-                &mut target,
+                &target,
                 "java/util/TreeMap$Entry",
                 "right",
                 "Ljava/util/TreeMap$Entry;",
@@ -895,7 +860,7 @@ impl TreeMap {
             )
             .await?;
             jvm.put_field(
-                &mut target,
+                &target,
                 "java/util/TreeMap$Entry",
                 "parent",
                 "Ljava/util/TreeMap$Entry;",
@@ -932,10 +897,10 @@ impl TreeMap {
                     let parent_right: ClassInstanceRef<TreeMapEntry> = jvm
                         .get_field(&parent, "java/util/TreeMap$Entry", "right", "Ljava/util/TreeMap$Entry;")
                         .await?;
-                    let mut parent = parent;
+                    let parent = parent;
                     if !parent_left.is_null() && parent_left.identity() == target.identity() {
                         jvm.put_field(
-                            &mut parent,
+                            &parent,
                             "java/util/TreeMap$Entry",
                             "left",
                             "Ljava/util/TreeMap$Entry;",
@@ -944,7 +909,7 @@ impl TreeMap {
                         .await?;
                     } else if !parent_right.is_null() && parent_right.identity() == target.identity() {
                         jvm.put_field(
-                            &mut parent,
+                            &parent,
                             "java/util/TreeMap$Entry",
                             "right",
                             "Ljava/util/TreeMap$Entry;",
@@ -953,7 +918,7 @@ impl TreeMap {
                         .await?;
                     }
                     jvm.put_field(
-                        &mut target,
+                        &target,
                         "java/util/TreeMap$Entry",
                         "parent",
                         "Ljava/util/TreeMap$Entry;",
@@ -966,7 +931,7 @@ impl TreeMap {
         Ok(())
     }
 
-    async fn fix_after_deletion(jvm: &Jvm, this: &mut ClassInstanceRef<Self>, mut entry: ClassInstanceRef<TreeMapEntry>) -> Result<()> {
+    async fn fix_after_deletion(jvm: &Jvm, this: &ClassInstanceRef<Self>, mut entry: ClassInstanceRef<TreeMapEntry>) -> Result<()> {
         loop {
             let root: ClassInstanceRef<TreeMapEntry> = jvm.get_field(this, "java/util/TreeMap", "root", "Ljava/util/TreeMap$Entry;").await?;
             if entry.identity() == root.identity() || !jvm.get_field::<bool>(&entry, "java/util/TreeMap$Entry", "color", "Z").await? {
@@ -983,9 +948,9 @@ impl TreeMap {
                     .get_field(&parent, "java/util/TreeMap$Entry", "right", "Ljava/util/TreeMap$Entry;")
                     .await?;
                 if !sibling.is_null() && !jvm.get_field::<bool>(&sibling, "java/util/TreeMap$Entry", "color", "Z").await? {
-                    jvm.put_field(&mut sibling, "java/util/TreeMap$Entry", "color", "Z", true).await?;
-                    let mut parent = parent.clone();
-                    jvm.put_field(&mut parent, "java/util/TreeMap$Entry", "color", "Z", false).await?;
+                    jvm.put_field(&sibling, "java/util/TreeMap$Entry", "color", "Z", true).await?;
+                    let parent = parent.clone();
+                    jvm.put_field(&parent, "java/util/TreeMap$Entry", "color", "Z", false).await?;
                     Self::rotate_left(jvm, this, parent.clone()).await?;
                     sibling = jvm
                         .get_field(&parent, "java/util/TreeMap$Entry", "right", "Ljava/util/TreeMap$Entry;")
@@ -1007,17 +972,17 @@ impl TreeMap {
                 let right_black = sibling_right.is_null() || jvm.get_field::<bool>(&sibling_right, "java/util/TreeMap$Entry", "color", "Z").await?;
                 if left_black && right_black {
                     if !sibling.is_null() {
-                        jvm.put_field(&mut sibling, "java/util/TreeMap$Entry", "color", "Z", false).await?;
+                        jvm.put_field(&sibling, "java/util/TreeMap$Entry", "color", "Z", false).await?;
                     }
                     entry = parent;
                 } else {
                     if right_black {
                         if !sibling_left.is_null() {
-                            let mut sibling_left = sibling_left;
-                            jvm.put_field(&mut sibling_left, "java/util/TreeMap$Entry", "color", "Z", true).await?;
+                            let sibling_left = sibling_left;
+                            jvm.put_field(&sibling_left, "java/util/TreeMap$Entry", "color", "Z", true).await?;
                         }
                         if !sibling.is_null() {
-                            jvm.put_field(&mut sibling, "java/util/TreeMap$Entry", "color", "Z", false).await?;
+                            jvm.put_field(&sibling, "java/util/TreeMap$Entry", "color", "Z", false).await?;
                             Self::rotate_right(jvm, this, sibling.clone()).await?;
                         }
                         sibling = jvm
@@ -1026,16 +991,16 @@ impl TreeMap {
                     }
                     if !sibling.is_null() {
                         let parent_color: bool = jvm.get_field(&parent, "java/util/TreeMap$Entry", "color", "Z").await?;
-                        jvm.put_field(&mut sibling, "java/util/TreeMap$Entry", "color", "Z", parent_color).await?;
+                        jvm.put_field(&sibling, "java/util/TreeMap$Entry", "color", "Z", parent_color).await?;
                     }
-                    let mut parent = parent;
-                    jvm.put_field(&mut parent, "java/util/TreeMap$Entry", "color", "Z", true).await?;
+                    let parent = parent;
+                    jvm.put_field(&parent, "java/util/TreeMap$Entry", "color", "Z", true).await?;
                     if !sibling.is_null() {
-                        let mut sibling_right: ClassInstanceRef<TreeMapEntry> = jvm
+                        let sibling_right: ClassInstanceRef<TreeMapEntry> = jvm
                             .get_field(&sibling, "java/util/TreeMap$Entry", "right", "Ljava/util/TreeMap$Entry;")
                             .await?;
                         if !sibling_right.is_null() {
-                            jvm.put_field(&mut sibling_right, "java/util/TreeMap$Entry", "color", "Z", true).await?;
+                            jvm.put_field(&sibling_right, "java/util/TreeMap$Entry", "color", "Z", true).await?;
                         }
                     }
                     Self::rotate_left(jvm, this, parent).await?;
@@ -1046,9 +1011,9 @@ impl TreeMap {
                     .get_field(&parent, "java/util/TreeMap$Entry", "left", "Ljava/util/TreeMap$Entry;")
                     .await?;
                 if !sibling.is_null() && !jvm.get_field::<bool>(&sibling, "java/util/TreeMap$Entry", "color", "Z").await? {
-                    jvm.put_field(&mut sibling, "java/util/TreeMap$Entry", "color", "Z", true).await?;
-                    let mut parent = parent.clone();
-                    jvm.put_field(&mut parent, "java/util/TreeMap$Entry", "color", "Z", false).await?;
+                    jvm.put_field(&sibling, "java/util/TreeMap$Entry", "color", "Z", true).await?;
+                    let parent = parent.clone();
+                    jvm.put_field(&parent, "java/util/TreeMap$Entry", "color", "Z", false).await?;
                     Self::rotate_right(jvm, this, parent.clone()).await?;
                     sibling = jvm
                         .get_field(&parent, "java/util/TreeMap$Entry", "left", "Ljava/util/TreeMap$Entry;")
@@ -1070,17 +1035,17 @@ impl TreeMap {
                 let right_black = sibling_right.is_null() || jvm.get_field::<bool>(&sibling_right, "java/util/TreeMap$Entry", "color", "Z").await?;
                 if left_black && right_black {
                     if !sibling.is_null() {
-                        jvm.put_field(&mut sibling, "java/util/TreeMap$Entry", "color", "Z", false).await?;
+                        jvm.put_field(&sibling, "java/util/TreeMap$Entry", "color", "Z", false).await?;
                     }
                     entry = parent;
                 } else {
                     if left_black {
                         if !sibling_right.is_null() {
-                            let mut sibling_right = sibling_right;
-                            jvm.put_field(&mut sibling_right, "java/util/TreeMap$Entry", "color", "Z", true).await?;
+                            let sibling_right = sibling_right;
+                            jvm.put_field(&sibling_right, "java/util/TreeMap$Entry", "color", "Z", true).await?;
                         }
                         if !sibling.is_null() {
-                            jvm.put_field(&mut sibling, "java/util/TreeMap$Entry", "color", "Z", false).await?;
+                            jvm.put_field(&sibling, "java/util/TreeMap$Entry", "color", "Z", false).await?;
                             Self::rotate_left(jvm, this, sibling.clone()).await?;
                         }
                         sibling = jvm
@@ -1089,16 +1054,16 @@ impl TreeMap {
                     }
                     if !sibling.is_null() {
                         let parent_color: bool = jvm.get_field(&parent, "java/util/TreeMap$Entry", "color", "Z").await?;
-                        jvm.put_field(&mut sibling, "java/util/TreeMap$Entry", "color", "Z", parent_color).await?;
+                        jvm.put_field(&sibling, "java/util/TreeMap$Entry", "color", "Z", parent_color).await?;
                     }
-                    let mut parent = parent;
-                    jvm.put_field(&mut parent, "java/util/TreeMap$Entry", "color", "Z", true).await?;
+                    let parent = parent;
+                    jvm.put_field(&parent, "java/util/TreeMap$Entry", "color", "Z", true).await?;
                     if !sibling.is_null() {
-                        let mut sibling_left: ClassInstanceRef<TreeMapEntry> = jvm
+                        let sibling_left: ClassInstanceRef<TreeMapEntry> = jvm
                             .get_field(&sibling, "java/util/TreeMap$Entry", "left", "Ljava/util/TreeMap$Entry;")
                             .await?;
                         if !sibling_left.is_null() {
-                            jvm.put_field(&mut sibling_left, "java/util/TreeMap$Entry", "color", "Z", true).await?;
+                            jvm.put_field(&sibling_left, "java/util/TreeMap$Entry", "color", "Z", true).await?;
                         }
                     }
                     Self::rotate_right(jvm, this, parent).await?;
@@ -1107,7 +1072,7 @@ impl TreeMap {
             }
         }
         if !entry.is_null() {
-            jvm.put_field(&mut entry, "java/util/TreeMap$Entry", "color", "Z", true).await?;
+            jvm.put_field(&entry, "java/util/TreeMap$Entry", "color", "Z", true).await?;
         }
         Ok(())
     }

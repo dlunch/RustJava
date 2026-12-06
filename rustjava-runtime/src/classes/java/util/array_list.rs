@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, format, vec::Vec};
+use alloc::{format, sync::Arc, vec::Vec};
 
 use jvm::{Array, ClassInstance, ClassInstanceRef, Jvm, Result};
 use jvm_class_proto::{java_class, java_methods};
@@ -31,7 +31,7 @@ impl ArrayList {
     }
 
     #[method(constructor, public)]
-    async fn init_with_capacity(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, capacity: i32) -> Result<()> {
+    async fn init_with_capacity(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, capacity: i32) -> Result<()> {
         tracing::debug!("java.util.ArrayList::<init>({this:?}, {capacity:?})");
 
         if capacity < 0 {
@@ -43,9 +43,9 @@ impl ArrayList {
         let _: () = jvm.invoke_special(&this, "java/util/AbstractList", "<init>", "()V", ()).await?;
 
         let element_data = jvm.instantiate_array("Ljava/lang/Object;", capacity as usize).await?;
-        jvm.put_field(&mut this, "java/util/ArrayList", "elementData", "[Ljava/lang/Object;", element_data)
+        jvm.put_field(&this, "java/util/ArrayList", "elementData", "[Ljava/lang/Object;", element_data)
             .await?;
-        jvm.put_field(&mut this, "java/util/ArrayList", "size", "I", 0).await?;
+        jvm.put_field(&this, "java/util/ArrayList", "size", "I", 0).await?;
 
         Ok(())
     }
@@ -74,27 +74,21 @@ impl ArrayList {
     }
 
     #[method(public)]
-    async fn add(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, element: ClassInstanceRef<Object>) -> Result<bool> {
+    async fn add(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, element: ClassInstanceRef<Object>) -> Result<bool> {
         tracing::debug!("java.util.ArrayList::add({this:?}, {element:?})");
 
         let size: i32 = jvm.get_field(&this, "java/util/ArrayList", "size", "I").await?;
-        Self::ensure_capacity(jvm, &mut this, (size + 1) as usize).await?;
+        Self::ensure_capacity(jvm, &this, (size + 1) as usize).await?;
 
-        let mut element_data = jvm.get_field(&this, "java/util/ArrayList", "elementData", "[Ljava/lang/Object;").await?;
-        jvm.store_array(&mut element_data, size as usize, core::iter::once(element)).await?;
-        jvm.put_field(&mut this, "java/util/ArrayList", "size", "I", size + 1).await?;
+        let element_data: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/util/ArrayList", "elementData", "[Ljava/lang/Object;").await?;
+        jvm.store_array(&element_data, size as usize, core::iter::once(element)).await?;
+        jvm.put_field(&this, "java/util/ArrayList", "size", "I", size + 1).await?;
 
         Ok(true)
     }
 
     #[method(name = "add", public)]
-    async fn add_at(
-        jvm: &Jvm,
-        _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
-        index: i32,
-        element: ClassInstanceRef<Object>,
-    ) -> Result<()> {
+    async fn add_at(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, index: i32, element: ClassInstanceRef<Object>) -> Result<()> {
         tracing::debug!("java.util.ArrayList::add({this:?}, {index:?}, {element:?})");
 
         let size: i32 = jvm.get_field(&this, "java/util/ArrayList", "size", "I").await?;
@@ -102,17 +96,17 @@ impl ArrayList {
             return Err(Self::index_out_of_bounds(jvm, index, size).await);
         }
 
-        Self::ensure_capacity(jvm, &mut this, (size + 1) as usize).await?;
+        Self::ensure_capacity(jvm, &this, (size + 1) as usize).await?;
 
-        let mut element_data = jvm.get_field(&this, "java/util/ArrayList", "elementData", "[Ljava/lang/Object;").await?;
+        let element_data: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/util/ArrayList", "elementData", "[Ljava/lang/Object;").await?;
         let num_to_move = size - index;
         if num_to_move > 0 {
             let to_shift: Vec<ClassInstanceRef<Object>> = jvm.load_array(&element_data, index as usize, num_to_move as usize).await?;
-            jvm.store_array(&mut element_data, (index + 1) as usize, to_shift).await?;
+            jvm.store_array(&element_data, (index + 1) as usize, to_shift).await?;
         }
 
-        jvm.store_array(&mut element_data, index as usize, core::iter::once(element)).await?;
-        jvm.put_field(&mut this, "java/util/ArrayList", "size", "I", size + 1).await?;
+        jvm.store_array(&element_data, index as usize, core::iter::once(element)).await?;
+        jvm.put_field(&this, "java/util/ArrayList", "size", "I", size + 1).await?;
 
         Ok(())
     }
@@ -126,7 +120,7 @@ impl ArrayList {
             return Err(Self::index_out_of_bounds(jvm, index, size).await);
         }
 
-        let element_data: Box<dyn ClassInstance> = jvm.get_field(&this, "java/util/ArrayList", "elementData", "[Ljava/lang/Object;").await?;
+        let element_data: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/util/ArrayList", "elementData", "[Ljava/lang/Object;").await?;
         let element: ClassInstanceRef<Object> = jvm.load_array(&element_data, index as usize, 1).await?.into_iter().next().unwrap();
 
         Ok(element)
@@ -147,15 +141,15 @@ impl ArrayList {
             return Err(Self::index_out_of_bounds(jvm, index, size).await);
         }
 
-        let mut element_data = jvm.get_field(&this, "java/util/ArrayList", "elementData", "[Ljava/lang/Object;").await?;
+        let element_data: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/util/ArrayList", "elementData", "[Ljava/lang/Object;").await?;
         let old_element: ClassInstanceRef<Object> = jvm.load_array(&element_data, index as usize, 1).await?.into_iter().next().unwrap();
-        jvm.store_array(&mut element_data, index as usize, core::iter::once(element)).await?;
+        jvm.store_array(&element_data, index as usize, core::iter::once(element)).await?;
 
         Ok(old_element)
     }
 
     #[method(public)]
-    async fn remove(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, index: i32) -> Result<ClassInstanceRef<Object>> {
+    async fn remove(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, index: i32) -> Result<ClassInstanceRef<Object>> {
         tracing::debug!("java.util.ArrayList::remove({this:?}, {index:?})");
 
         let size: i32 = jvm.get_field(&this, "java/util/ArrayList", "size", "I").await?;
@@ -163,19 +157,18 @@ impl ArrayList {
             return Err(Self::index_out_of_bounds(jvm, index, size).await);
         }
 
-        let mut element_data = jvm.get_field(&this, "java/util/ArrayList", "elementData", "[Ljava/lang/Object;").await?;
+        let element_data: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/util/ArrayList", "elementData", "[Ljava/lang/Object;").await?;
         let removed: ClassInstanceRef<Object> = jvm.load_array(&element_data, index as usize, 1).await?.into_iter().next().unwrap();
 
         let num_to_move = size - index - 1;
         if num_to_move > 0 {
             let to_shift: Vec<ClassInstanceRef<Object>> = jvm.load_array(&element_data, (index + 1) as usize, num_to_move as usize).await?;
-            jvm.store_array(&mut element_data, index as usize, to_shift).await?;
+            jvm.store_array(&element_data, index as usize, to_shift).await?;
         }
 
         let null_ref: ClassInstanceRef<Object> = None.into();
-        jvm.store_array(&mut element_data, (size - 1) as usize, core::iter::once(null_ref))
-            .await?;
-        jvm.put_field(&mut this, "java/util/ArrayList", "size", "I", size - 1).await?;
+        jvm.store_array(&element_data, (size - 1) as usize, core::iter::once(null_ref)).await?;
+        jvm.put_field(&this, "java/util/ArrayList", "size", "I", size - 1).await?;
 
         Ok(removed)
     }
@@ -230,7 +223,7 @@ impl ArrayList {
         tracing::debug!("java.util.ArrayList::indexOf({this:?}, {element:?})");
 
         let size: i32 = jvm.get_field(&this, "java/util/ArrayList", "size", "I").await?;
-        let element_data: Box<dyn ClassInstance> = jvm.get_field(&this, "java/util/ArrayList", "elementData", "[Ljava/lang/Object;").await?;
+        let element_data: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/util/ArrayList", "elementData", "[Ljava/lang/Object;").await?;
 
         for index in 0..size {
             let item: ClassInstanceRef<Object> = jvm.load_array(&element_data, index as usize, 1).await?.into_iter().next().unwrap();
@@ -243,17 +236,17 @@ impl ArrayList {
     }
 
     #[method(public)]
-    async fn clear(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn clear(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.util.ArrayList::clear({this:?})");
 
         let size: i32 = jvm.get_field(&this, "java/util/ArrayList", "size", "I").await?;
         if size > 0 {
-            let mut element_data = jvm.get_field(&this, "java/util/ArrayList", "elementData", "[Ljava/lang/Object;").await?;
+            let element_data: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/util/ArrayList", "elementData", "[Ljava/lang/Object;").await?;
             let nulls: Vec<ClassInstanceRef<Object>> = (0..size).map(|_| None.into()).collect();
-            jvm.store_array(&mut element_data, 0, nulls).await?;
+            jvm.store_array(&element_data, 0, nulls).await?;
         }
 
-        jvm.put_field(&mut this, "java/util/ArrayList", "size", "I", 0).await?;
+        jvm.put_field(&this, "java/util/ArrayList", "size", "I", 0).await?;
 
         Ok(())
     }
@@ -291,8 +284,8 @@ impl ArrayList {
         Ok(iterator.into())
     }
 
-    async fn ensure_capacity(jvm: &Jvm, this: &mut ClassInstanceRef<Self>, min_capacity: usize) -> Result<()> {
-        let element_data: Box<dyn ClassInstance> = jvm.get_field(this, "java/util/ArrayList", "elementData", "[Ljava/lang/Object;").await?;
+    async fn ensure_capacity(jvm: &Jvm, this: &ClassInstanceRef<Self>, min_capacity: usize) -> Result<()> {
+        let element_data: Arc<dyn ClassInstance> = jvm.get_field(this, "java/util/ArrayList", "elementData", "[Ljava/lang/Object;").await?;
         let current_capacity = jvm.array_length(&element_data).await?;
 
         if min_capacity <= current_capacity {
@@ -303,9 +296,9 @@ impl ArrayList {
         let size: i32 = jvm.get_field(this, "java/util/ArrayList", "size", "I").await?;
         let old_elements: Vec<ClassInstanceRef<Object>> = jvm.load_array(&element_data, 0, size as usize).await?;
 
-        let mut new_element_data = jvm.instantiate_array("Ljava/lang/Object;", new_capacity).await?;
+        let new_element_data = jvm.instantiate_array("Ljava/lang/Object;", new_capacity).await?;
         if !old_elements.is_empty() {
-            jvm.store_array(&mut new_element_data, 0, old_elements).await?;
+            jvm.store_array(&new_element_data, 0, old_elements).await?;
         }
         jvm.put_field(this, "java/util/ArrayList", "elementData", "[Ljava/lang/Object;", new_element_data)
             .await?;
@@ -342,9 +335,9 @@ impl ArrayList {
 
         let len = len as usize;
         let elements: Vec<ClassInstanceRef<Object>> = if len == 0 { Vec::new() } else { jvm.load_array(source, 0, len).await? };
-        let mut copy: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", len).await?.into();
+        let copy: ClassInstanceRef<Array<Object>> = jvm.instantiate_array("Ljava/lang/Object;", len).await?.into();
         if !elements.is_empty() {
-            jvm.store_array(&mut copy, 0, elements).await?;
+            jvm.store_array(&copy, 0, elements).await?;
         }
 
         Ok(copy)

@@ -48,49 +48,42 @@ impl ProbeWriter {
         }
     }
 
-    async fn init(
-        jvm: &Jvm,
-        _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
-        write_mode: i32,
-        flush_mode: i32,
-        close_mode: i32,
-    ) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, write_mode: i32, flush_mode: i32, close_mode: i32) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/io/Writer", "<init>", "()V", ()).await?;
         let content = jvm.new_class("java/lang/StringBuffer", "()V", ()).await?;
-        jvm.put_field(&mut this, "ProbeWriter", "content", "Ljava/lang/StringBuffer;", content)
+        jvm.put_field(&this, "ProbeWriter", "content", "Ljava/lang/StringBuffer;", content)
             .await?;
-        jvm.put_field(&mut this, "ProbeWriter", "writeMode", "I", write_mode).await?;
-        jvm.put_field(&mut this, "ProbeWriter", "flushMode", "I", flush_mode).await?;
-        jvm.put_field(&mut this, "ProbeWriter", "closeMode", "I", close_mode).await?;
-        jvm.put_field(&mut this, "ProbeWriter", "writeCount", "I", 0).await?;
-        jvm.put_field(&mut this, "ProbeWriter", "flushCount", "I", 0).await?;
-        jvm.put_field(&mut this, "ProbeWriter", "closeCount", "I", 0).await?;
-        jvm.put_field(&mut this, "ProbeWriter", "blockFirstWrite", "Z", false).await?;
-        jvm.put_field(&mut this, "ProbeWriter", "firstWriteEntered", "Z", false).await?;
-        jvm.put_field(&mut this, "ProbeWriter", "releaseFirstWrite", "Z", false).await?;
-        jvm.put_field(&mut this, "ProbeWriter", "blockFirstClose", "Z", false).await?;
-        jvm.put_field(&mut this, "ProbeWriter", "firstCloseEntered", "Z", false).await?;
-        jvm.put_field(&mut this, "ProbeWriter", "releaseFirstClose", "Z", false).await
+        jvm.put_field(&this, "ProbeWriter", "writeMode", "I", write_mode).await?;
+        jvm.put_field(&this, "ProbeWriter", "flushMode", "I", flush_mode).await?;
+        jvm.put_field(&this, "ProbeWriter", "closeMode", "I", close_mode).await?;
+        jvm.put_field(&this, "ProbeWriter", "writeCount", "I", 0).await?;
+        jvm.put_field(&this, "ProbeWriter", "flushCount", "I", 0).await?;
+        jvm.put_field(&this, "ProbeWriter", "closeCount", "I", 0).await?;
+        jvm.put_field(&this, "ProbeWriter", "blockFirstWrite", "Z", false).await?;
+        jvm.put_field(&this, "ProbeWriter", "firstWriteEntered", "Z", false).await?;
+        jvm.put_field(&this, "ProbeWriter", "releaseFirstWrite", "Z", false).await?;
+        jvm.put_field(&this, "ProbeWriter", "blockFirstClose", "Z", false).await?;
+        jvm.put_field(&this, "ProbeWriter", "firstCloseEntered", "Z", false).await?;
+        jvm.put_field(&this, "ProbeWriter", "releaseFirstClose", "Z", false).await
     }
 
     async fn write(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         chars: ClassInstanceRef<Array<JavaChar>>,
         offset: i32,
         length: i32,
     ) -> Result<()> {
         let write_count: i32 = jvm.get_field(&this, "ProbeWriter", "writeCount", "I").await?;
-        jvm.put_field(&mut this, "ProbeWriter", "writeCount", "I", write_count + 1).await?;
+        jvm.put_field(&this, "ProbeWriter", "writeCount", "I", write_count + 1).await?;
         match jvm.get_field::<i32>(&this, "ProbeWriter", "writeMode", "I").await? {
             1 => return Err(jvm.exception("java/io/IOException", "write failed").await),
             2 => return Err(jvm.exception("java/lang/IllegalStateException", "write failed").await),
             _ => {}
         }
         if write_count == 0 && jvm.get_field::<bool>(&this, "ProbeWriter", "blockFirstWrite", "Z").await? {
-            jvm.put_field(&mut this, "ProbeWriter", "firstWriteEntered", "Z", true).await?;
+            jvm.put_field(&this, "ProbeWriter", "firstWriteEntered", "Z", true).await?;
             for _ in 0..1000 {
                 if jvm.get_field::<bool>(&this, "ProbeWriter", "releaseFirstWrite", "Z").await? {
                     break;
@@ -117,9 +110,9 @@ impl ProbeWriter {
         Ok(())
     }
 
-    async fn flush(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn flush(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         let flush_count: i32 = jvm.get_field(&this, "ProbeWriter", "flushCount", "I").await?;
-        jvm.put_field(&mut this, "ProbeWriter", "flushCount", "I", flush_count + 1).await?;
+        jvm.put_field(&this, "ProbeWriter", "flushCount", "I", flush_count + 1).await?;
         match jvm.get_field::<i32>(&this, "ProbeWriter", "flushMode", "I").await? {
             1 => Err(jvm.exception("java/io/IOException", "flush failed").await),
             2 => Err(jvm.exception("java/lang/IllegalStateException", "flush failed").await),
@@ -127,11 +120,11 @@ impl ProbeWriter {
         }
     }
 
-    async fn close(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn close(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         let close_count: i32 = jvm.get_field(&this, "ProbeWriter", "closeCount", "I").await?;
-        jvm.put_field(&mut this, "ProbeWriter", "closeCount", "I", close_count + 1).await?;
+        jvm.put_field(&this, "ProbeWriter", "closeCount", "I", close_count + 1).await?;
         if close_count == 0 && jvm.get_field::<bool>(&this, "ProbeWriter", "blockFirstClose", "Z").await? {
-            jvm.put_field(&mut this, "ProbeWriter", "firstCloseEntered", "Z", true).await?;
+            jvm.put_field(&this, "ProbeWriter", "firstCloseEntered", "Z", true).await?;
             for _ in 0..1000 {
                 if jvm.get_field::<bool>(&this, "ProbeWriter", "releaseFirstClose", "Z").await? {
                     break;
@@ -210,27 +203,21 @@ impl PrintWriterRunner {
         }
     }
 
-    async fn init(
-        jvm: &Jvm,
-        _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
-        writer: ClassInstanceRef<PrintWriter>,
-        value: i32,
-    ) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, writer: ClassInstanceRef<PrintWriter>, value: i32) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "PrintWriterRunner", "writer", "Ljava/io/PrintWriter;", writer)
+        jvm.put_field(&this, "PrintWriterRunner", "writer", "Ljava/io/PrintWriter;", writer)
             .await?;
-        jvm.put_field(&mut this, "PrintWriterRunner", "value", "I", value).await?;
-        jvm.put_field(&mut this, "PrintWriterRunner", "started", "Z", false).await?;
-        jvm.put_field(&mut this, "PrintWriterRunner", "done", "Z", false).await
+        jvm.put_field(&this, "PrintWriterRunner", "value", "I", value).await?;
+        jvm.put_field(&this, "PrintWriterRunner", "started", "Z", false).await?;
+        jvm.put_field(&this, "PrintWriterRunner", "done", "Z", false).await
     }
 
-    async fn run(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
-        jvm.put_field(&mut this, "PrintWriterRunner", "started", "Z", true).await?;
+    async fn run(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
+        jvm.put_field(&this, "PrintWriterRunner", "started", "Z", true).await?;
         let writer: ClassInstanceRef<PrintWriter> = jvm.get_field(&this, "PrintWriterRunner", "writer", "Ljava/io/PrintWriter;").await?;
         let value: i32 = jvm.get_field(&this, "PrintWriterRunner", "value", "I").await?;
         let _: () = jvm.invoke_virtual(&writer, "java/io/PrintWriter", "println", "(I)V", (value,)).await?;
-        jvm.put_field(&mut this, "PrintWriterRunner", "done", "Z", true).await
+        jvm.put_field(&this, "PrintWriterRunner", "done", "Z", true).await
     }
 }
 
@@ -255,19 +242,19 @@ impl PrintWriterCloseRunner {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, writer: ClassInstanceRef<PrintWriter>) -> Result<()> {
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, writer: ClassInstanceRef<PrintWriter>) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "PrintWriterCloseRunner", "writer", "Ljava/io/PrintWriter;", writer)
+        jvm.put_field(&this, "PrintWriterCloseRunner", "writer", "Ljava/io/PrintWriter;", writer)
             .await?;
-        jvm.put_field(&mut this, "PrintWriterCloseRunner", "started", "Z", false).await?;
-        jvm.put_field(&mut this, "PrintWriterCloseRunner", "done", "Z", false).await
+        jvm.put_field(&this, "PrintWriterCloseRunner", "started", "Z", false).await?;
+        jvm.put_field(&this, "PrintWriterCloseRunner", "done", "Z", false).await
     }
 
-    async fn run(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
-        jvm.put_field(&mut this, "PrintWriterCloseRunner", "started", "Z", true).await?;
+    async fn run(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
+        jvm.put_field(&this, "PrintWriterCloseRunner", "started", "Z", true).await?;
         let writer: ClassInstanceRef<PrintWriter> = jvm.get_field(&this, "PrintWriterCloseRunner", "writer", "Ljava/io/PrintWriter;").await?;
         let _: () = jvm.invoke_virtual(&writer, "java/io/PrintWriter", "close", "()V", ()).await?;
-        jvm.put_field(&mut this, "PrintWriterCloseRunner", "done", "Z", true).await
+        jvm.put_field(&this, "PrintWriterCloseRunner", "done", "Z", true).await
     }
 }
 
@@ -472,9 +459,8 @@ async fn pw_02_write_overloads_suppress_only_ioexception() -> Result<()> {
         .await?;
 
     let _: () = jvm.invoke_virtual(&writer, "java/io/Writer", "write", "(I)V", ('A' as i32,)).await?;
-    let mut chars = jvm.instantiate_array("C", 3).await?;
-    jvm.store_array(&mut chars, 0, ['B' as JavaChar, 'C' as JavaChar, 'D' as JavaChar])
-        .await?;
+    let chars = jvm.instantiate_array("C", 3).await?;
+    jvm.store_array(&chars, 0, ['B' as JavaChar, 'C' as JavaChar, 'D' as JavaChar]).await?;
     let _: () = jvm.invoke_virtual(&writer, "java/io/Writer", "write", "([C)V", (chars.clone(),)).await?;
     let _: () = jvm
         .invoke_virtual(&writer, "java/io/Writer", "write", "([CII)V", (chars.clone(), 1, 1))
@@ -573,8 +559,8 @@ async fn pw_03_print_overloads_follow_string_value_of_and_null_rules() -> Result
     let _: () = jvm
         .invoke_virtual(&writer, "java/io/PrintWriter", "print", "(D)V", (f64::INFINITY,))
         .await?;
-    let mut chars = jvm.instantiate_array("C", 2).await?;
-    jvm.store_array(&mut chars, 0, ['X' as JavaChar, 'Y' as JavaChar]).await?;
+    let chars = jvm.instantiate_array("C", 2).await?;
+    jvm.store_array(&chars, 0, ['X' as JavaChar, 'Y' as JavaChar]).await?;
     let _: () = jvm.invoke_virtual(&writer, "java/io/PrintWriter", "print", "([C)V", (chars,)).await?;
 
     let null_string: ClassInstanceRef<String> = None.into();
@@ -715,8 +701,8 @@ async fn pw_04_println_is_atomic_and_uses_java_virtual_dispatch() -> Result<()> 
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &dispatch_content).await?, "<7><newline>");
 
-    let mut blocking_probe: ClassInstanceRef<Writer> = jvm.new_class("ProbeWriter", "(III)V", (0, 0, 0)).await?.into();
-    jvm.put_field(&mut blocking_probe, "ProbeWriter", "blockFirstWrite", "Z", true).await?;
+    let blocking_probe: ClassInstanceRef<Writer> = jvm.new_class("ProbeWriter", "(III)V", (0, 0, 0)).await?.into();
+    jvm.put_field(&blocking_probe, "ProbeWriter", "blockFirstWrite", "Z", true).await?;
     let writer: ClassInstanceRef<PrintWriter> = jvm
         .new_class("java/io/PrintWriter", "(Ljava/io/Writer;)V", (blocking_probe.clone(),))
         .await?
@@ -765,7 +751,7 @@ async fn pw_04_println_is_atomic_and_uses_java_virtual_dispatch() -> Result<()> 
     );
     assert!(!jvm.get_field::<bool>(&second_runner, "PrintWriterRunner", "done", "Z").await?);
 
-    jvm.put_field(&mut blocking_probe, "ProbeWriter", "releaseFirstWrite", "Z", true).await?;
+    jvm.put_field(&blocking_probe, "ProbeWriter", "releaseFirstWrite", "Z", true).await?;
     let _: () = jvm
         .invoke_virtual(&first_thread, &first_thread.class_definition().name(), "join", "()V", ())
         .await?;
@@ -783,8 +769,8 @@ async fn pw_04_println_is_atomic_and_uses_java_virtual_dispatch() -> Result<()> 
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &content).await?, "1\n2\n");
 
-    let mut close_probe: ClassInstanceRef<Writer> = jvm.new_class("ProbeWriter", "(III)V", (0, 0, 0)).await?.into();
-    jvm.put_field(&mut close_probe, "ProbeWriter", "blockFirstClose", "Z", true).await?;
+    let close_probe: ClassInstanceRef<Writer> = jvm.new_class("ProbeWriter", "(III)V", (0, 0, 0)).await?.into();
+    jvm.put_field(&close_probe, "ProbeWriter", "blockFirstClose", "Z", true).await?;
     let close_writer: ClassInstanceRef<PrintWriter> = jvm
         .new_class("java/io/PrintWriter", "(Ljava/io/Writer;)V", (close_probe.clone(),))
         .await?
@@ -833,7 +819,7 @@ async fn pw_04_println_is_atomic_and_uses_java_virtual_dispatch() -> Result<()> 
     assert_eq!(jvm.get_field::<i32>(&close_probe, "ProbeWriter", "closeCount", "I").await?, 1);
     assert!(!jvm.get_field::<bool>(&second_close_runner, "PrintWriterCloseRunner", "done", "Z").await?);
 
-    jvm.put_field(&mut close_probe, "ProbeWriter", "releaseFirstClose", "Z", true).await?;
+    jvm.put_field(&close_probe, "ProbeWriter", "releaseFirstClose", "Z", true).await?;
     let _: () = jvm
         .invoke_virtual(&first_close_thread, &first_close_thread.class_definition().name(), "join", "()V", ())
         .await?;
@@ -853,7 +839,7 @@ async fn pw_04_println_is_atomic_and_uses_java_virtual_dispatch() -> Result<()> 
 async fn pw_05_flush_close_and_check_error_preserve_trouble_state() -> Result<()> {
     let jvm = probe_jvm().await?;
 
-    let mut flush_failure: ClassInstanceRef<Writer> = jvm.new_class("ProbeWriter", "(III)V", (0, 1, 0)).await?.into();
+    let flush_failure: ClassInstanceRef<Writer> = jvm.new_class("ProbeWriter", "(III)V", (0, 1, 0)).await?.into();
     let flush_writer = jvm
         .new_class("java/io/PrintWriter", "(Ljava/io/Writer;)V", (flush_failure.clone(),))
         .await?;
@@ -863,7 +849,7 @@ async fn pw_05_flush_close_and_check_error_preserve_trouble_state() -> Result<()
     );
     assert_eq!(jvm.get_field::<i32>(&flush_failure, "ProbeWriter", "flushCount", "I").await?, 1);
     assert_monitor_released(&jvm, &flush_failure).await?;
-    jvm.put_field(&mut flush_failure, "ProbeWriter", "flushMode", "I", 0).await?;
+    jvm.put_field(&flush_failure, "ProbeWriter", "flushMode", "I", 0).await?;
     let _: () = jvm
         .invoke_virtual(&flush_writer, &flush_writer.class_definition().name(), "flush", "()V", ())
         .await?;
@@ -880,7 +866,7 @@ async fn pw_05_flush_close_and_check_error_preserve_trouble_state() -> Result<()
             .await?
     );
 
-    let mut close_failure: ClassInstanceRef<Writer> = jvm.new_class("ProbeWriter", "(III)V", (0, 0, 1)).await?.into();
+    let close_failure: ClassInstanceRef<Writer> = jvm.new_class("ProbeWriter", "(III)V", (0, 0, 1)).await?.into();
     let close_writer = jvm
         .new_class("java/io/PrintWriter", "(Ljava/io/Writer;)V", (close_failure.clone(),))
         .await?;
@@ -891,7 +877,7 @@ async fn pw_05_flush_close_and_check_error_preserve_trouble_state() -> Result<()
     assert!(jvm.get_field::<bool>(&close_writer, "java/io/PrintWriter", "trouble", "Z").await?);
     assert_monitor_released(&jvm, &close_failure).await?;
 
-    jvm.put_field(&mut close_failure, "ProbeWriter", "closeMode", "I", 0).await?;
+    jvm.put_field(&close_failure, "ProbeWriter", "closeMode", "I", 0).await?;
     let _: () = jvm.invoke_virtual(&close_writer, "java/io/PrintWriter", "close", "()V", ()).await?;
     let _: () = jvm.invoke_virtual(&close_writer, "java/io/PrintWriter", "close", "()V", ()).await?;
     assert_eq!(jvm.get_field::<i32>(&close_failure, "ProbeWriter", "closeCount", "I").await?, 2);
@@ -932,7 +918,7 @@ async fn pw_05_flush_close_and_check_error_preserve_trouble_state() -> Result<()
     assert!(jvm.is_instance(&*exception, "java/lang/IllegalStateException"));
     assert_monitor_released(&jvm, &runtime_flush).await?;
 
-    let mut runtime_close: ClassInstanceRef<Writer> = jvm.new_class("ProbeWriter", "(III)V", (0, 0, 2)).await?.into();
+    let runtime_close: ClassInstanceRef<Writer> = jvm.new_class("ProbeWriter", "(III)V", (0, 0, 2)).await?.into();
     let runtime_close_writer = jvm
         .new_class("java/io/PrintWriter", "(Ljava/io/Writer;)V", (runtime_close.clone(),))
         .await?;
@@ -948,7 +934,7 @@ async fn pw_05_flush_close_and_check_error_preserve_trouble_state() -> Result<()
         .await?;
     assert!(!open_after_runtime.is_null());
     assert_monitor_released(&jvm, &runtime_close).await?;
-    jvm.put_field(&mut runtime_close, "ProbeWriter", "closeMode", "I", 0).await?;
+    jvm.put_field(&runtime_close, "ProbeWriter", "closeMode", "I", 0).await?;
     let _: () = jvm
         .invoke_virtual(&runtime_close_writer, &runtime_close_writer.class_definition().name(), "close", "()V", ())
         .await?;

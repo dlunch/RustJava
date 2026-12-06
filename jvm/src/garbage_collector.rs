@@ -1,19 +1,18 @@
-use alloc::{boxed::Box, collections::BTreeMap, string::String, vec, vec::Vec};
+use alloc::{boxed::Box, collections::BTreeMap, string::String, sync::Arc, vec, vec::Vec};
 use jvm_types::FieldAccessFlags;
 
-use dyn_clone::clone_box;
 use hashbrown::{HashMap, HashSet};
 
 use crate::{ClassDefinition, ClassInstance, Field, JavaValue, class_loader::Class, thread::JvmThread};
 
 pub fn determine_garbage(
     threads: &BTreeMap<u64, JvmThread>,
-    global_references: &BTreeMap<u64, Box<dyn ClassInstance>>,
-    all_class_instances: &HashSet<Box<dyn ClassInstance>>,
+    global_references: &BTreeMap<u64, Arc<dyn ClassInstance>>,
+    all_class_instances: &HashSet<Arc<dyn ClassInstance>>,
     classes: &BTreeMap<String, Class>,
-    interned_strings: &[Box<dyn ClassInstance>],
+    interned_strings: &[Arc<dyn ClassInstance>],
     root_identities: &HashSet<usize>,
-) -> anyhow::Result<Vec<Box<dyn ClassInstance>>> {
+) -> anyhow::Result<Vec<Arc<dyn ClassInstance>>> {
     let mut marker = Marker {
         registry: classes,
         reachable_objects: HashSet::with_capacity(all_class_instances.len()),
@@ -22,7 +21,7 @@ pub fn determine_garbage(
     };
 
     for class in classes.values() {
-        marker.mark(class.java_class().as_ref())?;
+        marker.mark(&class.java_class())?;
         marker.mark_static_fields(class)?;
     }
 
@@ -30,7 +29,7 @@ pub fn determine_garbage(
         .values()
         .flat_map(|thread| thread.iter_frame().flat_map(|stack| stack.local_variables()))
     {
-        marker.mark(object.as_ref())?;
+        marker.mark(object)?;
     }
 
     for object in threads.values().filter_map(|thread| thread.java_thread()) {
@@ -38,21 +37,21 @@ pub fn determine_garbage(
     }
 
     for object in global_references.values() {
-        marker.mark(object.as_ref())?;
+        marker.mark(object)?;
     }
 
     for object in interned_strings {
-        marker.mark(object.as_ref())?;
+        marker.mark(object)?;
     }
 
     for object in all_class_instances.iter().filter(|object| root_identities.contains(&object.identity())) {
-        marker.mark(object.as_ref())?;
+        marker.mark(object)?;
     }
 
     // java.lang.ref: a weak reference is cleared once its referent is no longer strongly reachable
     if let Some(reference_class) = classes.get("java/lang/ref/Reference") {
         let referent = reference_class.definition.field("referent", "Ljava/lang/Object;", false).unwrap();
-        for mut object in marker.references {
+        for object in marker.references {
             if all_class_instances.contains(&object)
                 && let JavaValue::Object(Some(value)) = object.get_field(&*referent)?
                 && !marker.reachable_objects.contains(&value.identity())
@@ -80,7 +79,7 @@ struct Marker<'a> {
     reachable_objects: HashSet<usize>,
     classes: HashMap<String, MarkedClass>,
     // reachable java.lang.ref.Reference instances
-    references: Vec<Box<dyn ClassInstance>>,
+    references: Vec<Arc<dyn ClassInstance>>,
 }
 
 impl Marker<'_> {
@@ -91,19 +90,19 @@ impl Marker<'_> {
                 && is_reference_type(&field.descriptor())
                 && let JavaValue::Object(Some(value)) = class.definition.get_static_field(&*field)?
             {
-                self.mark(value.as_ref())?;
+                self.mark(&value)?;
             }
         }
         Ok(())
     }
 
-    fn mark(&mut self, root: &dyn ClassInstance) -> anyhow::Result<()> {
+    fn mark(&mut self, root: &Arc<dyn ClassInstance>) -> anyhow::Result<()> {
         if !self.reachable_objects.insert(root.identity()) {
             return Ok(());
         }
 
         // An explicit stack, since a chain of references can be longer than the native stack is deep
-        let mut pending = vec![clone_box(root)];
+        let mut pending = vec![root.clone()];
         while let Some(object) = pending.pop() {
             let mut mark_value = |value| {
                 if let JavaValue::Object(Some(value)) = value

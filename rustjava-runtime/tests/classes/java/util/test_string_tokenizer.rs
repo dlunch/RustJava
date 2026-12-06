@@ -77,16 +77,12 @@ async fn tok_01_constructors_and_utf16_delimiters() -> Result<()> {
         assert_eq!(JavaLangString::to_rust_string(&jvm, &token).await?, expected);
     }
 
-    let mut input_chars = jvm.instantiate_array("C", 5).await?;
-    jvm.store_array(
-        &mut input_chars,
-        0,
-        [b'a' as JavaChar, 0xD800, b'b' as JavaChar, 0xD800, b'c' as JavaChar],
-    )
-    .await?;
+    let input_chars = jvm.instantiate_array("C", 5).await?;
+    jvm.store_array(&input_chars, 0, [b'a' as JavaChar, 0xD800, b'b' as JavaChar, 0xD800, b'c' as JavaChar])
+        .await?;
     let utf16_input = jvm.new_class("java/lang/String", "([C)V", (input_chars,)).await?;
-    let mut delimiter_chars = jvm.instantiate_array("C", 1).await?;
-    jvm.store_array(&mut delimiter_chars, 0, [0xD800 as JavaChar]).await?;
+    let delimiter_chars = jvm.instantiate_array("C", 1).await?;
+    jvm.store_array(&delimiter_chars, 0, [0xD800 as JavaChar]).await?;
     let utf16_delimiter = jvm.new_class("java/lang/String", "([C)V", (delimiter_chars,)).await?;
     let tokenizer = jvm
         .new_class(

@@ -24,14 +24,14 @@ impl TestClass {
         }
     }
 
-    async fn init(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
-        jvm.put_field(&mut this, "TestClass", "ran", "Z", false).await?;
+    async fn init(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
+        jvm.put_field(&this, "TestClass", "ran", "Z", false).await?;
 
         Ok(())
     }
 
-    async fn run(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
-        jvm.put_field(&mut this, "TestClass", "ran", "Z", true).await?;
+    async fn run(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
+        jvm.put_field(&this, "TestClass", "ran", "Z", true).await?;
 
         Ok(())
     }
@@ -86,7 +86,7 @@ async fn test_thread_cldc_metadata_and_state() -> Result<()> {
         .await?;
 
     assert!(jvm.is_instance(&*thread, "java/lang/Runnable"));
-    let name: Box<dyn ClassInstance> = jvm
+    let name: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&thread, &thread.class_definition().name(), "getName", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &name).await?, "worker");
@@ -107,7 +107,7 @@ async fn test_thread_cldc_metadata_and_state() -> Result<()> {
             .await?,
         7
     );
-    let text: Box<dyn ClassInstance> = jvm
+    let text: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&thread, &thread.class_definition().name(), "toString", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &text).await?, "Thread[worker,7]");
@@ -162,7 +162,7 @@ async fn test_thread_jdk12_metadata_name_interrupt_and_daemon_state() -> Result<
         assert_eq!(flags, expected, "wrong flags for Thread.{name}{descriptor}");
     }
 
-    let original_name: Box<dyn ClassInstance> = jvm
+    let original_name: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&thread, &thread.class_definition().name(), "getName", "()Ljava/lang/String;", ())
         .await?;
     let result: Result<()> = jvm
@@ -178,7 +178,7 @@ async fn test_thread_jdk12_metadata_name_interrupt_and_daemon_state() -> Result<
         panic!("setName(null) must throw NullPointerException");
     };
     assert!(jvm.is_instance(&*exception, "java/lang/NullPointerException"));
-    let unchanged_name: Box<dyn ClassInstance> = jvm
+    let unchanged_name: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&thread, &thread.class_definition().name(), "getName", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(
@@ -190,7 +190,7 @@ async fn test_thread_jdk12_metadata_name_interrupt_and_daemon_state() -> Result<
     let _: () = jvm
         .invoke_virtual(&thread, &thread.class_definition().name(), "setName", "(Ljava/lang/String;)V", (renamed,))
         .await?;
-    let actual_name: Box<dyn ClassInstance> = jvm
+    let actual_name: Arc<dyn ClassInstance> = jvm
         .invoke_virtual(&thread, &thread.class_definition().name(), "getName", "()Ljava/lang/String;", ())
         .await?;
     assert_eq!(JavaLangString::to_rust_string(&jvm, &actual_name).await?, "renamed");
@@ -223,7 +223,7 @@ async fn test_thread_jdk12_metadata_name_interrupt_and_daemon_state() -> Result<
             .await?
     );
 
-    let current: Box<dyn ClassInstance> = jvm.invoke_static("java/lang/Thread", "currentThread", "()Ljava/lang/Thread;", ()).await?;
+    let current: Arc<dyn ClassInstance> = jvm.invoke_static("java/lang/Thread", "currentThread", "()Ljava/lang/Thread;", ()).await?;
     let _: () = jvm
         .invoke_virtual(&current, &current.class_definition().name(), "interrupt", "()V", ())
         .await?;

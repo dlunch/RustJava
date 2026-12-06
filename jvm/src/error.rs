@@ -1,13 +1,13 @@
 use alloc::{
-    boxed::Box,
     fmt::{self, Display, Formatter},
+    sync::Arc,
 };
 
 use crate::ClassInstance;
 
 #[derive(Debug)]
 pub enum JavaError {
-    JavaException(Box<dyn ClassInstance>),
+    JavaException(Arc<dyn ClassInstance>),
 }
 
 impl Display for JavaError {

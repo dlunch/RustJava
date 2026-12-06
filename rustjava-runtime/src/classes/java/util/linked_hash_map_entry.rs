@@ -35,30 +35,30 @@ impl LinkedHashMapEntry {
     }
 
     #[method]
-    async fn on_access(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, map: ClassInstanceRef<HashMap>) -> Result<()> {
-        let mut map: ClassInstanceRef<LinkedHashMap> = ClassInstanceRef::new(map.instance);
+    async fn on_access(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, map: ClassInstanceRef<HashMap>) -> Result<()> {
+        let map: ClassInstanceRef<LinkedHashMap> = ClassInstanceRef::new(map.instance);
         if !jvm.get_field::<bool>(&map, "java/util/LinkedHashMap", "accessOrder", "Z").await? {
             return Ok(());
         }
 
-        let mut header: ClassInstanceRef<Self> = jvm
+        let header: ClassInstanceRef<Self> = jvm
             .get_field(&map, "java/util/LinkedHashMap", "header", "Ljava/util/LinkedHashMap$Entry;")
             .await?;
-        let mut tail: ClassInstanceRef<Self> = jvm
+        let tail: ClassInstanceRef<Self> = jvm
             .get_field(&header, "java/util/LinkedHashMap$Entry", "before", "Ljava/util/LinkedHashMap$Entry;")
             .await?;
         if this.identity() == tail.identity() {
             return Ok(());
         }
 
-        let mut before: ClassInstanceRef<Self> = jvm
+        let before: ClassInstanceRef<Self> = jvm
             .get_field(&this, "java/util/LinkedHashMap$Entry", "before", "Ljava/util/LinkedHashMap$Entry;")
             .await?;
-        let mut after: ClassInstanceRef<Self> = jvm
+        let after: ClassInstanceRef<Self> = jvm
             .get_field(&this, "java/util/LinkedHashMap$Entry", "after", "Ljava/util/LinkedHashMap$Entry;")
             .await?;
         jvm.put_field(
-            &mut before,
+            &before,
             "java/util/LinkedHashMap$Entry",
             "after",
             "Ljava/util/LinkedHashMap$Entry;",
@@ -66,7 +66,7 @@ impl LinkedHashMapEntry {
         )
         .await?;
         jvm.put_field(
-            &mut after,
+            &after,
             "java/util/LinkedHashMap$Entry",
             "before",
             "Ljava/util/LinkedHashMap$Entry;",
@@ -75,7 +75,7 @@ impl LinkedHashMapEntry {
         .await?;
 
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/LinkedHashMap$Entry",
             "before",
             "Ljava/util/LinkedHashMap$Entry;",
@@ -83,7 +83,7 @@ impl LinkedHashMapEntry {
         )
         .await?;
         jvm.put_field(
-            &mut this,
+            &this,
             "java/util/LinkedHashMap$Entry",
             "after",
             "Ljava/util/LinkedHashMap$Entry;",
@@ -91,7 +91,7 @@ impl LinkedHashMapEntry {
         )
         .await?;
         jvm.put_field(
-            &mut tail,
+            &tail,
             "java/util/LinkedHashMap$Entry",
             "after",
             "Ljava/util/LinkedHashMap$Entry;",
@@ -99,7 +99,7 @@ impl LinkedHashMapEntry {
         )
         .await?;
         jvm.put_field(
-            &mut header,
+            &header,
             "java/util/LinkedHashMap$Entry",
             "before",
             "Ljava/util/LinkedHashMap$Entry;",
@@ -108,20 +108,20 @@ impl LinkedHashMapEntry {
         .await?;
 
         let mod_count: i32 = jvm.get_field(&map, "java/util/LinkedHashMap", "modCount", "I").await?;
-        jvm.put_field(&mut map, "java/util/LinkedHashMap", "modCount", "I", mod_count.wrapping_add(1))
+        jvm.put_field(&map, "java/util/LinkedHashMap", "modCount", "I", mod_count.wrapping_add(1))
             .await
     }
 
     #[method]
     async fn on_removal(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, _: ClassInstanceRef<HashMap>) -> Result<()> {
-        let mut before: ClassInstanceRef<Self> = jvm
+        let before: ClassInstanceRef<Self> = jvm
             .get_field(&this, "java/util/LinkedHashMap$Entry", "before", "Ljava/util/LinkedHashMap$Entry;")
             .await?;
-        let mut after: ClassInstanceRef<Self> = jvm
+        let after: ClassInstanceRef<Self> = jvm
             .get_field(&this, "java/util/LinkedHashMap$Entry", "after", "Ljava/util/LinkedHashMap$Entry;")
             .await?;
         jvm.put_field(
-            &mut before,
+            &before,
             "java/util/LinkedHashMap$Entry",
             "after",
             "Ljava/util/LinkedHashMap$Entry;",
@@ -129,7 +129,7 @@ impl LinkedHashMapEntry {
         )
         .await?;
         jvm.put_field(
-            &mut after,
+            &after,
             "java/util/LinkedHashMap$Entry",
             "before",
             "Ljava/util/LinkedHashMap$Entry;",

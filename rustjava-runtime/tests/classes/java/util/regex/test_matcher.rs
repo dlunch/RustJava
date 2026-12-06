@@ -44,17 +44,16 @@ impl SnapshotFailingCharSequence {
         }
     }
 
-    async fn init(jvm: &jvm::Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn init(jvm: &jvm::Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "SnapshotFailingCharSequence", "lengthCalls", "I", 0).await?;
-        jvm.put_field(&mut this, "SnapshotFailingCharSequence", "snapshotCalls", "I", 0).await?;
-        jvm.put_field(&mut this, "SnapshotFailingCharSequence", "failSnapshot", "Z", true).await
+        jvm.put_field(&this, "SnapshotFailingCharSequence", "lengthCalls", "I", 0).await?;
+        jvm.put_field(&this, "SnapshotFailingCharSequence", "snapshotCalls", "I", 0).await?;
+        jvm.put_field(&this, "SnapshotFailingCharSequence", "failSnapshot", "Z", true).await
     }
 
-    async fn length(jvm: &jvm::Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<i32> {
+    async fn length(jvm: &jvm::Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<i32> {
         let calls: i32 = jvm.get_field(&this, "SnapshotFailingCharSequence", "lengthCalls", "I").await?;
-        jvm.put_field(&mut this, "SnapshotFailingCharSequence", "lengthCalls", "I", calls + 1)
-            .await?;
+        jvm.put_field(&this, "SnapshotFailingCharSequence", "lengthCalls", "I", calls + 1).await?;
         Ok(1)
     }
 
@@ -72,9 +71,9 @@ impl SnapshotFailingCharSequence {
         Ok(ClassInstanceRef::new(this.instance))
     }
 
-    async fn to_string(jvm: &jvm::Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<String>> {
+    async fn to_string(jvm: &jvm::Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<String>> {
         let calls: i32 = jvm.get_field(&this, "SnapshotFailingCharSequence", "snapshotCalls", "I").await?;
-        jvm.put_field(&mut this, "SnapshotFailingCharSequence", "snapshotCalls", "I", calls + 1)
+        jvm.put_field(&this, "SnapshotFailingCharSequence", "snapshotCalls", "I", calls + 1)
             .await?;
         if jvm.get_field::<bool>(&this, "SnapshotFailingCharSequence", "failSnapshot", "Z").await? {
             Err(jvm.exception("java/lang/IllegalStateException", "snapshot requested").await)
@@ -745,8 +744,8 @@ async fn valid_find_start_resets_state_before_creating_an_input_snapshot() -> Re
     let class = Box::new(ClassDefinitionImpl::from_class_proto(SnapshotFailingCharSequence::as_proto(), runtime));
     jvm.register_class(class, None).await?;
 
-    let mut sequence: ClassInstanceRef<SnapshotFailingCharSequence> = jvm.new_class("SnapshotFailingCharSequence", "()V", ()).await?.into();
-    jvm.put_field(&mut sequence, "SnapshotFailingCharSequence", "failSnapshot", "Z", false)
+    let sequence: ClassInstanceRef<SnapshotFailingCharSequence> = jvm.new_class("SnapshotFailingCharSequence", "()V", ()).await?.into();
+    jvm.put_field(&sequence, "SnapshotFailingCharSequence", "failSnapshot", "Z", false)
         .await?;
     let input: ClassInstanceRef<CharSequence> = ClassInstanceRef::new(sequence.clone().instance);
     let source = JavaLangString::from_rust_string(&jvm, "a").await?;
@@ -777,8 +776,7 @@ async fn valid_find_start_resets_state_before_creating_an_input_snapshot() -> Re
         0
     );
 
-    jvm.put_field(&mut sequence, "SnapshotFailingCharSequence", "failSnapshot", "Z", true)
-        .await?;
+    jvm.put_field(&sequence, "SnapshotFailingCharSequence", "failSnapshot", "Z", true).await?;
     let result: Result<bool> = jvm.invoke_virtual(&matcher, "java/util/regex/Matcher", "find", "(I)Z", (0,)).await;
     let Err(JavaError::JavaException(exception)) = result else {
         panic!("snapshot failure must be observable");

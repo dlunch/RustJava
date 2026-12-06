@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, format};
+use alloc::{boxed::Box, format, sync::Arc};
 use core::time::Duration;
 
 use jvm::{ClassInstance, ClassInstanceRef, GlobalRef, Jvm, Result, runtime::JavaLangString};
@@ -111,7 +111,7 @@ impl Thread {
     async fn init_with_runnable_and_name(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         target: ClassInstanceRef<Runnable>,
         name: ClassInstanceRef<String>,
     ) -> Result<()> {
@@ -122,38 +122,37 @@ impl Thread {
         }
 
         let _: () = jvm.invoke_special(&this, "java/lang/Object", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/lang/Thread", "target", "Ljava/lang/Runnable;", target)
-            .await?;
-        jvm.put_field(&mut this, "java/lang/Thread", "name", "Ljava/lang/String;", name).await?;
-        jvm.put_field(&mut this, "java/lang/Thread", "priority", "I", 5i32).await?;
-        jvm.put_field(&mut this, "java/lang/Thread", "interrupted", "Z", false).await?;
-        jvm.put_field(&mut this, "java/lang/Thread", "started", "Z", false).await?;
-        jvm.put_field(&mut this, "java/lang/Thread", "alive", "Z", false).await?;
+        jvm.put_field(&this, "java/lang/Thread", "target", "Ljava/lang/Runnable;", target).await?;
+        jvm.put_field(&this, "java/lang/Thread", "name", "Ljava/lang/String;", name).await?;
+        jvm.put_field(&this, "java/lang/Thread", "priority", "I", 5i32).await?;
+        jvm.put_field(&this, "java/lang/Thread", "interrupted", "Z", false).await?;
+        jvm.put_field(&this, "java/lang/Thread", "started", "Z", false).await?;
+        jvm.put_field(&this, "java/lang/Thread", "alive", "Z", false).await?;
         let current_thread = jvm.current_java_thread();
         let daemon: bool = jvm.get_field(&current_thread, "java/lang/Thread", "daemon", "Z").await?;
-        jvm.put_field(&mut this, "java/lang/Thread", "daemon", "Z", daemon).await?;
+        jvm.put_field(&this, "java/lang/Thread", "daemon", "Z", daemon).await?;
 
         Ok(())
     }
 
     // rustjava internal
     #[method(constructor, private)]
-    async fn init_internal(jvm: &Jvm, context: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, internal: bool) -> Result<()> {
+    async fn init_internal(jvm: &Jvm, context: &mut RuntimeContext, this: ClassInstanceRef<Self>, internal: bool) -> Result<()> {
         tracing::debug!("java.lang.Thread::<init>({this:?}, {internal:?})");
 
         let id = context.current_task_id();
-        jvm.put_field(&mut this, "java/lang/Thread", "id", "J", id as i64).await?;
-        jvm.put_field(&mut this, "java/lang/Thread", "priority", "I", 5i32).await?;
-        jvm.put_field(&mut this, "java/lang/Thread", "interrupted", "Z", false).await?;
-        jvm.put_field(&mut this, "java/lang/Thread", "started", "Z", true).await?;
-        jvm.put_field(&mut this, "java/lang/Thread", "alive", "Z", internal).await?;
-        jvm.put_field(&mut this, "java/lang/Thread", "daemon", "Z", false).await?;
+        jvm.put_field(&this, "java/lang/Thread", "id", "J", id as i64).await?;
+        jvm.put_field(&this, "java/lang/Thread", "priority", "I", 5i32).await?;
+        jvm.put_field(&this, "java/lang/Thread", "interrupted", "Z", false).await?;
+        jvm.put_field(&this, "java/lang/Thread", "started", "Z", true).await?;
+        jvm.put_field(&this, "java/lang/Thread", "alive", "Z", internal).await?;
+        jvm.put_field(&this, "java/lang/Thread", "daemon", "Z", false).await?;
 
         Ok(())
     }
 
     #[method(public, synchronized)]
-    async fn start(jvm: &Jvm, context: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn start(jvm: &Jvm, context: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.lang.Thread::start({this:?})");
 
         let started: bool = jvm.get_field(&this, "java/lang/Thread", "started", "Z").await?;
@@ -194,7 +193,7 @@ impl Thread {
                                 (print_writer,),
                             )
                             .await?;
-                        let trace: Box<dyn ClassInstance> = self
+                        let trace: Arc<dyn ClassInstance> = self
                             .jvm
                             .invoke_virtual(&string_writer, "java/io/StringWriter", "toString", "()Ljava/lang/String;", [])
                             .await?;
@@ -208,11 +207,11 @@ impl Thread {
                     }
                 }
 
-                let mut this = (*self.this).clone();
+                let this = (*self.this).clone();
                 let cleanup = if let Err(error) = self.jvm.monitor_enter(&self.this).await {
                     Err(error)
                 } else {
-                    let alive_result = self.jvm.put_field(&mut this, "java/lang/Thread", "alive", "Z", false).await;
+                    let alive_result = self.jvm.put_field(&this, "java/lang/Thread", "alive", "Z", false).await;
                     let notify_result = if alive_result.is_ok() {
                         self.jvm.object_notify(&self.this, usize::MAX).await
                     } else {
@@ -230,8 +229,8 @@ impl Thread {
             }
         }
 
-        jvm.put_field(&mut this, "java/lang/Thread", "started", "Z", true).await?;
-        jvm.put_field(&mut this, "java/lang/Thread", "alive", "Z", true).await?;
+        jvm.put_field(&this, "java/lang/Thread", "started", "Z", true).await?;
+        jvm.put_field(&this, "java/lang/Thread", "alive", "Z", true).await?;
 
         let id: i32 = jvm.invoke_virtual(&this, "java/lang/Object", "hashCode", "()I", ()).await?;
 
@@ -321,14 +320,14 @@ impl Thread {
     }
 
     #[method(public, final)]
-    async fn set_name(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>, name: ClassInstanceRef<String>) -> Result<()> {
+    async fn set_name(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, name: ClassInstanceRef<String>) -> Result<()> {
         tracing::debug!("java.lang.Thread::setName({this:?}, {name:?})");
 
         if name.is_null() {
             return Err(jvm.exception("java/lang/NullPointerException", "name").await);
         }
 
-        jvm.put_field(&mut this, "java/lang/Thread", "name", "Ljava/lang/String;", name).await
+        jvm.put_field(&this, "java/lang/Thread", "name", "Ljava/lang/String;", name).await
     }
 
     #[method(public, final)]
@@ -338,9 +337,9 @@ impl Thread {
     }
 
     #[method(public)]
-    async fn interrupt(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn interrupt(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.lang.Thread::interrupt({this:?})");
-        jvm.interrupt_java_thread(&mut this).await
+        jvm.interrupt_java_thread(&this).await
     }
 
     #[method(public)]
@@ -392,20 +391,20 @@ impl Thread {
     }
 
     #[method(public, final)]
-    async fn set_priority(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Thread>, new_priority: i32) -> Result<()> {
+    async fn set_priority(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Thread>, new_priority: i32) -> Result<()> {
         tracing::debug!("java.lang.Thread::setPriority({this:?}, {new_priority:?})");
 
         if !(1..=10).contains(&new_priority) {
             return Err(jvm.exception("java/lang/IllegalArgumentException", "priority out of range").await);
         }
 
-        jvm.put_field(&mut this, "java/lang/Thread", "priority", "I", new_priority).await?;
+        jvm.put_field(&this, "java/lang/Thread", "priority", "I", new_priority).await?;
 
         Ok(())
     }
 
     #[method(public, final)]
-    async fn set_daemon(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Thread>, daemon: bool) -> Result<()> {
+    async fn set_daemon(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Thread>, daemon: bool) -> Result<()> {
         tracing::debug!("java.lang.Thread::setDaemon({this:?}, {daemon:?})");
 
         let alive: bool = jvm.get_field(&this, "java/lang/Thread", "alive", "Z").await?;
@@ -413,7 +412,7 @@ impl Thread {
             return Err(jvm.exception("java/lang/IllegalThreadStateException", "thread is active").await);
         }
 
-        jvm.put_field(&mut this, "java/lang/Thread", "daemon", "Z", daemon).await
+        jvm.put_field(&this, "java/lang/Thread", "daemon", "Z", daemon).await
     }
 
     #[method(public, final)]

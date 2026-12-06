@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, string::String as RustString, vec::Vec};
+use alloc::{string::String as RustString, sync::Arc, vec::Vec};
 
 use jvm::{Array, ClassInstance, ClassInstanceRef, JavaChar, Jvm, Result, runtime::JavaLangString};
 use jvm_class_proto::{java_class, java_methods};
@@ -46,7 +46,7 @@ impl OutputStreamWriter {
     async fn init_with_encoding(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         out: ClassInstanceRef<OutputStream>,
         encoding: ClassInstanceRef<String>,
     ) -> Result<()> {
@@ -58,11 +58,11 @@ impl OutputStreamWriter {
         Self::validate_encoding(jvm, &encoding).await?;
 
         let _: () = jvm.invoke_special(&this, "java/io/Writer", "<init>", "()V", ()).await?;
-        jvm.put_field(&mut this, "java/io/OutputStreamWriter", "out", "Ljava/io/OutputStream;", out)
+        jvm.put_field(&this, "java/io/OutputStreamWriter", "out", "Ljava/io/OutputStream;", out)
             .await?;
-        jvm.put_field(&mut this, "java/io/OutputStreamWriter", "encoding", "Ljava/lang/String;", encoding)
+        jvm.put_field(&this, "java/io/OutputStreamWriter", "encoding", "Ljava/lang/String;", encoding)
             .await?;
-        jvm.put_field(&mut this, "java/io/OutputStreamWriter", "hasPendingHighSurrogate", "Z", false)
+        jvm.put_field(&this, "java/io/OutputStreamWriter", "hasPendingHighSurrogate", "Z", false)
             .await?;
 
         Ok(())
@@ -86,7 +86,7 @@ impl OutputStreamWriter {
     async fn write(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         chars: ClassInstanceRef<Array<JavaChar>>,
         off: i32,
         len: i32,
@@ -106,16 +106,16 @@ impl OutputStreamWriter {
         if has_pending {
             let pending: JavaChar = jvm.get_field(&this, "java/io/OutputStreamWriter", "pendingHighSurrogate", "C").await?;
             utf16.insert(0, pending);
-            jvm.put_field(&mut this, "java/io/OutputStreamWriter", "hasPendingHighSurrogate", "Z", false)
+            jvm.put_field(&this, "java/io/OutputStreamWriter", "hasPendingHighSurrogate", "Z", false)
                 .await?;
         }
         if utf16.last().is_some_and(|value| (0xd800..=0xdbff).contains(value)) {
             let Some(pending) = utf16.pop() else {
                 return Ok(());
             };
-            jvm.put_field(&mut this, "java/io/OutputStreamWriter", "pendingHighSurrogate", "C", pending)
+            jvm.put_field(&this, "java/io/OutputStreamWriter", "pendingHighSurrogate", "C", pending)
                 .await?;
-            jvm.put_field(&mut this, "java/io/OutputStreamWriter", "hasPendingHighSurrogate", "Z", true)
+            jvm.put_field(&this, "java/io/OutputStreamWriter", "hasPendingHighSurrogate", "Z", true)
                 .await?;
         }
         if utf16.is_empty() {
@@ -133,10 +133,10 @@ impl OutputStreamWriter {
             encoding_rs::EUC_KR.encode(&value).0.into_owned()
         };
 
-        let mut java_bytes = jvm.instantiate_array("B", bytes.len()).await?;
-        jvm.store_array(&mut java_bytes, 0, bytes.into_iter().map(|value| value as i8)).await?;
+        let java_bytes = jvm.instantiate_array("B", bytes.len()).await?;
+        jvm.store_array(&java_bytes, 0, bytes.into_iter().map(|value| value as i8)).await?;
 
-        let out: Box<dyn ClassInstance> = jvm
+        let out: Arc<dyn ClassInstance> = jvm
             .get_field(&this, "java/io/OutputStreamWriter", "out", "Ljava/io/OutputStream;")
             .await?;
         jvm.invoke_virtual(&out, "java/io/OutputStream", "write", "([B)V", (java_bytes,)).await
@@ -145,28 +145,28 @@ impl OutputStreamWriter {
     #[method(public)]
     async fn flush(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.io.OutputStreamWriter::flush({this:?})");
-        let out: Box<dyn ClassInstance> = jvm
+        let out: Arc<dyn ClassInstance> = jvm
             .get_field(&this, "java/io/OutputStreamWriter", "out", "Ljava/io/OutputStream;")
             .await?;
         jvm.invoke_virtual(&out, "java/io/OutputStream", "flush", "()V", ()).await
     }
 
     #[method(public)]
-    async fn close(jvm: &Jvm, _: &mut RuntimeContext, mut this: ClassInstanceRef<Self>) -> Result<()> {
+    async fn close(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<()> {
         tracing::debug!("java.io.OutputStreamWriter::close({this:?})");
 
         let has_pending: bool = jvm.get_field(&this, "java/io/OutputStreamWriter", "hasPendingHighSurrogate", "Z").await?;
         if has_pending {
-            jvm.put_field(&mut this, "java/io/OutputStreamWriter", "hasPendingHighSurrogate", "Z", false)
+            jvm.put_field(&this, "java/io/OutputStreamWriter", "hasPendingHighSurrogate", "Z", false)
                 .await?;
-            let mut replacement = jvm.instantiate_array("C", 1).await?;
-            jvm.store_array(&mut replacement, 0, ['?' as JavaChar]).await?;
+            let replacement = jvm.instantiate_array("C", 1).await?;
+            jvm.store_array(&replacement, 0, ['?' as JavaChar]).await?;
             let _: () = jvm
                 .invoke_virtual(&this, "java/io/OutputStreamWriter", "write", "([CII)V", (replacement, 0, 1))
                 .await?;
         }
 
-        let out: Box<dyn ClassInstance> = jvm
+        let out: Arc<dyn ClassInstance> = jvm
             .get_field(&this, "java/io/OutputStreamWriter", "out", "Ljava/io/OutputStream;")
             .await?;
         jvm.invoke_virtual(&out, "java/io/OutputStream", "close", "()V", ()).await

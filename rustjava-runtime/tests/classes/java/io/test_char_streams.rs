@@ -175,8 +175,8 @@ async fn cr_03_cr_04_char_array_reader_contract() -> Result<()> {
     };
     assert!(jvm.is_instance(&*exception, "java/lang/IllegalArgumentException"));
 
-    let mut chars = jvm.instantiate_array("C", 1).await?;
-    jvm.store_array(&mut chars, 0, ['X' as JavaChar]).await?;
+    let chars = jvm.instantiate_array("C", 1).await?;
+    jvm.store_array(&chars, 0, ['X' as JavaChar]).await?;
     let default_reader = jvm.new_class("java/io/CharArrayReader", "([C)V", (chars,)).await?;
     assert_eq!(
         jvm.invoke_virtual::<_, i32>(&default_reader, &default_reader.class_definition().name(), "read", "()I", ())
@@ -184,9 +184,9 @@ async fn cr_03_cr_04_char_array_reader_contract() -> Result<()> {
         'X' as i32
     );
 
-    let mut chars = jvm.instantiate_array("C", 5).await?;
+    let chars = jvm.instantiate_array("C", 5).await?;
     jvm.store_array(
-        &mut chars,
+        &chars,
         0,
         ['0' as JavaChar, 'A' as JavaChar, 'B' as JavaChar, 'C' as JavaChar, '4' as JavaChar],
     )
@@ -301,8 +301,8 @@ async fn cw_01_cw_02_char_array_writer_contract() -> Result<()> {
     let _: () = jvm
         .invoke_virtual(&writer, &writer.class_definition().name(), "write", "(I)V", ('A' as i32,))
         .await?;
-    let mut chars = jvm.instantiate_array("C", 4).await?;
-    jvm.store_array(&mut chars, 0, ['0' as JavaChar, 'B' as JavaChar, 'C' as JavaChar, '3' as JavaChar])
+    let chars = jvm.instantiate_array("C", 4).await?;
+    jvm.store_array(&chars, 0, ['0' as JavaChar, 'B' as JavaChar, 'C' as JavaChar, '3' as JavaChar])
         .await?;
     let _: () = jvm
         .invoke_virtual(&writer, &writer.class_definition().name(), "write", "([CII)V", (chars.clone(), 1, 2))
@@ -338,8 +338,8 @@ async fn cw_01_cw_02_char_array_writer_contract() -> Result<()> {
         jvm.load_array::<JavaChar>(&copy, 0, 5).await?,
         ['A' as JavaChar, 'B' as JavaChar, 'C' as JavaChar, 'D' as JavaChar, 'E' as JavaChar]
     );
-    let mut copy = copy;
-    jvm.store_array(&mut copy, 0, ['Z' as JavaChar]).await?;
+    let copy = copy;
+    jvm.store_array(&copy, 0, ['Z' as JavaChar]).await?;
 
     let string: ClassInstanceRef<String> = jvm
         .invoke_virtual(&writer, &writer.class_definition().name(), "toString", "()Ljava/lang/String;", ())

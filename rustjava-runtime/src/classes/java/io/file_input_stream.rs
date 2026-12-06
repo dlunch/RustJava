@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, vec};
+use alloc::{sync::Arc, vec};
 
 use jvm::{Array, ClassInstance, ClassInstanceRef, Jvm, Result, runtime::JavaLangString};
 use jvm_class_proto::{java_class, java_methods};
@@ -24,7 +24,7 @@ impl FileInputStream {
             return Err(jvm.exception("java/lang/NullPointerException", "argument is null").await);
         }
 
-        let path: Box<dyn ClassInstance> = jvm.invoke_virtual(&file, "java/io/File", "getPath", "()Ljava/lang/String;", ()).await?;
+        let path: Arc<dyn ClassInstance> = jvm.invoke_virtual(&file, "java/io/File", "getPath", "()Ljava/lang/String;", ()).await?;
         let path = JavaLangString::to_rust_string(jvm, &path).await?;
 
         let fd = context
@@ -53,7 +53,7 @@ impl FileInputStream {
     async fn init_with_file_descriptor(
         jvm: &Jvm,
         _: &mut RuntimeContext,
-        mut this: ClassInstanceRef<Self>,
+        this: ClassInstanceRef<Self>,
         fd: ClassInstanceRef<FileDescriptor>,
     ) -> Result<()> {
         tracing::debug!("java.io.FileInputStream::<init>({this:?}, {fd:?})");
@@ -63,7 +63,7 @@ impl FileInputStream {
 
         let _: () = jvm.invoke_special(&this, "java/io/InputStream", "<init>", "()V", ()).await?;
 
-        jvm.put_field(&mut this, "java/io/FileInputStream", "fd", "Ljava/io/FileDescriptor;", fd)
+        jvm.put_field(&this, "java/io/FileInputStream", "fd", "Ljava/io/FileDescriptor;", fd)
             .await?;
 
         Ok(())
@@ -94,7 +94,7 @@ impl FileInputStream {
         jvm: &Jvm,
         context: &mut RuntimeContext,
         this: ClassInstanceRef<Self>,
-        mut buf: ClassInstanceRef<Array<i8>>,
+        buf: ClassInstanceRef<Array<i8>>,
         offset: i32,
         length: i32,
     ) -> Result<i32> {
@@ -119,7 +119,7 @@ impl FileInputStream {
             return Ok(-1);
         }
 
-        jvm.array_raw_buffer_mut(&mut buf).await?.write(offset as _, &rust_buf[..read])?;
+        buf.as_array_instance().unwrap().write(offset as _, &rust_buf[..read])?;
 
         Ok(read as _)
     }
