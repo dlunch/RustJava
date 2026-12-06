@@ -65,32 +65,18 @@ impl ArrayClassInstanceImpl {
         }
     }
 
-    fn write_primitive(&self, value: JavaValue, raw: &mut [u8]) {
-        match self.inner.element_type {
-            JavaType::Boolean => raw[0] = bool::from(value) as u8,
-            JavaType::Byte => raw[0] = i8::from(value) as u8,
-            JavaType::Char => raw.copy_from_slice(&u16::from(value).to_le_bytes()),
-            JavaType::Short => raw.copy_from_slice(&i16::from(value).to_le_bytes()),
-            JavaType::Int => raw.copy_from_slice(&i32::from(value).to_le_bytes()),
-            JavaType::Long => raw.copy_from_slice(&i64::from(value).to_le_bytes()),
-            JavaType::Float => raw.copy_from_slice(&f32::from(value).to_le_bytes()),
-            JavaType::Double => raw.copy_from_slice(&f64::from(value).to_le_bytes()),
-            _ => unreachable!(),
+    fn store_primitives<const N: usize>(bytes: &mut [u8], offset: usize, values: Box<[JavaValue]>, encode: impl Fn(JavaValue) -> [u8; N]) {
+        let raw = &mut bytes[offset * N..(offset + values.len()) * N];
+        let (elements, _) = raw.as_chunks_mut::<N>();
+        for (element, value) in elements.iter_mut().zip(values.into_vec()) {
+            *element = encode(value);
         }
     }
 
-    fn read_primitive(&self, raw: &[u8]) -> JavaValue {
-        match self.inner.element_type {
-            JavaType::Boolean => JavaValue::Boolean(raw[0] != 0),
-            JavaType::Byte => JavaValue::Byte(raw[0] as i8),
-            JavaType::Char => JavaValue::Char(u16::from_le_bytes(raw.try_into().unwrap())),
-            JavaType::Short => JavaValue::Short(i16::from_le_bytes(raw.try_into().unwrap())),
-            JavaType::Int => JavaValue::Int(i32::from_le_bytes(raw.try_into().unwrap())),
-            JavaType::Long => JavaValue::Long(i64::from_le_bytes(raw.try_into().unwrap())),
-            JavaType::Float => JavaValue::Float(f32::from_le_bytes(raw.try_into().unwrap())),
-            JavaType::Double => JavaValue::Double(f64::from_le_bytes(raw.try_into().unwrap())),
-            _ => unreachable!(),
-        }
+    fn load_primitives<const N: usize>(bytes: &[u8], offset: usize, length: usize, decode: impl Fn([u8; N]) -> JavaValue) -> Vec<JavaValue> {
+        let raw = &bytes[offset * N..offset * N + length * N];
+        let (elements, _) = raw.as_chunks::<N>();
+        elements.iter().map(|&element| decode(element)).collect()
     }
 }
 
@@ -147,14 +133,17 @@ impl ClassInstance for ArrayClassInstanceImpl {
 impl ArrayClassInstance for ArrayClassInstanceImpl {
     fn store(&mut self, offset: usize, values: Box<[JavaValue]>) -> Result<()> {
         match &mut *self.inner.elements.write() {
-            ArrayElements::Primitive(x) => {
-                let element_size = Self::primitive_element_size(&self.inner.element_type);
-                let raw = &mut x[offset * element_size..(offset + values.len()) * element_size];
-
-                for (value, raw) in values.into_vec().into_iter().zip(raw.chunks_exact_mut(element_size)) {
-                    self.write_primitive(value, raw);
-                }
-            }
+            ArrayElements::Primitive(x) => match self.inner.element_type {
+                JavaType::Boolean => Self::store_primitives(x, offset, values, |value| [bool::from(value) as u8]),
+                JavaType::Byte => Self::store_primitives(x, offset, values, |value| i8::from(value).to_le_bytes()),
+                JavaType::Char => Self::store_primitives(x, offset, values, |value| u16::from(value).to_le_bytes()),
+                JavaType::Short => Self::store_primitives(x, offset, values, |value| i16::from(value).to_le_bytes()),
+                JavaType::Int => Self::store_primitives(x, offset, values, |value| i32::from(value).to_le_bytes()),
+                JavaType::Long => Self::store_primitives(x, offset, values, |value| i64::from(value).to_le_bytes()),
+                JavaType::Float => Self::store_primitives(x, offset, values, |value| f32::from(value).to_le_bytes()),
+                JavaType::Double => Self::store_primitives(x, offset, values, |value| f64::from(value).to_le_bytes()),
+                _ => unreachable!(),
+            },
             ArrayElements::NonPrimitive(x) => {
                 x.splice(offset..offset + values.len(), values.into_vec());
             }
@@ -165,12 +154,17 @@ impl ArrayClassInstance for ArrayClassInstanceImpl {
 
     fn load(&self, offset: usize, length: usize) -> Result<Vec<JavaValue>> {
         Ok(match &*self.inner.elements.read() {
-            ArrayElements::Primitive(x) => {
-                let element_size = Self::primitive_element_size(&self.inner.element_type);
-                let values_raw = &x[offset * element_size..offset * element_size + length * element_size];
-
-                values_raw.chunks_exact(element_size).map(|raw| self.read_primitive(raw)).collect()
-            }
+            ArrayElements::Primitive(x) => match self.inner.element_type {
+                JavaType::Boolean => Self::load_primitives(x, offset, length, |bytes| JavaValue::Boolean(u8::from_le_bytes(bytes) != 0)),
+                JavaType::Byte => Self::load_primitives(x, offset, length, |bytes| JavaValue::Byte(i8::from_le_bytes(bytes))),
+                JavaType::Char => Self::load_primitives(x, offset, length, |bytes| JavaValue::Char(u16::from_le_bytes(bytes))),
+                JavaType::Short => Self::load_primitives(x, offset, length, |bytes| JavaValue::Short(i16::from_le_bytes(bytes))),
+                JavaType::Int => Self::load_primitives(x, offset, length, |bytes| JavaValue::Int(i32::from_le_bytes(bytes))),
+                JavaType::Long => Self::load_primitives(x, offset, length, |bytes| JavaValue::Long(i64::from_le_bytes(bytes))),
+                JavaType::Float => Self::load_primitives(x, offset, length, |bytes| JavaValue::Float(f32::from_le_bytes(bytes))),
+                JavaType::Double => Self::load_primitives(x, offset, length, |bytes| JavaValue::Double(f64::from_le_bytes(bytes))),
+                _ => unreachable!(),
+            },
             ArrayElements::NonPrimitive(x) => x[offset..offset + length].to_vec(),
         })
     }
