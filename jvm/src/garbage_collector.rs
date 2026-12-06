@@ -16,7 +16,7 @@ pub fn determine_garbage(
 ) -> anyhow::Result<Vec<Box<dyn ClassInstance>>> {
     let mut marker = Marker {
         registry: classes,
-        reachable_objects: HashSet::new(),
+        reachable_objects: HashSet::with_capacity(all_class_instances.len()),
         classes: HashMap::new(),
         references: Vec::new(),
     };
@@ -123,11 +123,10 @@ impl Marker<'_> {
                 continue;
             }
 
-            if !self.classes.contains_key(&*name) {
-                let class = MarkedClass::new(&*class_definition, self.registry);
-                self.classes.insert(name.clone().into_owned(), class);
-            }
-            let class = &self.classes[&*name];
+            let class = self
+                .classes
+                .entry_ref(&*name)
+                .or_insert_with(|| MarkedClass::new(&*class_definition, self.registry));
             if class.is_reference {
                 self.references.push(object.clone());
             }
