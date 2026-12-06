@@ -32,7 +32,7 @@ pub trait Runtime: Sync + Send {
     async fn unlink(&self, path: &str) -> IOResult<()>;
     async fn metadata(&self, path: &str) -> IOResult<FileStat>;
 
-    async fn find_rustjar_class(self: Arc<Self>, jvm: &Jvm, classpath: &str, class: &str) -> JvmResult<Option<Box<dyn ClassDefinition>>>;
-    async fn define_class(&self, jvm: &Jvm, data: &[u8]) -> JvmResult<Box<dyn ClassDefinition>>;
-    async fn define_array_class(&self, jvm: &Jvm, element_type_name: &str) -> JvmResult<Box<dyn ClassDefinition>>;
+    async fn find_rustjar_class(self: Arc<Self>, jvm: &Jvm, classpath: &str, class: &str) -> JvmResult<Option<Arc<dyn ClassDefinition>>>;
+    async fn define_class(&self, jvm: &Jvm, data: &[u8]) -> JvmResult<Arc<dyn ClassDefinition>>;
+    async fn define_array_class(&self, jvm: &Jvm, element_type_name: &str) -> JvmResult<Arc<dyn ClassDefinition>>;
 }

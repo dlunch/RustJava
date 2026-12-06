@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, string::String, sync::Arc, vec::Vec};
+use alloc::{string::String, sync::Arc, vec::Vec};
 
 use bytemuck::cast_vec;
 
@@ -27,7 +27,7 @@ impl JavaLangClass {
         }
     }
 
-    pub async fn to_rust_class(jvm: &Jvm, this: &(impl AsClassInstance + Sync + ?Sized)) -> Result<Box<dyn ClassDefinition>> {
+    pub async fn to_rust_class(jvm: &Jvm, this: &(impl AsClassInstance + Sync + ?Sized)) -> Result<Arc<dyn ClassDefinition>> {
         let class_name = Self::name(jvm, this).await?;
         if let Some(class) = jvm.get_class(&class_name) {
             Ok(class.definition)
@@ -38,7 +38,7 @@ impl JavaLangClass {
 
     pub async fn from_rust_class(
         jvm: &Jvm,
-        rust_class: Box<dyn ClassDefinition>,
+        rust_class: &dyn ClassDefinition,
         class_loader: Option<Arc<dyn ClassInstance>>,
     ) -> Result<Arc<dyn ClassInstance>> {
         let java_class = jvm.new_class("java/lang/Class", "()V", ()).await?;

@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, collections::BTreeMap, sync::Arc, vec, vec::Vec};
+use alloc::{collections::BTreeMap, sync::Arc, vec, vec::Vec};
 
 use jvm::{Array, ClassInstanceRef, JavaError, Jvm, Result, runtime::JavaLangString};
 use jvm_bytecode::ClassDefinitionImpl;
@@ -333,7 +333,7 @@ async fn collection_contract_fixture_jvm() -> Result<Jvm> {
         StatefulMapEntry::as_proto(),
         ThrowingMap::as_proto(),
     ] {
-        jvm.register_class(Box::new(ClassDefinitionImpl::from_class_proto(proto, runtime.clone())), None)
+        jvm.register_class(Arc::new(ClassDefinitionImpl::from_class_proto(proto, runtime.clone())), None)
             .await?;
     }
 

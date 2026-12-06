@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, collections::BTreeMap, sync::Arc, vec};
+use alloc::{collections::BTreeMap, sync::Arc, vec};
 
 use jvm::{ClassInstance, ClassInstanceRef, JavaError, Jvm, Result, runtime::JavaLangString};
 use jvm_bytecode::ClassDefinitionImpl;
@@ -42,7 +42,7 @@ async fn test_thread() -> Result<()> {
     let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime.clone()).await?;
 
-    let class = Box::new(ClassDefinitionImpl::from_class_proto(TestClass::as_proto(), runtime.clone()));
+    let class = Arc::new(ClassDefinitionImpl::from_class_proto(TestClass::as_proto(), runtime.clone()));
     jvm.register_class(class, None).await?;
 
     let test_class = jvm.new_class("TestClass", "()V", ()).await?;
@@ -77,7 +77,7 @@ async fn test_thread_cldc_metadata_and_state() -> Result<()> {
     let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime.clone()).await?;
 
-    let class = Box::new(ClassDefinitionImpl::from_class_proto(TestClass::as_proto(), runtime.clone()));
+    let class = Arc::new(ClassDefinitionImpl::from_class_proto(TestClass::as_proto(), runtime.clone()));
     jvm.register_class(class, None).await?;
     let target = jvm.new_class("TestClass", "()V", ()).await?;
     let name = JavaLangString::from_rust_string(&jvm, "worker").await?;

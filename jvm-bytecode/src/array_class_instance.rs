@@ -19,14 +19,14 @@ enum ArrayElements {
 }
 
 pub struct ArrayClassInstanceImpl {
-    class: Box<dyn ClassDefinition>,
+    class: Arc<ArrayClassDefinitionImpl>,
     length: usize,
     element_type: JavaType,
     elements: RwLock<ArrayElements>,
 }
 
 impl ArrayClassInstanceImpl {
-    pub fn new(class: &ArrayClassDefinitionImpl, length: usize) -> Self {
+    pub fn new(class: Arc<ArrayClassDefinitionImpl>, length: usize) -> Self {
         let element_type = JavaType::parse(&class.element_type_name());
 
         let elements = if matches!(element_type, JavaType::Class(_) | JavaType::Array(_)) {
@@ -38,7 +38,7 @@ impl ArrayClassInstanceImpl {
         };
 
         Self {
-            class: Box::new(class.clone()),
+            class,
             length,
             element_type,
             elements: RwLock::new(elements),
@@ -91,7 +91,7 @@ impl ClassInstance for ArrayClassInstanceImpl {
         }))
     }
 
-    fn class_definition(&self) -> Box<dyn ClassDefinition> {
+    fn class_definition(&self) -> Arc<dyn ClassDefinition> {
         self.class.clone()
     }
 

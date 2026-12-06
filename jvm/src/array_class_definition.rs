@@ -7,7 +7,6 @@ use alloc::{
     vec,
     vec::Vec,
 };
-use dyn_clone::clone_trait_object;
 use jvm_types::ClassAccessFlags;
 
 use crate::{Jvm, Result, class_definition::ClassDefinition, class_instance::ClassInstance, field::Field, method::Method, value::JavaValue};
@@ -15,13 +14,11 @@ use crate::{Jvm, Result, class_definition::ClassDefinition, class_instance::Clas
 #[async_trait::async_trait]
 pub trait ArrayClassDefinition: ClassDefinition {
     fn element_type_name(&self) -> Cow<'_, str>;
-    async fn instantiate_array(&self, jvm: &Jvm, length: usize) -> Result<Arc<dyn ClassInstance>>;
+    async fn instantiate_array(self: Arc<Self>, jvm: &Jvm, length: usize) -> Result<Arc<dyn ClassInstance>>;
 }
 
-clone_trait_object!(ArrayClassDefinition);
-
 #[async_trait::async_trait]
-impl<T: ArrayClassDefinition> ClassDefinition for T {
+impl<T: ArrayClassDefinition + 'static> ClassDefinition for T {
     fn name(&self) -> Cow<'_, str> {
         format!("[{}", self.element_type_name()).into()
     }
@@ -38,7 +35,7 @@ impl<T: ArrayClassDefinition> ClassDefinition for T {
         ClassAccessFlags::PUBLIC | ClassAccessFlags::FINAL
     }
 
-    async fn instantiate(&self, _: &Jvm) -> Result<Arc<dyn ClassInstance>> {
+    async fn instantiate(self: Arc<Self>, _: &Jvm) -> Result<Arc<dyn ClassInstance>> {
         panic!("Cannot instantiate array class")
     }
 
@@ -62,11 +59,11 @@ impl<T: ArrayClassDefinition> ClassDefinition for T {
         panic!("Array classes do not have static fields")
     }
 
-    fn put_static_field(&mut self, _field: &dyn Field, _value: JavaValue) -> Result<()> {
+    fn put_static_field(&self, _field: &dyn Field, _value: JavaValue) -> Result<()> {
         panic!("Array classes do not have static fields")
     }
 
-    fn as_array_class_definition(&self) -> Option<&dyn ArrayClassDefinition> {
+    fn into_array_class_definition(self: Arc<Self>) -> Option<Arc<dyn ArrayClassDefinition>> {
         Some(self)
     }
 }

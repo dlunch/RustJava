@@ -263,20 +263,20 @@ impl Runtime for MemoryRuntime {
         })
     }
 
-    async fn find_rustjar_class(self: Arc<Self>, _jvm: &Jvm, classpath: &str, class: &str) -> Result<Option<Box<dyn ClassDefinition>>> {
+    async fn find_rustjar_class(self: Arc<Self>, _jvm: &Jvm, classpath: &str, class: &str) -> Result<Option<Arc<dyn ClassDefinition>>> {
         if classpath == RT_RUSTJAR
             && let Some(proto) = get_runtime_class_proto(class)
         {
-            return Ok(Some(Box::new(ClassDefinitionImpl::from_class_proto(proto, self))));
+            return Ok(Some(Arc::new(ClassDefinitionImpl::from_class_proto(proto, self))));
         }
         Ok(None)
     }
 
-    async fn define_class(&self, jvm: &Jvm, data: &[u8]) -> Result<Box<dyn ClassDefinition>> {
+    async fn define_class(&self, jvm: &Jvm, data: &[u8]) -> Result<Arc<dyn ClassDefinition>> {
         self.classes.define_class(jvm, data).await
     }
 
-    async fn define_array_class(&self, jvm: &Jvm, element_type_name: &str) -> Result<Box<dyn ClassDefinition>> {
+    async fn define_array_class(&self, jvm: &Jvm, element_type_name: &str) -> Result<Arc<dyn ClassDefinition>> {
         self.classes.define_array_class(jvm, element_type_name).await
     }
 }

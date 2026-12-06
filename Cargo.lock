@@ -387,7 +387,6 @@ dependencies = [
  "async-recursion",
  "async-trait",
  "bytemuck",
- "dyn-clone",
  "dyn-hash",
  "event-listener",
  "hashbrown",

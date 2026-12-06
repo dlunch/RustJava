@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, collections::BTreeMap, sync::Arc, vec, vec::Vec};
+use alloc::{collections::BTreeMap, sync::Arc, vec, vec::Vec};
 use core::time::Duration;
 
 use jvm::{Array, ClassInstanceRef, JavaChar, JavaError, Jvm, Result, runtime::JavaLangString};
@@ -175,12 +175,12 @@ async fn buffered_reader(
     let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime.clone()).await?;
     jvm.register_class(
-        Box::new(ClassDefinitionImpl::from_class_proto(ChunkedReader::as_proto(), runtime.clone())),
+        Arc::new(ClassDefinitionImpl::from_class_proto(ChunkedReader::as_proto(), runtime.clone())),
         None,
     )
     .await?;
     jvm.register_class(
-        Box::new(ClassDefinitionImpl::from_class_proto(ReadRunner::as_proto(), runtime.clone())),
+        Arc::new(ClassDefinitionImpl::from_class_proto(ReadRunner::as_proto(), runtime.clone())),
         None,
     )
     .await?;

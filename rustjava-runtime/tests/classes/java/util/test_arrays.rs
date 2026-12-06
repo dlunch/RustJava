@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, collections::BTreeMap, sync::Arc, vec};
+use alloc::{collections::BTreeMap, sync::Arc, vec};
 
 use jvm::{Array, ClassInstanceRef, JavaChar, JavaError, Jvm, Result, runtime::JavaLangString};
 use jvm_bytecode::ClassDefinitionImpl;
@@ -142,7 +142,7 @@ async fn arrays_object_test_jvm() -> Result<Jvm> {
     let runtime = Arc::new(TestRuntime::new(BTreeMap::new()));
     let jvm = create_test_jvm(runtime.clone()).await?;
     for proto in [ArraysSortValue::as_proto(), ArraysComparator::as_proto(), ArraysEqualsProbe::as_proto()] {
-        jvm.register_class(Box::new(ClassDefinitionImpl::from_class_proto(proto, runtime.clone())), None)
+        jvm.register_class(Arc::new(ClassDefinitionImpl::from_class_proto(proto, runtime.clone())), None)
             .await?;
     }
     Ok(jvm)

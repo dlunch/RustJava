@@ -11,7 +11,6 @@ anyhow = { workspace = true }
 async-recursion = { workspace = true }
 async-trait = { workspace = true }
 bytemuck = { workspace = true }
-dyn-clone = { workspace = true }
 dyn-hash = { workspace = true }
 hashbrown = { workspace = true }
 parking_lot = { workspace = true }

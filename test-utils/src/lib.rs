@@ -306,20 +306,20 @@ impl Runtime for TestRuntime {
         }
     }
 
-    async fn find_rustjar_class(self: Arc<Self>, _jvm: &Jvm, classpath: &str, class: &str) -> jvm::Result<Option<Box<dyn ClassDefinition>>> {
+    async fn find_rustjar_class(self: Arc<Self>, _jvm: &Jvm, classpath: &str, class: &str) -> jvm::Result<Option<Arc<dyn ClassDefinition>>> {
         if classpath == RT_RUSTJAR {
             let proto = get_runtime_class_proto(class);
             if let Some(proto) = proto {
-                return Ok(Some(Box::new(ClassDefinitionImpl::from_class_proto(proto, self))));
+                return Ok(Some(Arc::new(ClassDefinitionImpl::from_class_proto(proto, self))));
             }
         }
 
         Ok(None)
     }
 
-    async fn define_class(&self, jvm: &Jvm, data: &[u8]) -> jvm::Result<Box<dyn ClassDefinition>> {
+    async fn define_class(&self, jvm: &Jvm, data: &[u8]) -> jvm::Result<Arc<dyn ClassDefinition>> {
         match ClassDefinitionImpl::from_classfile(data) {
-            Ok(class) => Ok(Box::new(class)),
+            Ok(class) => Ok(Arc::new(class)),
             Err(ClassDefinitionError::InvalidClassFile) => Err(jvm.exception("java/lang/ClassFormatError", "Invalid class file").await),
             Err(ClassDefinitionError::UnsupportedClassVersion(version)) => Err(jvm
                 .exception(
@@ -337,8 +337,8 @@ impl Runtime for TestRuntime {
         }
     }
 
-    async fn define_array_class(&self, _jvm: &Jvm, element_type_name: &str) -> jvm::Result<Box<dyn ClassDefinition>> {
-        Ok(Box::new(ArrayClassDefinitionImpl::new(element_type_name)))
+    async fn define_array_class(&self, _jvm: &Jvm, element_type_name: &str) -> jvm::Result<Arc<dyn ClassDefinition>> {
+        Ok(Arc::new(ArrayClassDefinitionImpl::new(element_type_name)))
     }
 }
 

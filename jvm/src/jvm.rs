@@ -128,7 +128,7 @@ impl Jvm {
         // set java class for bootstrap classes
         let classes = jvm.inner.classes.read().values().cloned().collect::<Vec<_>>();
         for class in classes {
-            let java_class = JavaLangClass::from_rust_class(&jvm, class.definition.clone(), None).await?;
+            let java_class = JavaLangClass::from_rust_class(&jvm, &*class.definition, None).await?;
             class.set_java_class(java_class);
         }
 
@@ -212,7 +212,7 @@ impl Jvm {
         let class_name = format!("[{element_type_name}");
 
         let class = self.resolve_class(&class_name).await?.definition;
-        let array_class = class.as_array_class_definition().unwrap();
+        let array_class = class.into_array_class_definition().unwrap();
 
         let instance = array_class.instantiate_array(self, length).await?;
 
@@ -309,7 +309,7 @@ impl Jvm {
 
         self.ensure_initialized(declaring_class).await?;
 
-        declaring_class.definition.clone().put_static_field(field, value)
+        declaring_class.definition.put_static_field(field, value)
     }
 
     pub fn get_resolved_field(&self, instance: &dyn ClassInstance, field: &ResolvedInstanceField) -> Result<JavaValue> {
@@ -823,12 +823,12 @@ impl Jvm {
 
     pub async fn register_class(
         &self,
-        class: Box<dyn ClassDefinition>,
+        class: Arc<dyn ClassDefinition>,
         class_loader: Option<Arc<dyn ClassInstance>>,
     ) -> Result<Option<Arc<dyn ClassInstance>>> {
         tracing::debug!("Register class {}", class.name());
 
-        let java_class = Some(JavaLangClass::from_rust_class(self, class.clone(), class_loader.clone()).await?);
+        let java_class = Some(JavaLangClass::from_rust_class(self, &*class, class_loader.clone()).await?);
 
         let class = Class::new(class, java_class.clone(), class_loader.clone());
 

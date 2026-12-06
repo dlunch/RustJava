@@ -1,4 +1,4 @@
-use std::{env, time::Instant};
+use std::{env, sync::Arc, time::Instant};
 
 use jvm::Result;
 use jvm_bytecode::ClassDefinitionImpl;
@@ -14,7 +14,7 @@ async fn interpreter_loops() -> Result<()> {
 
     let jvm = test_jvm().await?;
     let class = ClassDefinitionImpl::from_classfile(include_bytes!("../test-data/InterpreterLoops.class")).unwrap();
-    jvm.register_class(Box::new(class), None).await?;
+    jvm.register_class(Arc::new(class), None).await?;
     let expected = (0..count).fold(0i32, |sum, i| {
         sum.wrapping_add(i.wrapping_mul(31).wrapping_sub(count).wrapping_abs().clamp(7, 10000))
     });
