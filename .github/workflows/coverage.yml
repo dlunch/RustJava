@@ -1,6 +1,11 @@
 name: coverage
 
 on: [push]
+
+env:
+  # Coverage is measured through instrumentation, so debug information only lengthens compilation and linking.
+  CARGO_PROFILE_DEV_DEBUG: 0
+
 jobs:
   test:
     name: coverage
@@ -9,19 +14,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Cache cargo
-        uses: actions/cache@v6
+      - uses: Swatinem/rust-cache@v2
         with:
-          path: ~/.cargo
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: ${{ runner.os }}-cargo
-
-      - name: Cache cargo build
-        uses: actions/cache@v6
-        with:
-          path: target
-          key: ${{ runner.os }}-stable-coverage-build-target-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: ${{ runner.os }}-stable-coverage-build-target-
+          workspaces: ". -> target/llvm-cov-target"
 
       - name: Install cargo-llvm-cov
         uses: taiki-e/install-action@cargo-llvm-cov
