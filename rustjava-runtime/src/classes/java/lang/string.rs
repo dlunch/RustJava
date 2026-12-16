@@ -1,8 +1,4 @@
-use alloc::{
-    format,
-    string::{String as RustString, ToString},
-    vec::Vec,
-};
+use alloc::{format, string::ToString, vec::Vec};
 
 use bytemuck::{cast_slice, cast_vec};
 
@@ -11,6 +7,7 @@ use jvm_class_proto::{java_class, java_methods};
 
 use crate::{
     RuntimeContext,
+    charset::Charset,
     classes::java::{
         lang::{Object, System},
         util::{
@@ -183,8 +180,8 @@ impl String {
 
         let bytes: Vec<i8> = jvm.load_array(&value, offset as _, count as _).await?;
 
-        let charset = System::get_charset(jvm).await?;
-        let string = Self::decode_str(&charset, cast_slice(&bytes)).unwrap_or_else(|| RustString::from_utf8_lossy(cast_slice(&bytes)).into_owned());
+        let charset = Charset::for_name(&System::get_charset(jvm).await?).unwrap_or(Charset::Utf8);
+        let string = charset.decode(cast_slice(&bytes));
 
         let utf16 = string.encode_utf16().collect::<Vec<_>>();
 
@@ -401,8 +398,8 @@ impl String {
 
         let string = JavaLangString::to_rust_string(jvm, &this.clone()).await?;
 
-        let charset = System::get_charset(jvm).await?;
-        let bytes = cast_vec(Self::encode_str(&charset, &string).unwrap_or_else(|| string.as_bytes().to_vec()));
+        let charset = Charset::for_name(&System::get_charset(jvm).await?).unwrap_or(Charset::Utf8);
+        let bytes = cast_vec(charset.encode(&string));
 
         let byte_array = jvm.instantiate_array("B", bytes.len()).await?;
         byte_array.as_array_instance().unwrap().write(0, &bytes)?;
@@ -790,10 +787,11 @@ impl String {
 
         let bytes: Vec<i8> = jvm.load_array(&value, offset as _, count as _).await?;
 
-        let charset = JavaLangString::to_rust_string(jvm, &charset_name).await?;
-        let Some(string) = Self::decode_str(&charset, cast_slice(&bytes)) else {
-            return Err(jvm.exception("java/io/UnsupportedEncodingException", &charset).await);
+        let charset_name = JavaLangString::to_rust_string(jvm, &charset_name).await?;
+        let Some(charset) = Charset::for_name(&charset_name) else {
+            return Err(jvm.exception("java/io/UnsupportedEncodingException", &charset_name).await);
         };
+        let string = charset.decode(cast_slice(&bytes));
 
         let utf16 = string.encode_utf16().collect::<Vec<_>>();
 
@@ -836,12 +834,12 @@ impl String {
         }
 
         let string = JavaLangString::to_rust_string(jvm, &this).await?;
-        let charset = JavaLangString::to_rust_string(jvm, &charset_name).await?;
+        let charset_name = JavaLangString::to_rust_string(jvm, &charset_name).await?;
 
-        let Some(bytes) = Self::encode_str(&charset, &string) else {
-            return Err(jvm.exception("java/io/UnsupportedEncodingException", &charset).await);
+        let Some(charset) = Charset::for_name(&charset_name) else {
+            return Err(jvm.exception("java/io/UnsupportedEncodingException", &charset_name).await);
         };
-        let bytes = cast_vec(bytes);
+        let bytes = cast_vec(charset.encode(&string));
 
         let byte_array = jvm.instantiate_array("B", bytes.len()).await?;
         byte_array.as_array_instance().unwrap().write(0, &bytes)?;
@@ -1339,24 +1337,5 @@ impl String {
         }
 
         Ok(jvm.new_class("java/lang/String", "([CII)V", (value, offset, count)).await?.into())
-    }
-
-    fn decode_str(charset: &str, bytes: &[u8]) -> Option<RustString> {
-        Some(match charset.to_ascii_uppercase().replace('_', "-").as_str() {
-            "UTF-8" | "UTF8" => RustString::from_utf8_lossy(bytes).into_owned(),
-            "EUC-KR" | "EUCKR" | "KS-C-5601-1987" | "KSC5601" | "KSC5601-1987" | "MS949" | "CP949" => encoding_rs::EUC_KR.decode(bytes).0.to_string(),
-            "ISO-8859-1" | "LATIN1" | "US-ASCII" | "ASCII" => bytes.iter().map(|&b| b as char).collect(),
-            _ => return None,
-        })
-    }
-
-    fn encode_str(charset: &str, string: &str) -> Option<Vec<u8>> {
-        Some(match charset.to_ascii_uppercase().replace('_', "-").as_str() {
-            "UTF-8" | "UTF8" => string.as_bytes().to_vec(),
-            "EUC-KR" | "EUCKR" | "KS-C-5601-1987" | "KSC5601" | "KSC5601-1987" | "MS949" | "CP949" => encoding_rs::EUC_KR.encode(string).0.to_vec(),
-            "ISO-8859-1" | "LATIN1" => string.chars().map(|c| if (c as u32) <= 0xff { c as u8 } else { b'?' }).collect(),
-            "US-ASCII" | "ASCII" => string.chars().map(|c| if c.is_ascii() { c as u8 } else { b'?' }).collect(),
-            _ => return None,
-        })
     }
 }

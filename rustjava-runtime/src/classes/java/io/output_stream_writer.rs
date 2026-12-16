@@ -5,6 +5,7 @@ use jvm_class_proto::{java_class, java_methods};
 
 use crate::{
     RuntimeContext,
+    charset::Charset,
     classes::java::{
         io::OutputStream,
         lang::{String, System},
@@ -72,11 +73,8 @@ impl OutputStreamWriter {
         if encoding.is_null() {
             return Err(jvm.exception("java/lang/NullPointerException", "encoding is null").await);
         }
-        let encoding_name = JavaLangString::to_rust_string(jvm, encoding).await?.to_ascii_uppercase();
-        if !matches!(
-            encoding_name.as_str(),
-            "UTF-8" | "UTF8" | "EUC-KR" | "EUCKR" | "KS-C-5601-1987" | "KSC5601" | "KSC5601-1987" | "MS949" | "CP949"
-        ) {
+        let encoding_name = JavaLangString::to_rust_string(jvm, encoding).await?;
+        if Charset::for_name(&encoding_name).is_none() {
             return Err(jvm.exception("java/io/UnsupportedEncodingException", &encoding_name).await);
         }
         Ok(())
@@ -126,12 +124,11 @@ impl OutputStreamWriter {
         let encoding: ClassInstanceRef<String> = jvm
             .get_field(&this, "java/io/OutputStreamWriter", "encoding", "Ljava/lang/String;")
             .await?;
-        let encoding = JavaLangString::to_rust_string(jvm, &encoding).await?.to_ascii_uppercase();
-        let bytes = if matches!(encoding.as_str(), "UTF-8" | "UTF8") {
-            value.into_bytes()
-        } else {
-            encoding_rs::EUC_KR.encode(&value).0.into_owned()
+        let encoding = JavaLangString::to_rust_string(jvm, &encoding).await?;
+        let Some(charset) = Charset::for_name(&encoding) else {
+            return Err(jvm.exception("java/io/UnsupportedEncodingException", &encoding).await);
         };
+        let bytes = charset.encode(&value);
 
         let java_bytes = jvm.instantiate_array("B", bytes.len()).await?;
         jvm.store_array(&java_bytes, 0, bytes.into_iter().map(|value| value as i8)).await?;
