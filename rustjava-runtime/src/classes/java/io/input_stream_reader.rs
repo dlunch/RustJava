@@ -9,7 +9,6 @@ use jvm_class_proto::{java_class, java_methods};
 
 use crate::{
     RuntimeContext,
-    charset::Charset,
     classes::java::{
         io::InputStream,
         lang::{String, System},
@@ -69,14 +68,21 @@ impl InputStreamReader {
             return Err(jvm.exception("java/lang/NullPointerException", "input or encoding is null").await);
         }
 
-        let charset_name = JavaLangString::to_rust_string(jvm, &charset).await?;
-        let Some(charset) = Charset::for_name(&charset_name) else {
+        let canonical_name: ClassInstanceRef<String> = jvm
+            .invoke_static(
+                "org/rustjava/io/CharacterEncoding",
+                "canonicalName",
+                "(Ljava/lang/String;)Ljava/lang/String;",
+                (charset.clone(),),
+            )
+            .await?;
+        if canonical_name.is_null() {
+            let charset_name = JavaLangString::to_rust_string(jvm, &charset).await?;
             return Err(jvm.exception("java/io/UnsupportedEncodingException", &charset_name).await);
-        };
+        }
 
         let _: () = jvm.invoke_special(&this, "java/io/Reader", "<init>", "()V", ()).await?;
-        let charset = JavaLangString::from_rust_string(jvm, charset.name()).await?;
-        jvm.put_field(&this, "java/io/InputStreamReader", "charset", "Ljava/lang/String;", charset)
+        jvm.put_field(&this, "java/io/InputStreamReader", "charset", "Ljava/lang/String;", canonical_name)
             .await?;
 
         let read_buf = jvm.instantiate_array("B", BUF_SIZE).await?;
@@ -178,15 +184,13 @@ impl InputStreamReader {
             let mut read_buf_data = vec![0; read_buf_size as _];
             read_buf.as_array_instance().unwrap().read(0, &mut read_buf_data)?;
 
-            let charset_ref: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/io/InputStreamReader", "charset", "Ljava/lang/String;").await?;
-            let charset_name = JavaLangString::to_rust_string(jvm, &charset_ref).await?;
-            let Some(charset) = Charset::for_name(&charset_name) else {
-                return Err(jvm.exception("java/io/UnsupportedEncodingException", &charset_name).await);
-            };
+            // The canonical name.
+            let charset_ref: ClassInstanceRef<String> = jvm.get_field(&this, "java/io/InputStreamReader", "charset", "Ljava/lang/String;").await?;
+            let charset = JavaLangString::to_rust_string(jvm, &charset_ref).await?;
 
             let read_buf_data: Vec<u8> = cast_vec(read_buf_data);
             let mut decode_length = read_buf_data.len();
-            if !end_of_input && charset == Charset::Utf8 && decode_length > 0 {
+            if !end_of_input && charset == "UTF-8" && decode_length > 0 {
                 let mut lead_index = decode_length - 1;
                 while lead_index > 0 && read_buf_data[lead_index] & 0xc0 == 0x80 {
                     lead_index -= 1;
@@ -200,7 +204,7 @@ impl InputStreamReader {
                 if decode_length - lead_index < expected_length {
                     decode_length = lead_index;
                 }
-            } else if !end_of_input && charset == Charset::EucKr {
+            } else if !end_of_input && charset == "EUC-KR" {
                 let mut index = 0;
                 while index < decode_length {
                     if (0x81..=0xfe).contains(&read_buf_data[index]) {
@@ -215,7 +219,15 @@ impl InputStreamReader {
                 }
             }
 
-            let decoded: Vec<JavaChar> = charset.decode(&read_buf_data[..decode_length]).encode_utf16().collect();
+            let decoded: ClassInstanceRef<Array<JavaChar>> = jvm
+                .invoke_static(
+                    "org/rustjava/io/CharacterEncoding",
+                    "decode",
+                    "(Ljava/lang/String;[BII)[C",
+                    (charset_ref, read_buf.clone(), 0, decode_length as i32),
+                )
+                .await?;
+            let decoded: Vec<JavaChar> = jvm.load_array(&decoded, 0, jvm.array_length(&decoded).await?).await?;
             let decoded_length = decoded.len() as i32;
 
             // advance readBuf

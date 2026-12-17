@@ -1,13 +1,10 @@
 use alloc::{format, string::ToString, vec::Vec};
 
-use bytemuck::{cast_slice, cast_vec};
-
 use jvm::{Array, ClassInstanceRef, JavaChar, Jvm, Result, runtime::JavaLangString};
 use jvm_class_proto::{java_class, java_methods};
 
 use crate::{
     RuntimeContext,
-    charset::Charset,
     classes::java::{
         lang::{Object, System},
         util::{
@@ -178,22 +175,15 @@ impl String {
             return Err(jvm.exception("java/lang/NullPointerException", "value is null").await);
         }
 
-        let bytes: Vec<i8> = jvm.load_array(&value, offset as _, count as _).await?;
-
-        let charset = Charset::for_name(&System::get_charset(jvm).await?).unwrap_or(Charset::Utf8);
-        let string = charset.decode(cast_slice(&bytes));
-
-        let utf16 = string.encode_utf16().collect::<Vec<_>>();
-
-        let length = utf16.len();
-        let array = jvm.instantiate_array("C", length).await?;
-        jvm.store_array(&array, 0, utf16).await?;
-
-        let _: () = jvm
-            .invoke_special(&this, "java/lang/String", "<init>", "(II[C)V", (0, length as i32, array))
-            .await?;
-
-        Ok(())
+        let encoding = Self::default_encoding(jvm).await?;
+        jvm.invoke_special(
+            &this,
+            "java/lang/String",
+            "<init>",
+            "([BIILjava/lang/String;)V",
+            (value, offset, count, encoding),
+        )
+        .await
     }
 
     #[method(constructor, public)]
@@ -396,15 +386,9 @@ impl String {
     async fn get_bytes(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>) -> Result<ClassInstanceRef<Array<i8>>> {
         tracing::debug!("java.lang.String::getBytes({this:?})");
 
-        let string = JavaLangString::to_rust_string(jvm, &this.clone()).await?;
-
-        let charset = Charset::for_name(&System::get_charset(jvm).await?).unwrap_or(Charset::Utf8);
-        let bytes = cast_vec(charset.encode(&string));
-
-        let byte_array = jvm.instantiate_array("B", bytes.len()).await?;
-        byte_array.as_array_instance().unwrap().write(0, &bytes)?;
-
-        Ok(byte_array.into())
+        let encoding = Self::default_encoding(jvm).await?;
+        jvm.invoke_virtual(&this, "java/lang/String", "getBytes", "(Ljava/lang/String;)[B", (encoding,))
+            .await
     }
 
     #[method(public)]
@@ -785,25 +769,18 @@ impl String {
             return Err(jvm.exception("java/lang/NullPointerException", "value is null").await);
         }
 
-        let bytes: Vec<i8> = jvm.load_array(&value, offset as _, count as _).await?;
-
-        let charset_name = JavaLangString::to_rust_string(jvm, &charset_name).await?;
-        let Some(charset) = Charset::for_name(&charset_name) else {
-            return Err(jvm.exception("java/io/UnsupportedEncodingException", &charset_name).await);
-        };
-        let string = charset.decode(cast_slice(&bytes));
-
-        let utf16 = string.encode_utf16().collect::<Vec<_>>();
-
-        let length = utf16.len();
-        let array = jvm.instantiate_array("C", length).await?;
-        jvm.store_array(&array, 0, utf16).await?;
-
-        let _: () = jvm
-            .invoke_special(&this, "java/lang/String", "<init>", "(II[C)V", (0, length as i32, array))
+        let chars: ClassInstanceRef<Array<JavaChar>> = jvm
+            .invoke_static(
+                "org/rustjava/io/CharacterEncoding",
+                "decode",
+                "(Ljava/lang/String;[BII)[C",
+                (charset_name, value, offset, count),
+            )
             .await?;
+        let length = jvm.array_length(&chars).await? as i32;
 
-        Ok(())
+        jvm.invoke_special(&this, "java/lang/String", "<init>", "(II[C)V", (0, length, chars))
+            .await
     }
 
     #[method(public)]
@@ -833,18 +810,13 @@ impl String {
             return Err(jvm.exception("java/lang/NullPointerException", "charsetName is null").await);
         }
 
-        let string = JavaLangString::to_rust_string(jvm, &this).await?;
-        let charset_name = JavaLangString::to_rust_string(jvm, &charset_name).await?;
-
-        let Some(charset) = Charset::for_name(&charset_name) else {
-            return Err(jvm.exception("java/io/UnsupportedEncodingException", &charset_name).await);
-        };
-        let bytes = cast_vec(charset.encode(&string));
-
-        let byte_array = jvm.instantiate_array("B", bytes.len()).await?;
-        byte_array.as_array_instance().unwrap().write(0, &bytes)?;
-
-        Ok(byte_array.into())
+        jvm.invoke_static(
+            "org/rustjava/io/CharacterEncoding",
+            "encode",
+            "(Ljava/lang/String;Ljava/lang/String;)[B",
+            (charset_name, this),
+        )
+        .await
     }
 
     #[method(public)]
@@ -1337,5 +1309,22 @@ impl String {
         }
 
         Ok(jvm.new_class("java/lang/String", "([CII)V", (value, offset, count)).await?.into())
+    }
+
+    /// The encoding the `file.encoding` property names, or UTF-8 if that one is not supported.
+    async fn default_encoding(jvm: &Jvm) -> Result<ClassInstanceRef<Self>> {
+        let name = JavaLangString::from_rust_string(jvm, &System::get_charset(jvm).await?).await?;
+        let canonical_name: ClassInstanceRef<Self> = jvm
+            .invoke_static(
+                "org/rustjava/io/CharacterEncoding",
+                "canonicalName",
+                "(Ljava/lang/String;)Ljava/lang/String;",
+                (name,),
+            )
+            .await?;
+        if canonical_name.is_null() {
+            return Ok(JavaLangString::from_rust_string(jvm, "UTF-8").await?.into());
+        }
+        Ok(canonical_name)
     }
 }

@@ -5,7 +5,6 @@ use jvm_class_proto::{java_class, java_methods};
 
 use crate::{
     RuntimeContext,
-    charset::Charset,
     classes::java::{
         io::OutputStream,
         lang::{String, System},
@@ -73,8 +72,16 @@ impl OutputStreamWriter {
         if encoding.is_null() {
             return Err(jvm.exception("java/lang/NullPointerException", "encoding is null").await);
         }
-        let encoding_name = JavaLangString::to_rust_string(jvm, encoding).await?;
-        if Charset::for_name(&encoding_name).is_none() {
+        let canonical_name: ClassInstanceRef<String> = jvm
+            .invoke_static(
+                "org/rustjava/io/CharacterEncoding",
+                "canonicalName",
+                "(Ljava/lang/String;)Ljava/lang/String;",
+                (encoding.clone(),),
+            )
+            .await?;
+        if canonical_name.is_null() {
+            let encoding_name = JavaLangString::to_rust_string(jvm, encoding).await?;
             return Err(jvm.exception("java/io/UnsupportedEncodingException", &encoding_name).await);
         }
         Ok(())
@@ -124,14 +131,15 @@ impl OutputStreamWriter {
         let encoding: ClassInstanceRef<String> = jvm
             .get_field(&this, "java/io/OutputStreamWriter", "encoding", "Ljava/lang/String;")
             .await?;
-        let encoding = JavaLangString::to_rust_string(jvm, &encoding).await?;
-        let Some(charset) = Charset::for_name(&encoding) else {
-            return Err(jvm.exception("java/io/UnsupportedEncodingException", &encoding).await);
-        };
-        let bytes = charset.encode(&value);
-
-        let java_bytes = jvm.instantiate_array("B", bytes.len()).await?;
-        jvm.store_array(&java_bytes, 0, bytes.into_iter().map(|value| value as i8)).await?;
+        let value = JavaLangString::from_rust_string(jvm, &value).await?;
+        let java_bytes: ClassInstanceRef<Array<i8>> = jvm
+            .invoke_static(
+                "org/rustjava/io/CharacterEncoding",
+                "encode",
+                "(Ljava/lang/String;Ljava/lang/String;)[B",
+                (encoding, value),
+            )
+            .await?;
 
         let out: Arc<dyn ClassInstance> = jvm
             .get_field(&this, "java/io/OutputStreamWriter", "out", "Ljava/io/OutputStream;")
