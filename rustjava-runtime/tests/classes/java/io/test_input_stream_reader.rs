@@ -157,6 +157,31 @@ async fn test_input_stream_reader_drains_available_input() -> Result<()> {
 }
 
 #[tokio::test]
+async fn test_input_stream_reader_iso_8859_1_maps_each_byte_to_its_code_point() -> Result<()> {
+    let jvm = test_jvm().await?;
+
+    let bytes = jvm.instantiate_array("B", 4).await?;
+    jvm.store_array(&bytes, 0, [0x41u8, 0xe9, 0x80, 0xff].map(|byte| byte as i8)).await?;
+    let input = jvm.new_class("java/io/ByteArrayInputStream", "([B)V", (bytes,)).await?;
+    // ISO8859_1 is the java.io canonical name of ISO-8859-1.
+    let charset = JavaLangString::from_rust_string(&jvm, "ISO8859_1").await?;
+    let reader = jvm
+        .new_class(
+            "java/io/InputStreamReader",
+            "(Ljava/io/InputStream;Ljava/lang/String;)V",
+            (input, charset),
+        )
+        .await?;
+    let chars = jvm.instantiate_array("C", 8).await?;
+
+    let read: i32 = jvm.invoke_virtual(&reader, "java/io/Reader", "read", "([C)I", (chars.clone(),)).await?;
+    assert_eq!(read, 4);
+    assert_eq!(jvm.load_array::<JavaChar>(&chars, 0, 4).await?, [0x41, 0xe9, 0x80, 0xff]);
+
+    Ok(())
+}
+
+#[tokio::test]
 async fn test_input_stream_reader_preserves_split_multibyte_and_buffered_eof() -> Result<()> {
     let jvm = test_jvm().await?;
     let value = "123456789한";

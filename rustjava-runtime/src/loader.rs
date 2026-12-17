@@ -283,6 +283,7 @@ static RUNTIME_CLASSES: &[(&str, ClassFactory)] = runtime_classes![
     java::util::zip::ZipException,
     java::util::zip::ZipFile,
     java::util::zip::ZipFileEntries,
+    org::rustjava::io::CharacterEncoding,
     org::rustjava::lang::RustJarClassLoader,
     org::rustjava::net::FileURLConnection,
     org::rustjava::net::FileURLHandler,

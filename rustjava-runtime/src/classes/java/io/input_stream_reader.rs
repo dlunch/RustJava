@@ -2,8 +2,7 @@ use core::cmp::min;
 
 use alloc::{sync::Arc, vec, vec::Vec};
 
-use bytemuck::{cast_slice, cast_vec};
-use encoding_rs::{EUC_KR, UTF_8};
+use bytemuck::cast_vec;
 
 use jvm::{Array, ClassInstance, ClassInstanceRef, JavaChar, Jvm, Result, runtime::JavaLangString};
 use jvm_class_proto::{java_class, java_methods};
@@ -69,16 +68,21 @@ impl InputStreamReader {
             return Err(jvm.exception("java/lang/NullPointerException", "input or encoding is null").await);
         }
 
-        let charset_name = JavaLangString::to_rust_string(jvm, &charset).await?.to_ascii_uppercase();
-        let charset_name = match charset_name.as_str() {
-            "UTF-8" | "UTF8" => "UTF-8",
-            "EUC-KR" | "EUCKR" | "KS-C-5601-1987" | "KSC5601" | "KSC5601-1987" | "MS949" | "CP949" => "EUC-KR",
-            _ => return Err(jvm.exception("java/io/UnsupportedEncodingException", &charset_name).await),
-        };
+        let canonical_name: ClassInstanceRef<String> = jvm
+            .invoke_static(
+                "org/rustjava/io/CharacterEncoding",
+                "canonicalName",
+                "(Ljava/lang/String;)Ljava/lang/String;",
+                (charset.clone(),),
+            )
+            .await?;
+        if canonical_name.is_null() {
+            let charset_name = JavaLangString::to_rust_string(jvm, &charset).await?;
+            return Err(jvm.exception("java/io/UnsupportedEncodingException", &charset_name).await);
+        }
 
         let _: () = jvm.invoke_special(&this, "java/io/Reader", "<init>", "()V", ()).await?;
-        let charset = JavaLangString::from_rust_string(jvm, charset_name).await?;
-        jvm.put_field(&this, "java/io/InputStreamReader", "charset", "Ljava/lang/String;", charset)
+        jvm.put_field(&this, "java/io/InputStreamReader", "charset", "Ljava/lang/String;", canonical_name)
             .await?;
 
         let read_buf = jvm.instantiate_array("B", BUF_SIZE).await?;
@@ -180,15 +184,9 @@ impl InputStreamReader {
             let mut read_buf_data = vec![0; read_buf_size as _];
             read_buf.as_array_instance().unwrap().read(0, &mut read_buf_data)?;
 
-            let charset_ref: Arc<dyn ClassInstance> = jvm.get_field(&this, "java/io/InputStreamReader", "charset", "Ljava/lang/String;").await?;
+            // The canonical name.
+            let charset_ref: ClassInstanceRef<String> = jvm.get_field(&this, "java/io/InputStreamReader", "charset", "Ljava/lang/String;").await?;
             let charset = JavaLangString::to_rust_string(jvm, &charset_ref).await?;
-            let mut decoder = if charset == "UTF-8" {
-                UTF_8.new_decoder_without_bom_handling()
-            } else if charset == "EUC-KR" {
-                EUC_KR.new_decoder_without_bom_handling()
-            } else {
-                return Err(jvm.exception("java/io/UnsupportedEncodingException", &charset).await);
-            };
 
             let read_buf_data: Vec<u8> = cast_vec(read_buf_data);
             let mut decode_length = read_buf_data.len();
@@ -221,8 +219,16 @@ impl InputStreamReader {
                 }
             }
 
-            let mut decoded = vec![0; BUF_SIZE * 3];
-            let (_, read, wrote, _) = decoder.decode_to_utf16(&read_buf_data[..decode_length], &mut decoded, end_of_input);
+            let decoded: ClassInstanceRef<Array<JavaChar>> = jvm
+                .invoke_static(
+                    "org/rustjava/io/CharacterEncoding",
+                    "decode",
+                    "(Ljava/lang/String;[BII)[C",
+                    (charset_ref, read_buf.clone(), 0, decode_length as i32),
+                )
+                .await?;
+            let decoded: Vec<JavaChar> = jvm.load_array(&decoded, 0, jvm.array_length(&decoded).await?).await?;
+            let decoded_length = decoded.len() as i32;
 
             // advance readBuf
             let _: () = jvm
@@ -230,16 +236,21 @@ impl InputStreamReader {
                     "java/lang/System",
                     "arraycopy",
                     "(Ljava/lang/Object;ILjava/lang/Object;II)V",
-                    (read_buf.clone(), read as i32, read_buf, 0, (read_buf_size - read as i32)),
+                    (read_buf.clone(), decode_length as i32, read_buf, 0, read_buf_size - decode_length as i32),
                 )
                 .await?;
-            jvm.put_field(&this, "java/io/InputStreamReader", "readBufSize", "I", read_buf_size - read as i32)
-                .await?;
+            jvm.put_field(
+                &this,
+                "java/io/InputStreamReader",
+                "readBufSize",
+                "I",
+                read_buf_size - decode_length as i32,
+            )
+            .await?;
 
             // The previous output was drained before reading another chunk.
-            jvm.store_array(&write_buf, 0, cast_slice::<u16, JavaChar>(&decoded[..wrote]).to_vec())
-                .await?;
-            jvm.put_field(&this, "java/io/InputStreamReader", "writeBufSize", "I", wrote as i32)
+            jvm.store_array(&write_buf, 0, decoded).await?;
+            jvm.put_field(&this, "java/io/InputStreamReader", "writeBufSize", "I", decoded_length)
                 .await?;
         }
 
