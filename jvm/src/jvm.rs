@@ -3,6 +3,7 @@ use core::{
     fmt::Debug,
     future::{Future, poll_fn},
     iter,
+    mem::take,
     pin::pin,
     sync::atomic::{AtomicBool, AtomicU64, Ordering},
     task::Poll,
@@ -12,7 +13,7 @@ use event_listener::Event;
 use hashbrown::HashSet;
 use parking_lot::RwLock;
 
-use jvm_types::{ClassAccessFlags, JavaType, MethodAccessFlags};
+use jvm_types::{ClassAccessFlags, FieldAccessFlags, JavaType, MethodAccessFlags};
 
 use crate::{
     ExternalRoots, Result,
@@ -24,7 +25,7 @@ use crate::{
     },
     error::JavaError,
     field::Field,
-    garbage_collector::determine_garbage,
+    garbage_collector::{determine_garbage, is_reference_type},
     global_ref::{GlobalRef, GlobalReferences},
     invoke_arg::InvokeArg,
     monitor::{Monitor, MonitorWait, MonitorWaitTimeout},
@@ -55,6 +56,34 @@ struct JvmInner {
     bootstrap_class_loader: Box<dyn BootstrapClassLoader>,
     external_roots: Option<Box<dyn ExternalRoots>>,
     bootstrapping: AtomicBool,
+}
+
+impl Drop for JvmInner {
+    // Objects and classes can refer to each other in cycles. Once the VM's own references are gone, every member of a cycle still
+    // has another owner, and releasing what those members refer to breaks it. Objects and classes of an implementation that
+    // keeps references outside Rust have no other owner, so they are left alone.
+    fn drop(&mut self) {
+        self.resolution_cache = ResolutionCache::default();
+        self.threads.get_mut().clear();
+        self.global_references.objects.write().clear();
+        self.string_pool.get_mut().clear();
+        let definitions = take(self.classes.get_mut())
+            .into_values()
+            .map(|class| class.definition)
+            .collect::<Vec<_>>();
+
+        for object in self.all_objects.get_mut().iter().filter(|object| Arc::strong_count(object) > 1) {
+            object.destroy();
+        }
+        for definition in definitions.iter().filter(|definition| Arc::strong_count(definition) > 1) {
+            for field in definition.fields() {
+                if field.access_flags().contains(FieldAccessFlags::STATIC) && is_reference_type(&field.descriptor()) {
+                    // There is no caller to report an error to
+                    let _ = definition.put_static_field(&*field, JavaValue::Object(None));
+                }
+            }
+        }
+    }
 }
 
 #[derive(Clone)]

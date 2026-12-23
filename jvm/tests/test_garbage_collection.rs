@@ -517,3 +517,36 @@ async fn thread_start_keeps_the_thread_alive_until_spawn_callback_runs() -> JvmR
 
     Ok(())
 }
+
+#[tokio::test]
+async fn objects_referring_to_each_other_are_freed() -> JvmResult<()> {
+    let jvm = test_jvm().await?;
+
+    struct Object;
+
+    let new_cycle = async || {
+        let _frame = jvm.push_native_frame(&[]);
+        let first = jvm.instantiate_array("Ljava/lang/Object;", 1).await?;
+        let second = jvm.instantiate_array("Ljava/lang/Object;", 1).await?;
+        for (array, element) in [(&first, &second), (&second, &first)] {
+            let array: ClassInstanceRef<Array<Object>> = array.clone().into();
+            jvm.store_array(&array, 0, [ClassInstanceRef::<Object>::from(element.clone())]).await?;
+        }
+        Ok::<_, anyhow::Error>(Arc::downgrade(&first))
+    };
+
+    let collected = new_cycle().await?;
+    jvm.collect_garbage()?;
+    assert!(collected.upgrade().is_none());
+
+    let live = new_cycle().await?;
+    let own_class_static = {
+        let instance: Arc<dyn ClassInstance> = jvm.get_static_field("java/lang/Boolean", "TRUE", "Ljava/lang/Boolean;").await?;
+        Arc::downgrade(&instance)
+    };
+    drop(jvm);
+    assert!(live.upgrade().is_none());
+    assert!(own_class_static.upgrade().is_none());
+
+    Ok(())
+}

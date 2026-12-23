@@ -11,8 +11,9 @@ use crate::{ArrayClassInstance, ClassDefinition, Field, Result, as_any::AsAny, v
 
 /// A Java object, shared through `Arc` handles and therefore mutated through `&self`.
 ///
-/// The collector calls `destroy` once the object is unreachable; that, not the last handle being dropped, is where an
-/// implementation releases storage it manages itself.
+/// The collector calls `destroy` once the object is unreachable, and a dropped `Jvm` calls it on objects that others still
+/// refer to; that, not the last handle being dropped, is where an implementation releases storage it manages itself and the
+/// handles it holds to other objects, which may form a cycle.
 #[async_trait::async_trait]
 pub trait ClassInstance: Sync + Send + AsAny + Debug + DynHash + 'static {
     fn destroy(&self);

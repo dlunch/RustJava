@@ -137,7 +137,7 @@ impl Marker<'_> {
     }
 }
 
-fn is_reference_type(descriptor: &str) -> bool {
+pub fn is_reference_type(descriptor: &str) -> bool {
     (descriptor.starts_with('L') && descriptor.ends_with(';')) || descriptor.starts_with('[')
 }
 
