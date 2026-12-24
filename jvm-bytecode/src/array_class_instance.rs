@@ -76,7 +76,11 @@ impl ArrayClassInstanceImpl {
 
 #[async_trait::async_trait]
 impl ClassInstance for ArrayClassInstanceImpl {
-    fn destroy(&self) {}
+    fn destroy(&self) {
+        if let ArrayElements::NonPrimitive(values) = &mut *self.elements.write() {
+            values.fill(JavaValue::Object(None));
+        }
+    }
 
     fn identity(&self) -> usize {
         self as *const Self as usize

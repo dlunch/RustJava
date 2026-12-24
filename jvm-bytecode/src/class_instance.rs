@@ -32,7 +32,13 @@ impl ClassInstanceImpl {
 
 #[async_trait::async_trait]
 impl ClassInstance for ClassInstanceImpl {
-    fn destroy(&self) {}
+    fn destroy(&self) {
+        for value in self.storage.write().iter_mut() {
+            if let JavaValue::Object(reference) = value {
+                *reference = None;
+            }
+        }
+    }
 
     fn identity(&self) -> usize {
         self as *const Self as usize
